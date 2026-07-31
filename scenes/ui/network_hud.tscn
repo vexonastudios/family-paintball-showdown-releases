@@ -134,6 +134,7 @@ offset_top = 5.0
 offset_right = 22.0
 offset_bottom = 15.0
 color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
 
 [node name="Bottom" type="ColorRect" parent="Root/Crosshair"]
 offset_left = 18.0
@@ -141,6 +142,7 @@ offset_top = 25.0
 offset_right = 22.0
 offset_bottom = 35.0
 color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
 
 [node name="Left" type="ColorRect" parent="Root/Crosshair"]
 offset_left = 5.0
@@ -148,6 +150,7 @@ offset_top = 18.0
 offset_right = 15.0
 offset_bottom = 22.0
 color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
 
 [node name="Right" type="ColorRect" parent="Root/Crosshair"]
 offset_left = 25.0
@@ -155,12 +158,14 @@ offset_top = 18.0
 offset_right = 35.0
 offset_bottom = 22.0
 color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
 
 [node name="HitMarker" type="Control" parent="Root/Crosshair"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="SlashA" type="ColorRect" parent="Root/Crosshair/HitMarker"]
 offset_left = 18.0
@@ -170,6 +175,7 @@ offset_bottom = 38.0
 pivot_offset = Vector2(2, 18)
 rotation = 0.785398
 color = Color(0.55, 1, 0.42, 1)
+mouse_filter = 2
 
 [node name="SlashB" type="ColorRect" parent="Root/Crosshair/HitMarker"]
 offset_left = 18.0
@@ -179,6 +185,7 @@ offset_bottom = 38.0
 pivot_offset = Vector2(2, 18)
 rotation = -0.785398
 color = Color(0.55, 1, 0.42, 1)
+mouse_filter = 2
 
 [node name="FeedbackLabel" type="Label" parent="Root"]
 layout_mode = 1

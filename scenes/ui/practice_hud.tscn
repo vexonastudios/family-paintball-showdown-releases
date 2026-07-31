@@ -181,6 +181,7 @@ offset_bottom = 38.0
 pivot_offset = Vector2(2, 18)
 rotation = 0.785398
 color = Color(0.55, 1, 0.42, 1)
+mouse_filter = 2
 
 [node name="SlashB" type="ColorRect" parent="Root/Crosshair/HitMarker"]
 layout_mode = 0
@@ -191,6 +192,7 @@ offset_bottom = 38.0
 pivot_offset = Vector2(2, 18)
 rotation = -0.785398
 color = Color(0.55, 1, 0.42, 1)
+mouse_filter = 2
 
 [node name="FeedbackLabel" type="Label" parent="Root"]
 layout_mode = 1
@@ -230,7 +232,7 @@ theme_override_constants/margin_bottom = 11
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
 theme_override_font_sizes/font_size = 16
-text = "WASD Move   •   Shift Sprint   •   Space Jump\nLMB Launch   •   RMB Aim   •   R Refill   •   TAB Scorecard"
+text = "WASD Move   •   Shift Sprint   •   C / Ctrl Crouch   •   Space Jump\nLMB Launch   •   RMB Aim   •   R Refill   •   TAB Scorecard"
 
 [node name="AmmoPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1

@@ -13,30 +13,29 @@ enum Page {
 const OFFLINE_PRACTICE_SCENE := "res://scenes/main.tscn"
 const DEFAULT_GAME_PORT := 27840
 const MAX_NAME_LENGTH := 18
-const MODE_TEAM := "Team Paintball"
-const MODE_FFA := "Free-for-All"
-const TEAM_AUTO := "Auto"
-const TEAM_RED := "Red"
-const TEAM_BLUE := "Blue"
-const DEFAULT_TEAM_SCORE_LIMIT := 30
-const DEFAULT_FFA_SCORE_LIMIT := 15
-
-const COLOR_BACKGROUND := Color("10213a")
-const COLOR_PANEL := Color("172f4d")
-const COLOR_PANEL_DARK := Color("0d1d32")
-const COLOR_TEXT := Color("f3f8ff")
-const COLOR_MUTED := Color("a9c2d9")
-const COLOR_BLUE := Color("35b9eb")
-const COLOR_GREEN := Color("63d38a")
-const COLOR_ORANGE := Color("ffad57")
-const COLOR_PURPLE := Color("a889ff")
-const COLOR_YELLOW := Color("f5d85b")
-const COLOR_ERROR := Color("ff7b83")
+const MODE_TEAM := PaintballMatchConfig.MODE_TEAM_DISPLAY
+const MODE_FFA := PaintballMatchConfig.MODE_FFA_DISPLAY
+const TEAM_AUTO := PaintballLobbyRoster.TEAM_AUTO
+const TEAM_RED := PaintballLobbyRoster.TEAM_RED
+const TEAM_BLUE := PaintballLobbyRoster.TEAM_BLUE
+const COLOR_TEXT := PaintballUIStyle.COLOR_TEXT
+const COLOR_MUTED := PaintballUIStyle.COLOR_MUTED
+const COLOR_BLUE := PaintballUIStyle.COLOR_BLUE
+const COLOR_GREEN := PaintballUIStyle.COLOR_GREEN
+const COLOR_YELLOW := PaintballUIStyle.COLOR_YELLOW
+const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 
 @onready var profile_panel: PanelContainer = %ProfilePanel
+@onready var background_art: TextureRect = %BackgroundArt
+@onready var safe_margin: MarginContainer = $SafeMargin
 @onready var player_name_edit: LineEdit = %PlayerNameEdit
 @onready var profile_saved_label: Label = %ProfileSavedLabel
 @onready var stats_label: Label = %StatsLabel
+@onready var portrait_preview: TextureRect = %PortraitPreview
+@onready var choose_portrait_button: Button = %ChoosePortraitButton
+@onready var clear_portrait_button: Button = %ClearPortraitButton
+@onready var height_spin: SpinBox = %HeightSpin
+@onready var portrait_file_dialog: FileDialog = %PortraitFileDialog
 
 @onready var pages: Control = %Pages
 @onready var main_page: Control = %MainPage
@@ -49,6 +48,7 @@ const COLOR_ERROR := Color("ff7b83")
 @onready var find_page_button: Button = %FindPageButton
 @onready var ip_edit: LineEdit = %IpEdit
 @onready var join_ip_button: Button = %JoinIpButton
+@onready var graphics_button: Button = %GraphicsButton
 @onready var quit_button: Button = %QuitButton
 
 @onready var server_name_edit: LineEdit = %ServerNameEdit
@@ -72,22 +72,10 @@ const COLOR_ERROR := Color("ff7b83")
 @onready var move_auto_button: Button = %MoveAutoButton
 @onready var move_red_button: Button = %MoveRedButton
 @onready var move_blue_button: Button = %MoveBlueButton
-@onready var match_settings_panel: PanelContainer = %MatchSettingsPanel
-@onready var host_settings_controls: VBoxContainer = %HostSettingsControls
-@onready var client_settings_summary: Label = %ClientSettingsSummary
-@onready var mode_option: OptionButton = %ModeOption
-@onready var time_limit_spin: SpinBox = %TimeLimitSpin
-@onready var score_limit_spin: SpinBox = %ScoreLimitSpin
-@onready var respawn_delay_spin: SpinBox = %RespawnDelaySpin
-@onready var round_count_spin: SpinBox = %RoundCountSpin
-@onready var infinite_paintballs_check: CheckButton = %InfinitePaintballsCheck
-@onready var friendly_fire_check: CheckButton = %FriendlyFireCheck
-@onready var spawn_invulnerability_check: CheckButton = %SpawnInvulnerabilityCheck
-@onready var fixed_map_label: Label = %FixedMapLabel
+@onready var match_settings_panel: PaintballMatchSettingsPanel = %MatchSettingsPanel
 @onready var lobby_hint_label: Label = %LobbyHintLabel
 @onready var start_match_button: Button = %StartMatchButton
 @onready var leave_lobby_button: Button = %LeaveLobbyButton
-@onready var match_settings_debounce: Timer = %MatchSettingsDebounce
 
 @onready var status_panel: PanelContainer = %StatusPanel
 @onready var status_dot: ColorRect = %StatusDot
@@ -95,21 +83,19 @@ const COLOR_ERROR := Color("ff7b83")
 
 var _network: Node = null
 var _save_data: Node = null
+var _settings: Node = null
 var _page: Page = Page.MAIN
 var _lan_servers: Array = []
 var _busy: bool = false
-var _updating_match_controls: bool = false
 var _selected_lobby_peer_id: int = 0
-var _current_game_mode: String = MODE_TEAM
-var _current_map_id: String = "practice_arena"
-var _spawn_invulnerability_seconds: float = 2.0
+var _page_tween: Tween = null
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_network = get_node_or_null("/root/NetworkManager")
 	_save_data = get_node_or_null("/root/SaveDataManager")
-	_initialize_match_controls()
+	_settings = get_node_or_null("/root/SettingsManager")
 	_connect_controls()
 	_connect_services()
 	_apply_visual_style()
@@ -125,6 +111,7 @@ func _ready() -> void:
 			_set_status("Ready for a home LAN game - no internet or account needed.")
 		else:
 			_set_status(remembered_error, true)
+	call_deferred(&"_play_entrance_animation")
 
 
 func _exit_tree() -> void:
@@ -145,10 +132,15 @@ func _connect_controls() -> void:
 	host_page_button.pressed.connect(_on_open_host_pressed)
 	find_page_button.pressed.connect(_on_find_pressed)
 	join_ip_button.pressed.connect(_on_join_ip_pressed)
+	graphics_button.pressed.connect(_on_graphics_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 	ip_edit.text_submitted.connect(_on_ip_submitted)
 	player_name_edit.text_submitted.connect(_on_player_name_submitted)
 	player_name_edit.focus_exited.connect(_persist_player_name)
+	choose_portrait_button.pressed.connect(_on_choose_portrait_pressed)
+	clear_portrait_button.pressed.connect(_on_clear_portrait_pressed)
+	height_spin.value_changed.connect(_on_height_changed)
+	portrait_file_dialog.file_selected.connect(_on_portrait_file_selected)
 
 	host_now_button.pressed.connect(_on_host_now_pressed)
 	host_back_button.pressed.connect(_on_back_to_main_pressed)
@@ -166,15 +158,8 @@ func _connect_controls() -> void:
 	move_auto_button.pressed.connect(_request_selected_team.bind(TEAM_AUTO))
 	move_red_button.pressed.connect(_request_selected_team.bind(TEAM_RED))
 	move_blue_button.pressed.connect(_request_selected_team.bind(TEAM_BLUE))
-	mode_option.item_selected.connect(_on_mode_selected)
-	time_limit_spin.value_changed.connect(_on_match_setting_value_changed)
-	score_limit_spin.value_changed.connect(_on_match_setting_value_changed)
-	respawn_delay_spin.value_changed.connect(_on_match_setting_value_changed)
-	round_count_spin.value_changed.connect(_on_match_setting_value_changed)
-	infinite_paintballs_check.toggled.connect(_on_match_setting_toggled)
-	friendly_fire_check.toggled.connect(_on_match_setting_toggled)
-	spawn_invulnerability_check.toggled.connect(_on_match_setting_toggled)
-	match_settings_debounce.timeout.connect(_send_match_settings)
+	match_settings_panel.settings_requested.connect(_send_match_settings)
+	match_settings_panel.mode_changed.connect(_on_match_mode_changed)
 
 
 func _connect_services() -> void:
@@ -201,7 +186,26 @@ func _load_saved_values() -> void:
 	ip_edit.text = _read_string(_save_data, &"last_server_ip", "127.0.0.1")
 	server_name_edit.text = _read_string(_save_data, &"host_server_name", "Family Paintball Game")
 	max_players_spin.value = float(clampi(_read_int(_save_data, &"host_max_players", 12), 2, 12))
+	height_spin.value = float(PaintballFamilyProfile.sanitize_height_cm(
+		_read_int(_save_data, &"player_height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM)
+	))
+	_refresh_portrait_preview()
+	_refresh_graphics_button()
 	_refresh_local_stats()
+
+
+func _refresh_graphics_button() -> void:
+	var quality_name := "Balanced"
+	if _settings != null and _settings.has_method(&"get_graphics_quality_name"):
+		quality_name = str(_settings.call(&"get_graphics_quality_name"))
+	graphics_button.text = "GRAPHICS: %s" % quality_name.to_upper()
+
+
+func _on_graphics_pressed() -> void:
+	if _settings != null and _settings.has_method(&"cycle_graphics_quality"):
+		_settings.call(&"cycle_graphics_quality")
+	_refresh_graphics_button()
+	_set_status("Graphics set to %s. The next arena will use this profile." % graphics_button.text.trim_prefix("GRAPHICS: ").capitalize())
 
 
 func _refresh_local_stats() -> void:
@@ -229,6 +233,7 @@ func _show_page(page: Page) -> void:
 	find_page.visible = page == Page.FIND
 	lobby_page.visible = page == Page.LOBBY
 	profile_panel.visible = page != Page.LOBBY
+	_animate_page(_page_control(page))
 
 	if page != Page.FIND and _network != null and _network.has_method(&"stop_lan_search"):
 		_network.call(&"stop_lan_search")
@@ -244,8 +249,40 @@ func _show_page(page: Page) -> void:
 
 
 func _focus_main_page() -> void:
-	if is_instance_valid(offline_button):
-		offline_button.grab_focus()
+	if is_instance_valid(host_page_button):
+		host_page_button.grab_focus()
+
+
+func _page_control(page: Page) -> Control:
+	match page:
+		Page.HOST:
+			return host_page
+		Page.FIND:
+			return find_page
+		Page.LOBBY:
+			return lobby_page
+		_:
+			return main_page
+
+
+func _animate_page(page_control: Control) -> void:
+	if not is_inside_tree() or not is_instance_valid(page_control):
+		return
+	if _page_tween != null and _page_tween.is_valid():
+		_page_tween.kill()
+	page_control.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_page_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_page_tween.tween_property(page_control, ^"modulate:a", 1.0, 0.18)
+
+
+func _play_entrance_animation() -> void:
+	if not is_instance_valid(safe_margin) or not is_instance_valid(background_art):
+		return
+	safe_margin.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	background_art.modulate = Color(0.72, 0.78, 0.9, 1.0)
+	var entrance := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	entrance.tween_property(safe_margin, ^"modulate:a", 1.0, 0.38)
+	entrance.tween_property(background_art, ^"modulate", Color.WHITE, 0.65)
 
 
 func _focus_host_page() -> void:
@@ -354,6 +391,44 @@ func _on_player_name_submitted(_submitted_text: String) -> void:
 	player_name_edit.release_focus()
 
 
+func _on_choose_portrait_pressed() -> void:
+	portrait_file_dialog.popup_centered_ratio(0.82)
+
+
+func _on_portrait_file_selected(path: String) -> void:
+	if _save_data == null or not _save_data.has_method(&"set_portrait_from_file"):
+		_set_status("Portraits are unavailable in this build.", true)
+		return
+	if not bool(_save_data.call(&"set_portrait_from_file", path)):
+		_set_status("That image could not be used. Choose a PNG, JPG, or WebP photo.", true)
+		return
+	_refresh_portrait_preview()
+	profile_saved_label.text = "Saved on this PC"
+	_set_status("Family portrait saved locally. It is shared only inside the active LAN game.")
+
+
+func _on_clear_portrait_pressed() -> void:
+	if _save_data != null and _save_data.has_method(&"clear_player_portrait"):
+		_save_data.call(&"clear_player_portrait")
+	_refresh_portrait_preview()
+	profile_saved_label.text = "Saved on this PC"
+	_set_status("Family portrait removed from this PC.")
+
+
+func _on_height_changed(value: float) -> void:
+	if _save_data != null and _save_data.has_method(&"set_player_height_cm"):
+		_save_data.call(&"set_player_height_cm", int(round(value)), true)
+		profile_saved_label.text = "Saved on this PC"
+
+
+func _refresh_portrait_preview() -> void:
+	var bytes := PackedByteArray()
+	if _save_data != null and _save_data.has_method(&"get_portrait_bytes"):
+		bytes = _save_data.call(&"get_portrait_bytes") as PackedByteArray
+	portrait_preview.texture = PaintballFamilyProfile.portrait_texture(bytes)
+	clear_portrait_button.disabled = portrait_preview.texture == null
+
+
 func _persist_player_name() -> String:
 	var clean_name := _sanitize_name(player_name_edit.text)
 	if _save_data != null and _save_data.has_method(&"sanitize_player_name"):
@@ -439,63 +514,12 @@ func _on_join_selected_pressed() -> void:
 	_join_address(str(server.get("ip", "")))
 
 
-func _initialize_match_controls() -> void:
-	mode_option.clear()
-	mode_option.add_item(MODE_TEAM)
-	mode_option.add_item(MODE_FFA)
-	time_limit_spin.value = 8.0
-	score_limit_spin.value = float(DEFAULT_TEAM_SCORE_LIMIT)
-	respawn_delay_spin.value = 3.0
-	round_count_spin.value = 1.0
-	infinite_paintballs_check.button_pressed = false
-	friendly_fire_check.button_pressed = false
-	spawn_invulnerability_check.button_pressed = true
-
-
-func _on_mode_selected(index: int) -> void:
-	if _updating_match_controls:
-		return
-	_current_game_mode = MODE_FFA if index == 1 else MODE_TEAM
-	_updating_match_controls = true
-	score_limit_spin.value = float(DEFAULT_FFA_SCORE_LIMIT if _current_game_mode == MODE_FFA else DEFAULT_TEAM_SCORE_LIMIT)
-	friendly_fire_check.button_pressed = false if _current_game_mode == MODE_FFA else friendly_fire_check.button_pressed
-	_updating_match_controls = false
-	_update_mode_dependent_controls()
-	_queue_match_settings_update()
-
-
-func _on_match_setting_value_changed(_value: float) -> void:
-	_queue_match_settings_update()
-
-
-func _on_match_setting_toggled(_enabled: bool) -> void:
-	_queue_match_settings_update()
-
-
-func _queue_match_settings_update() -> void:
-	if _updating_match_controls or not _is_local_host():
-		return
-	match_settings_debounce.start()
-
-
-func _send_match_settings() -> bool:
+func _send_match_settings(settings: Dictionary) -> bool:
 	if not _is_local_host():
 		return false
 	if _network == null or not _network.has_method(&"update_match_settings"):
 		_set_status("Match rules are waiting for the Phase 3 match service.", true)
 		return false
-	var settings := {
-		"mode": "ffa" if _current_game_mode == MODE_FFA else "team",
-		"time_limit_seconds": int(round(time_limit_spin.value * 60.0)),
-		"score_limit": int(round(score_limit_spin.value)),
-		"respawn_delay": snappedf(float(respawn_delay_spin.value), 0.5),
-		"infinite_paintballs": infinite_paintballs_check.button_pressed,
-		"friendly_fire": friendly_fire_check.button_pressed if _current_game_mode == MODE_TEAM else false,
-		"round_count": int(round(round_count_spin.value)),
-		"spawn_invulnerability": spawn_invulnerability_check.button_pressed,
-		"spawn_invulnerability_seconds": _spawn_invulnerability_seconds,
-		"map": _current_map_id,
-	}
 	var accepted: Variant = _network.call(&"update_match_settings", settings)
 	if accepted is bool and not bool(accepted):
 		_set_status("The host could not apply those match settings.", true)
@@ -503,6 +527,10 @@ func _send_match_settings() -> bool:
 	else:
 		_set_status("Match settings updated for everyone in the lobby.")
 	return true
+
+
+func _on_match_mode_changed(display_name: String) -> void:
+	team_move_row.visible = _is_local_host() and display_name == MODE_TEAM
 
 
 func _on_lobby_player_selected(index: int) -> void:
@@ -520,7 +548,7 @@ func _on_lobby_player_selected(index: int) -> void:
 
 
 func _request_selected_team(team_name: String) -> void:
-	if not _is_local_host() or _current_game_mode != MODE_TEAM:
+	if not _is_local_host() or match_settings_panel.current_mode != MODE_TEAM:
 		return
 	if _selected_lobby_peer_id <= 0:
 		_set_status("Select a player in the roster first.", true)
@@ -546,8 +574,8 @@ func _on_start_match_pressed() -> void:
 		_set_status("Starting the match is unavailable in this build.", true)
 		return
 	if _is_local_host():
-		match_settings_debounce.stop()
-		if not _send_match_settings():
+		match_settings_panel.stop_pending_update()
+		if not _send_match_settings(match_settings_panel.build_settings()):
 			start_match_button.disabled = false
 			return
 	start_match_button.disabled = true
@@ -664,13 +692,13 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 	var host_ip := str(server_data.get("local_ip", "127.0.0.1"))
 	var port := int(server_data.get("port", DEFAULT_GAME_PORT))
 	var max_players := int(server_data.get("max_players", 12))
-	var mode := _mode_display_name(_read_game_mode(server_data))
+	var mode := PaintballMatchConfig.mode_display_name(_read_game_mode(server_data))
 	var raw_map_name := str(server_data.get("map", "practice_arena"))
 	var match_settings_variant: Variant = server_data.get("match_settings", {})
 	if match_settings_variant is Dictionary:
 		raw_map_name = str((match_settings_variant as Dictionary).get("map", raw_map_name))
-	_current_map_id = _normalize_map_id(raw_map_name)
-	var map_name := _map_display_name(_current_map_id)
+	var map_id := PaintballMatchConfig.normalize_map_id(raw_map_name)
+	var map_name := PaintballMatchConfig.map_display_name(map_id)
 	var this_pc_ip := "127.0.0.1"
 	if _network != null and _network.has_method(&"get_primary_local_ipv4"):
 		this_pc_ip = str(_network.call(&"get_primary_local_ipv4"))
@@ -703,24 +731,30 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 		)))
 		var host_marker := "HOST  " if peer_id == 1 else "      "
 		var ready_text := "READY" if bool(profile.get("ready", true)) else "GETTING READY"
-		var row := "%s%-13s   [%-4s]   Tags %2d   |   Tagged %2d   |   %s" % [
+		var row := "%s%-13s   [%-4s]   %3d cm   |   Tags %2d   |   Tagged %2d   |   %s" % [
 			host_marker,
 			str(profile.get("name", "Player")),
 			team_name,
+			PaintballFamilyProfile.sanitize_height_cm(profile.get("height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM)),
 			int(player_stats.get("tags", 0)),
 			int(player_stats.get("times_tagged", 0)),
 			ready_text,
 		]
 		var index := lobby_list.add_item(row)
 		lobby_list.set_item_metadata(index, peer_id)
+		var portrait := PaintballFamilyProfile.portrait_texture(
+			PaintballFamilyProfile.sanitize_portrait_bytes(profile.get("portrait_png", PackedByteArray()))
+		)
+		if portrait != null:
+			lobby_list.set_item_icon(index, portrait)
 		var player_color := Color.from_string("#%s" % str(profile.get("color", "29b6f6")), COLOR_BLUE)
 		if team_name == TEAM_RED:
 			player_color = Color("ff7180")
 		elif team_name == TEAM_BLUE:
 			player_color = Color("65c7ff")
 		lobby_list.set_item_custom_fg_color(index, player_color.lightened(0.18))
-	_apply_match_settings_from_server(server_data, host, map_name)
-	team_move_row.visible = host and _current_game_mode == MODE_TEAM
+	match_settings_panel.apply_server_settings(server_data, host, map_name)
+	team_move_row.visible = host and match_settings_panel.current_mode == MODE_TEAM
 	selected_player_label.text = "Select a player to move"
 	_set_team_move_buttons_enabled(false)
 	start_match_button.visible = host
@@ -732,133 +766,18 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 	)
 
 
-func _apply_match_settings_from_server(server_data: Dictionary, host: bool, map_name: String) -> void:
-	var settings: Dictionary = {}
-	var settings_variant: Variant = server_data.get("match_settings", {})
-	if settings_variant is Dictionary:
-		settings = settings_variant as Dictionary
-	_current_game_mode = _mode_display_name(_read_game_mode(server_data))
-	var time_seconds := float(settings.get(
-		"time_limit_seconds",
-		server_data.get("time_limit_seconds", 480.0)
-	))
-	if settings.has("time_limit_minutes"):
-		time_seconds = float(settings.get("time_limit_minutes", 8.0)) * 60.0
-	var default_score := DEFAULT_FFA_SCORE_LIMIT if _current_game_mode == MODE_FFA else DEFAULT_TEAM_SCORE_LIMIT
-	var score_limit := int(settings.get("score_limit", server_data.get("score_limit", default_score)))
-	var respawn_delay := float(settings.get("respawn_delay", server_data.get("respawn_delay", 3.0)))
-	var rounds := int(settings.get("round_count", server_data.get("round_count", 1)))
-	var infinite_paintballs := bool(settings.get(
-		"infinite_paintballs",
-		server_data.get("infinite_paintballs", false)
-	))
-	var friendly_fire := bool(settings.get("friendly_fire", server_data.get("friendly_fire", false)))
-	var spawn_invulnerability := bool(settings.get(
-		"spawn_invulnerability",
-		server_data.get("spawn_invulnerability", true)
-	))
-	_spawn_invulnerability_seconds = clampf(float(settings.get(
-		"spawn_invulnerability_seconds",
-		server_data.get("spawn_invulnerability_seconds", 2.0)
-	)), 0.0, 10.0)
-
-	_updating_match_controls = true
-	mode_option.select(1 if _current_game_mode == MODE_FFA else 0)
-	time_limit_spin.value = clampf(time_seconds / 60.0, 1.0, 30.0)
-	score_limit_spin.value = float(clampi(score_limit, 1, 100))
-	respawn_delay_spin.value = clampf(respawn_delay, 1.0, 15.0)
-	round_count_spin.value = float(clampi(rounds, 1, 9))
-	infinite_paintballs_check.button_pressed = infinite_paintballs
-	friendly_fire_check.button_pressed = friendly_fire if _current_game_mode == MODE_TEAM else false
-	spawn_invulnerability_check.button_pressed = spawn_invulnerability
-	_updating_match_controls = false
-	fixed_map_label.text = map_name
-	host_settings_controls.visible = host
-	client_settings_summary.visible = not host
-	client_settings_summary.text = _format_settings_summary(
-		time_seconds,
-		score_limit,
-		respawn_delay,
-		rounds,
-		infinite_paintballs,
-		friendly_fire,
-		spawn_invulnerability,
-		map_name
-	)
-	_update_mode_dependent_controls()
-
-
-func _format_settings_summary(
-		time_seconds: float,
-		score_limit: int,
-		respawn_delay: float,
-		rounds: int,
-		infinite_paintballs: bool,
-		friendly_fire: bool,
-		spawn_invulnerability: bool,
-		map_name: String
-	) -> String:
-	var paintballs_text := "Infinite paintballs" if infinite_paintballs else "Hopper and refills"
-	var friendly_text := "On" if friendly_fire and _current_game_mode == MODE_TEAM else "Off"
-	return (
-		"%s\n\nTime: %d min    Score limit: %d\nRespawn: %.1f sec    Rounds: %d\n%s\nFriendly fire: %s\nSpawn protection: %s\nMap: %s"
-		% [
-			_current_game_mode,
-			int(round(time_seconds / 60.0)),
-			score_limit,
-			respawn_delay,
-			rounds,
-			paintballs_text,
-			friendly_text,
-			("On (%.1f sec)" % _spawn_invulnerability_seconds) if spawn_invulnerability else "Off",
-			map_name,
-		]
-	)
-
-
-func _update_mode_dependent_controls() -> void:
-	friendly_fire_check.disabled = _current_game_mode == MODE_FFA
-	friendly_fire_check.tooltip_text = (
-		"Friendly fire only applies to Team Paintball."
-		if _current_game_mode == MODE_FFA
-		else "Allow teammates to tag one another. Off is recommended for families."
-	)
-	team_move_row.visible = _is_local_host() and _current_game_mode == MODE_TEAM
-
-
 func _read_game_mode(server_data: Dictionary) -> String:
 	var settings_variant: Variant = server_data.get("match_settings", {})
 	var raw_mode := str(server_data.get("game_mode", server_data.get("mode", MODE_TEAM)))
 	if settings_variant is Dictionary:
 		var settings := settings_variant as Dictionary
 		raw_mode = str(settings.get("game_mode", settings.get("mode", raw_mode)))
-	var normalized := raw_mode.to_lower().replace("_", "-")
-	if normalized in ["ffa", "free-for-all", "free for all"] or normalized.contains("free"):
-		return MODE_FFA
-	return MODE_TEAM
-
-
-func _mode_display_name(raw_mode: String) -> String:
-	var normalized := raw_mode.to_lower()
-	return MODE_FFA if normalized == "ffa" or normalized.contains("free") else MODE_TEAM
-
-
-func _normalize_map_id(raw_map: String) -> String:
-	var normalized := raw_map.strip_edges().to_lower().replace("-", "_").replace(" ", "_")
-	return normalized if not normalized.is_empty() else "practice_arena"
-
-
-func _map_display_name(map_id: String) -> String:
-	return _normalize_map_id(map_id).replace("_", " ").capitalize()
+	return PaintballMatchConfig.mode_display_name(raw_mode)
 
 
 func _normalize_team_name(raw_team: String) -> String:
-	var normalized := raw_team.strip_edges().to_lower()
-	if normalized == "red":
-		return TEAM_RED
-	if normalized == "blue":
-		return TEAM_BLUE
-	return TEAM_AUTO
+	var normalized := PaintballLobbyRoster.sanitize_team(raw_team)
+	return normalized if normalized in [TEAM_RED, TEAM_BLUE] else TEAM_AUTO
 
 
 func _is_local_host() -> bool:
@@ -885,15 +804,7 @@ func _set_busy(active: bool) -> void:
 	if active:
 		join_selected_button.disabled = true
 	start_match_button.disabled = active or not start_match_button.visible
-	var settings_enabled := not active and _is_local_host()
-	mode_option.disabled = not settings_enabled
-	time_limit_spin.editable = settings_enabled
-	score_limit_spin.editable = settings_enabled
-	respawn_delay_spin.editable = settings_enabled
-	round_count_spin.editable = settings_enabled
-	infinite_paintballs_check.disabled = not settings_enabled
-	spawn_invulnerability_check.disabled = not settings_enabled
-	friendly_fire_check.disabled = not settings_enabled or _current_game_mode == MODE_FFA
+	match_settings_panel.set_host_enabled(not active and _is_local_host())
 
 
 func _set_status(message: String, is_error: bool = false) -> void:
@@ -922,131 +833,4 @@ func _has_property(source: Object, property_name: StringName) -> bool:
 
 
 func _apply_visual_style() -> void:
-	var menu_theme := Theme.new()
-	menu_theme.default_font_size = 18
-	theme = menu_theme
-	profile_panel.add_theme_stylebox_override(&"panel", _make_panel_style(COLOR_PANEL, COLOR_BLUE))
-	status_panel.add_theme_stylebox_override(&"panel", _make_panel_style(COLOR_PANEL_DARK, Color("315573")))
-	for panel in [%MainCard, %HostCard, %FindCard, %LobbyCard, %ManualJoinCard, match_settings_panel]:
-		(panel as PanelContainer).add_theme_stylebox_override(&"panel", _make_panel_style(COLOR_PANEL, Color("315c7d")))
-
-	_style_button(offline_button, COLOR_PURPLE)
-	_style_button(host_page_button, COLOR_GREEN)
-	_style_button(find_page_button, COLOR_BLUE)
-	_style_button(join_ip_button, COLOR_ORANGE)
-	_style_button(quit_button, Color("3b5871"))
-	_style_button(host_now_button, COLOR_GREEN)
-	_style_button(host_back_button, Color("3b5871"))
-	_style_button(refresh_button, COLOR_BLUE)
-	_style_button(join_selected_button, COLOR_GREEN)
-	_style_button(find_back_button, Color("3b5871"))
-	_style_button(start_match_button, COLOR_ORANGE)
-	_style_button(leave_lobby_button, Color("3b5871"))
-	_style_compact_button(move_auto_button, Color("7f93a5"))
-	_style_compact_button(move_red_button, Color("ff7180"))
-	_style_compact_button(move_blue_button, Color("65c7ff"))
-	_style_compact_button(mode_option, COLOR_BLUE)
-
-	for edit in [
-		player_name_edit,
-		ip_edit,
-		server_name_edit,
-		max_players_spin.get_line_edit(),
-		time_limit_spin.get_line_edit(),
-		score_limit_spin.get_line_edit(),
-		respawn_delay_spin.get_line_edit(),
-		round_count_spin.get_line_edit(),
-	]:
-		_style_line_edit(edit as LineEdit)
-	for list in [server_list, lobby_list]:
-		_style_item_list(list as ItemList)
-
-
-func _style_button(button: Button, color: Color) -> void:
-	button.add_theme_font_size_override(&"font_size", 20)
-	button.add_theme_color_override(&"font_color", Color("081421"))
-	button.add_theme_color_override(&"font_hover_color", Color("06101b"))
-	button.add_theme_color_override(&"font_pressed_color", COLOR_TEXT)
-	button.add_theme_color_override(&"font_disabled_color", Color("8295a6"))
-	button.add_theme_stylebox_override(&"normal", _make_button_style(color))
-	button.add_theme_stylebox_override(&"hover", _make_button_style(color.lightened(0.14)))
-	button.add_theme_stylebox_override(&"pressed", _make_button_style(color.darkened(0.32)))
-	button.add_theme_stylebox_override(&"disabled", _make_button_style(Color("293e50")))
-	var focus := _make_button_style(Color(0, 0, 0, 0))
-	focus.border_width_left = 3
-	focus.border_width_top = 3
-	focus.border_width_right = 3
-	focus.border_width_bottom = 3
-	focus.border_color = COLOR_TEXT
-	button.add_theme_stylebox_override(&"focus", focus)
-
-
-func _style_compact_button(button: Button, color: Color) -> void:
-	_style_button(button, color)
-	button.add_theme_font_size_override(&"font_size", 14)
-	for style_name in [&"normal", &"hover", &"pressed", &"disabled"]:
-		var compact := button.get_theme_stylebox(style_name).duplicate() as StyleBoxFlat
-		compact.content_margin_left = 9.0
-		compact.content_margin_right = 9.0
-		compact.content_margin_top = 6.0
-		compact.content_margin_bottom = 6.0
-		button.add_theme_stylebox_override(style_name, compact)
-
-
-func _style_line_edit(edit: LineEdit) -> void:
-	edit.add_theme_font_size_override(&"font_size", 20)
-	edit.add_theme_color_override(&"font_color", COLOR_TEXT)
-	edit.add_theme_color_override(&"font_placeholder_color", COLOR_MUTED.darkened(0.15))
-	edit.add_theme_stylebox_override(&"normal", _make_input_style(Color("0b1a2c"), Color("416985")))
-	edit.add_theme_stylebox_override(&"focus", _make_input_style(Color("10243a"), COLOR_BLUE))
-
-
-func _style_item_list(list: ItemList) -> void:
-	list.add_theme_font_size_override(&"font_size", 18)
-	list.add_theme_color_override(&"font_color", COLOR_TEXT)
-	list.add_theme_color_override(&"font_selected_color", Color("07131f"))
-	list.add_theme_stylebox_override(&"panel", _make_input_style(Color("0a192a"), Color("315573")))
-	list.add_theme_stylebox_override(&"selected", _make_input_style(COLOR_BLUE, COLOR_BLUE.lightened(0.15)))
-	list.add_theme_stylebox_override(&"selected_focus", _make_input_style(COLOR_BLUE, COLOR_TEXT))
-
-
-func _make_panel_style(background: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_width_left = 2
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.border_color = border
-	style.corner_radius_top_left = 14
-	style.corner_radius_top_right = 14
-	style.corner_radius_bottom_left = 14
-	style.corner_radius_bottom_right = 14
-	return style
-
-
-func _make_button_style(background: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.corner_radius_top_left = 11
-	style.corner_radius_top_right = 11
-	style.corner_radius_bottom_left = 11
-	style.corner_radius_bottom_right = 11
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	return style
-
-
-func _make_input_style(background: Color, border: Color) -> StyleBoxFlat:
-	var style := _make_panel_style(background, border)
-	style.corner_radius_top_left = 9
-	style.corner_radius_top_right = 9
-	style.corner_radius_bottom_left = 9
-	style.corner_radius_bottom_right = 9
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	return style
+	PaintballUIStyle.apply_network_menu(self)

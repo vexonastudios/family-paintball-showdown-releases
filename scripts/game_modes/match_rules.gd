@@ -556,141 +556,32 @@ func _finalize_match() -> void:
 
 
 func _round_winner_ids() -> Array:
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
-		var red := int(_team_scores[TEAM_RED_NAME])
-		var blue := int(_team_scores[TEAM_BLUE_NAME])
-		if red == blue:
-			return []
-		return [TEAM_RED_NAME if red > blue else TEAM_BLUE_NAME]
-	var best := -1
-	var winners: Array[int] = []
-	for raw_id in _players.keys():
-		var peer_id := int(raw_id)
-		var score := int((_players[peer_id] as Dictionary)["round_score"])
-		if score > best:
-			best = score
-			winners = [peer_id]
-		elif score == best:
-			winners.append(peer_id)
-	return winners
+	return PaintballMatchResults.round_winner_ids(_settings, _team_scores, _players)
 
 
 func _winner_text_for_round(winners: Array) -> String:
-	if winners.is_empty():
-		return "Round Draw - great playing!"
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
-		return "%s Team wins the round!" % str(winners[0])
-	if winners.size() > 1:
-		return "Round Draw - shared top score!"
-	return "%s wins the round!" % str((_players[int(winners[0])] as Dictionary)["name"])
+	return PaintballMatchResults.round_winner_text(_settings, _players, winners)
 
 
 func _match_winner_text() -> String:
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
-		var red_wins := int(_team_round_wins[TEAM_RED_NAME])
-		var blue_wins := int(_team_round_wins[TEAM_BLUE_NAME])
-		if red_wins == blue_wins:
-			var red_score := int(_team_match_scores[TEAM_RED_NAME])
-			var blue_score := int(_team_match_scores[TEAM_BLUE_NAME])
-			if red_score == blue_score:
-				return "Match Draw - both teams shine!"
-			return "%s Team wins the match!" % (TEAM_RED_NAME if red_score > blue_score else TEAM_BLUE_NAME)
-		return "%s Team wins the match!" % (TEAM_RED_NAME if red_wins > blue_wins else TEAM_BLUE_NAME)
-	var best_wins := -1
-	var best_score := -1
-	var winners: Array[int] = []
-	for raw_id in _players.keys():
-		var peer_id := int(raw_id)
-		var state := _players[peer_id] as Dictionary
-		var wins := int(state["round_wins"])
-		var score := int(state["score"])
-		if wins > best_wins or wins == best_wins and score > best_score:
-			best_wins = wins
-			best_score = score
-			winners = [peer_id]
-		elif wins == best_wins and score == best_score:
-			winners.append(peer_id)
-	if winners.size() != 1:
-		return "Match Draw - shared top score!"
-	return "%s wins the match!" % str((_players[winners[0]] as Dictionary)["name"])
+	return PaintballMatchResults.match_winner_text(
+		_settings,
+		_players,
+		_team_round_wins,
+		_team_match_scores
+	)
 
 
 func _scoreboard_result() -> Dictionary:
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
-		return {
-			"Red Team": int(_team_scores[TEAM_RED_NAME]),
-			"Blue Team": int(_team_scores[TEAM_BLUE_NAME]),
-		}
-	var result: Dictionary = {}
-	var ids: Array = _players.keys()
-	ids.sort()
-	for raw_id in ids:
-		var state := _players[raw_id] as Dictionary
-		result[str(state["name"])] = int(state["round_score"])
-	return result
+	return PaintballMatchResults.scoreboard(_settings, _players, _team_scores, false)
 
 
 func _match_scoreboard_result() -> Dictionary:
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
-		return {
-			"Red Team": int(_team_match_scores[TEAM_RED_NAME]),
-			"Blue Team": int(_team_match_scores[TEAM_BLUE_NAME]),
-		}
-	var result: Dictionary = {}
-	var ids: Array = _players.keys()
-	ids.sort()
-	for raw_id in ids:
-		var state := _players[raw_id] as Dictionary
-		result[str(state["name"])] = int(state["score"])
-	return result
+	return PaintballMatchResults.scoreboard(_settings, _players, _team_match_scores, true)
 
 
 func _build_awards() -> Dictionary:
-	var most_tags_value := -1
-	var most_tags_names: Array[String] = []
-	var best_accuracy := -1.0
-	var accurate_names: Array[String] = []
-	for state_variant in _players.values():
-		var state := state_variant as Dictionary
-		var tags := int(state["tags"])
-		var shots := int(state["shots"])
-		var player_name := str(state["name"])
-		if tags > most_tags_value:
-			most_tags_value = tags
-			most_tags_names = [player_name]
-		elif tags == most_tags_value:
-			most_tags_names.append(player_name)
-		if shots >= 1:
-			var accuracy := float(int(state["hits"])) / float(shots)
-			if accuracy > best_accuracy + 0.0001:
-				best_accuracy = accuracy
-				accurate_names = [player_name]
-			elif absf(accuracy - best_accuracy) <= 0.0001:
-				accurate_names.append(player_name)
-	var teamwork := "Every player brought great energy"
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
-		var red_contributors := _team_contributors(Team.RED)
-		var blue_contributors := _team_contributors(Team.BLUE)
-		if red_contributors > blue_contributors:
-			teamwork = "Red Team"
-		elif blue_contributors > red_contributors:
-			teamwork = "Blue Team"
-		else:
-			teamwork = "Both teams"
-	return {
-		"most_accurate": ", ".join(accurate_names) if not accurate_names.is_empty() else "Great aiming all around",
-		"most_tags": ", ".join(most_tags_names) if most_tags_value > 0 else "Everyone contributed",
-		"best_teamwork": teamwork,
-	}
-
-
-func _team_contributors(team: int) -> int:
-	var result := 0
-	for state_variant in _players.values():
-		var state := state_variant as Dictionary
-		if int(state["team"]) == team and int(state["tags"]) > 0:
-			result += 1
-	return result
+	return PaintballMatchResults.awards(_settings, _players)
 
 
 func _set_phase(next_phase: Phase, seconds: float) -> void:
@@ -778,4 +669,4 @@ func _safe_name(value: String) -> String:
 
 
 func _safe_map_id(value: Variant) -> String:
-	return "practice_arena" if str(value).to_lower() != "practice_arena" else "practice_arena"
+	return PaintballMatchConfig.normalize_map_id(value)

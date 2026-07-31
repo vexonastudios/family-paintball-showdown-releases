@@ -8,6 +8,8 @@ script = ExtResource("1_arena")
 
 [node name="Geometry" type="Node3D" parent="."]
 
+[node name="Scenery" type="Node3D" parent="."]
+
 [node name="PlayerSpawn" type="Marker3D" parent="."]
 position = Vector3(0, 0.05, 11.4)
 
@@ -46,4 +48,3 @@ position = Vector3(13.5, 0, -9.8)
 rotation = Vector3(0, -0.7, 0)
 target_label = "FORT PAL"
 jersey_color = Color(1, 0.55, 0.25, 1)
-

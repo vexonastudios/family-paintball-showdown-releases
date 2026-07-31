@@ -4,23 +4,19 @@ extends Node3D
 ## time, Out/respawn state, scores, rounds, and results. Clients render snapshots.
 
 const NETWORK_PLAYER_SCENE: PackedScene = preload("res://scenes/player/network_player.tscn")
-const MATCH_SNAPSHOT_RATE := 5.0
 
 var player_nodes: Dictionary = {}
 var local_player: NetworkPaintballPlayer = null
 var match_rules: PaintballMatchRules = null
+var arena: PaintballArena = null
 var _server_event_id: int = 0
-var _match_snapshot_sequence: int = 0
-var _last_received_match_sequence: int = -1
-var _last_received_reliable_sequence: int = -1
-var _match_sync_elapsed: float = 0.0
-var _last_applied_phase: int = -1
+var _snapshots := PaintballMatchSnapshots.new()
 var _respawn_cycles: Dictionary = {}
 var _returning_to_lobby: bool = false
 var _return_lobby_committed: bool = false
 var _return_lobby_acks: Dictionary = {}
 
-@onready var arena: PracticeArena = $PracticeArena
+@onready var map_loader: PaintballMapLoader = $MapLoader
 @onready var authority_projectiles: PaintballProjectilePool = $AuthorityProjectiles
 @onready var cosmetic_projectiles: PaintballProjectilePool = $CosmeticProjectiles
 @onready var splat_pool: PaintSplatPool = $SplatPool
@@ -33,13 +29,19 @@ func _ready() -> void:
 	if network == null or int(network.get("state")) != 3:
 		push_warning("Multiplayer practice opened without an active LAN match.")
 		return
+	var server_info := network.get("server_info") as Dictionary
+	var settings_variant: Variant = server_info.get("match_settings", {})
+	var settings: Dictionary = settings_variant if settings_variant is Dictionary else {}
+	var selected_map := str(settings.get("map", server_info.get("map", PaintballMatchConfig.MAP_PRACTICE_ARENA)))
+	arena = map_loader.load_map(selected_map)
+	if arena == null:
+		push_error("The selected paintball arena could not be created.")
+		return
+	PaintballGraphicsProfile.apply_scene(self)
 	if multiplayer.is_server():
 		authority_projectiles.recycle_oldest_when_full = false
 		authority_projectiles.initialize_pool(224)
 		authority_projectiles.paintball_impact.connect(_on_server_paintball_impact)
-		var server_info := network.get("server_info") as Dictionary
-		var settings_variant: Variant = server_info.get("match_settings", {})
-		var settings: Dictionary = settings_variant if settings_variant is Dictionary else {}
 		match_rules = PaintballMatchRules.new(settings)
 		match_rules.sync_roster(network.get("players") as Dictionary)
 		_connect_match_rules()
@@ -68,9 +70,7 @@ func _process(delta: float) -> void:
 	if _returning_to_lobby or not multiplayer.is_server() or match_rules == null or not _match_is_ready():
 		return
 	match_rules.tick(delta)
-	_match_sync_elapsed += delta
-	if _match_sync_elapsed >= 1.0 / MATCH_SNAPSHOT_RATE:
-		_match_sync_elapsed = 0.0
+	if _snapshots.should_broadcast(delta):
 		_broadcast_match_snapshot(false)
 
 
@@ -92,6 +92,11 @@ func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -
 	player.display_name = str(profile.get("name", "Player"))
 	player.team_name = str(profile.get("team", "Solo"))
 	player.player_color = Color.from_string(str(profile.get("color", "29b6f6")), Color("29b6f6"))
+	player.configure_family_profile(
+		profile.get("height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM),
+		_family_heights_enabled(),
+		profile.get("portrait_png", PackedByteArray())
+	)
 	player.transform = _spawn_transform_for_profile(player_peer_id, profile, spawn_index)
 	players_root.add_child(player, true)
 	player.spawn_transform = player.global_transform
@@ -142,6 +147,16 @@ func _spawn_transform_for_profile(player_peer_id: int, profile: Dictionary, fall
 	if not arena.has_method(&"get_match_spawn_transform"):
 		return _spawn_transform_for_index(fallback_index)
 	return arena.get_match_spawn_transform(team, team_index if mode == "team" else fallback_index, mode)
+
+
+func _family_heights_enabled() -> bool:
+	var network := _network_manager()
+	if network == null:
+		return true
+	var server := network.get("server_info") as Dictionary
+	var settings_variant: Variant = server.get("match_settings", {})
+	return bool((settings_variant as Dictionary).get("family_heights", true)) \
+		if settings_variant is Dictionary else true
 
 
 func _on_lobby_updated(roster: Dictionary, stats: Dictionary, server: Dictionary) -> void:
@@ -303,8 +318,7 @@ func _server_request_initial_state() -> void:
 			player.marker.reload_timer.time_left if player.marker.is_reloading else 0.0
 		)
 	if match_rules != null:
-		_match_snapshot_sequence += 1
-		_receive_match_snapshot_reliable.rpc_id(sender_id, _match_snapshot_sequence, match_rules.get_snapshot())
+		_receive_match_snapshot_reliable.rpc_id(sender_id, _snapshots.next_sequence(), match_rules.get_snapshot())
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
@@ -557,129 +571,33 @@ func _apply_player_out_local(peer_id: int, respawn_seconds: float) -> void:
 func _broadcast_match_snapshot(reliable: bool) -> void:
 	if _returning_to_lobby or not multiplayer.is_server() or match_rules == null or not _match_is_ready():
 		return
-	_match_snapshot_sequence += 1
-	var snapshot := match_rules.get_snapshot() if reliable else _build_compact_match_snapshot()
+	var sequence := _snapshots.next_sequence()
+	var snapshot := match_rules.get_snapshot() if reliable else _snapshots.build_compact(match_rules)
 	_apply_match_snapshot(snapshot)
 	for recipient_id in _admitted_remote_peer_ids():
 		if reliable:
-			_receive_match_snapshot_reliable.rpc_id(recipient_id, _match_snapshot_sequence, snapshot)
+			_receive_match_snapshot_reliable.rpc_id(recipient_id, sequence, snapshot)
 		else:
-			_receive_match_snapshot.rpc_id(recipient_id, _match_snapshot_sequence, snapshot)
+			_receive_match_snapshot.rpc_id(recipient_id, sequence, snapshot)
 
 
 func _receive_match_snapshot_common(sequence: int, snapshot: Dictionary, reliable: bool) -> void:
-	if _returning_to_lobby:
+	if _returning_to_lobby or not _snapshots.accept(sequence, reliable):
 		return
-	# Reliable transitions/results travel on a different ENet channel from compact
-	# timer snapshots. A newer compact packet must never suppress an older-but-
-	# critical Round Over or Match Over payload that is still in transit.
-	if reliable:
-		if sequence <= _last_received_reliable_sequence:
-			return
-		_last_received_reliable_sequence = sequence
-		_last_received_match_sequence = maxi(_last_received_match_sequence, sequence)
-	elif sequence <= _last_received_match_sequence or sequence <= _last_received_reliable_sequence:
-		return
-	else:
-		_last_received_match_sequence = sequence
 	_apply_match_snapshot(snapshot)
 
 
-func _build_compact_match_snapshot() -> Dictionary:
-	var full := match_rules.get_snapshot()
-	var full_settings := full.get("settings", {}) as Dictionary
-	var compact_players: Array = []
-	var states := full.get("players", {}) as Dictionary
-	for raw_peer_id in states.keys():
-		var peer_id := int(raw_peer_id)
-		var state := states[raw_peer_id] as Dictionary
-		compact_players.append([
-			peer_id,
-			int(state.get("score", 0)),
-			int(state.get("round_score", 0)),
-			bool(state.get("is_out", false)),
-			float(state.get("respawn_at", 0.0)),
-			float(state.get("invulnerable_until", 0.0)),
-		])
-	return {
-		"compact": true,
-		"server_time": float(full.get("server_time", 0.0)),
-		"phase": int(full.get("phase", PaintballMatchRules.Phase.IDLE)),
-		"round_number": int(full.get("round_number", 1)),
-		"settings": {
-			"mode": int(full_settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL)),
-			"round_count": int(full_settings.get("round_count", 1)),
-		},
-		"team_scores": (full.get("team_scores", {}) as Dictionary).duplicate(true),
-		"round_seconds_remaining": float(full.get("round_seconds_remaining", 0.0)),
-		"phase_seconds_remaining": float(full.get("phase_seconds_remaining", 0.0)),
-		"player_states": compact_players,
-	}
-
-
 func _apply_match_snapshot(snapshot: Dictionary) -> void:
-	var phase := int(snapshot.get("phase", PaintballMatchRules.Phase.IDLE))
-	var settings_variant: Variant = snapshot.get("settings", {})
-	var settings: Dictionary = settings_variant if settings_variant is Dictionary else {}
-	var round_number := maxi(1, int(snapshot.get("round_number", 1)))
-	var round_count := maxi(1, int(settings.get("round_count", 1)))
-	hud.set_round(round_number, round_count)
-	if phase == PaintballMatchRules.Phase.COUNTDOWN:
-		hud.set_match_timer(float(snapshot.get("phase_seconds_remaining", 0.0)))
-	else:
-		hud.set_match_timer(float(snapshot.get("round_seconds_remaining", 0.0)))
-	var mode_name := "ffa" if int(settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL)) == PaintballMatchRules.GameMode.FREE_FOR_ALL else "team"
-	var team_scores_variant: Variant = snapshot.get("team_scores", {})
-	var team_scores: Dictionary = team_scores_variant if team_scores_variant is Dictionary else {}
-	var states_variant: Variant = snapshot.get("players", {})
-	var states: Dictionary = states_variant if states_variant is Dictionary else {}
-	if bool(snapshot.get("compact", false)):
-		for row_variant in snapshot.get("player_states", []) as Array:
-			if not row_variant is Array or (row_variant as Array).size() < 6:
-				continue
-			var row := row_variant as Array
-			states[int(row[0])] = {
-				"score": int(row[1]),
-				"round_score": int(row[2]),
-				"is_out": bool(row[3]),
-				"respawn_at": float(row[4]),
-				"invulnerable_until": float(row[5]),
-			}
-	var local_id := multiplayer.get_unique_id()
-	var local_state := states.get(local_id, {}) as Dictionary
-	hud.set_match_scores(mode_name, team_scores, int(local_state.get("round_score", local_state.get("score", 0))))
-	var competition_enabled := phase == PaintballMatchRules.Phase.PLAYING
-	for raw_peer_id in states.keys():
-		var peer_id := int(raw_peer_id)
-		var player := player_nodes.get(peer_id) as NetworkPaintballPlayer
-		if player == null:
-			continue
-		var state := states[raw_peer_id] as Dictionary
-		var out := bool(state.get("is_out", false))
-		var protection_left := maxf(0.0, float(state.get("invulnerable_until", 0.0)) - float(snapshot.get("server_time", 0.0)))
-		player.set_competitive_state(out, protection_left > 0.0, competition_enabled)
-	if local_player != null:
-		var local_out := bool(local_state.get("is_out", false))
-		var respawn_left := maxf(0.0, float(local_state.get("respawn_at", 0.0)) - float(snapshot.get("server_time", 0.0)))
-		var invulnerability_left := maxf(0.0, float(local_state.get("invulnerable_until", 0.0)) - float(snapshot.get("server_time", 0.0)))
-		if local_out:
-			hud.show_out_state(respawn_left, phase != PaintballMatchRules.Phase.PLAYING)
-		else:
-			hud.clear_out_state()
-		hud.set_spawn_protection(invulnerability_left > 0.0, invulnerability_left)
-	if phase == PaintballMatchRules.Phase.ROUND_OVER:
-		var round_result_variant: Variant = snapshot.get("last_round_result", {})
-		if round_result_variant is Dictionary and not (round_result_variant as Dictionary).is_empty():
-			hud.show_match_results(round_result_variant as Dictionary, multiplayer.is_server())
-	elif phase == PaintballMatchRules.Phase.MATCH_OVER:
-		var match_result_variant: Variant = snapshot.get("match_result", {})
-		if match_result_variant is Dictionary and not (match_result_variant as Dictionary).is_empty():
-			hud.show_match_results(match_result_variant as Dictionary, multiplayer.is_server())
-	elif _last_applied_phase in [PaintballMatchRules.Phase.ROUND_OVER, PaintballMatchRules.Phase.MATCH_OVER]:
-		hud.hide_match_results()
-	if phase != _last_applied_phase:
-		_on_local_phase_changed(phase, round_number)
-	_last_applied_phase = phase
+	var result := _snapshots.apply(
+		snapshot,
+		player_nodes,
+		local_player,
+		hud,
+		multiplayer.get_unique_id(),
+		multiplayer.is_server()
+	)
+	if bool(result.get("phase_changed", false)):
+		_on_local_phase_changed(int(result["phase"]), int(result["round_number"]))
 
 
 func _on_local_phase_changed(phase: int, round_number: int) -> void:

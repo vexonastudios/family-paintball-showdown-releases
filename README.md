@@ -14,8 +14,10 @@ instead of blood or injuries and uses wording such as **Tagged** and **Out**.
 > synchronized players, server-controlled paintballs, Team Paintball,
 > Free-for-All, countdowns, timers, score limits, Out/respawn state, spawn
 > protection, rounds, results, rematches, local profiles, and disconnect recovery
-> are implemented. Full settings/rebinding screens are Phase 4 work; two finished
-> maps, final assets, and polish are Phase 5 work.
+> are implemented. Four selectable low-poly arenas, including a multilevel indoor
+> warehouse, crouching, local family portraits, safe real-height scaling, and saved
+> graphics profiles are now implemented. Full control rebinding and final character animation remain
+> later polish work.
 
 ## Requirements
 
@@ -25,8 +27,9 @@ instead of blood or injuries and uses wording such as **Tagged** and **Out**.
 - The same game build on every LAN PC.
 - A home Wi-Fi router or Ethernet switch for multiplayer.
 
-The project uses Godot's Compatibility renderer at 1280×720 and has no external
-asset or package dependency.
+The project uses Godot's Compatibility renderer at 1280×720. Its selected
+third-party environment models are bundled locally under the permissive CC0
+license, so running or exporting the project has no package or download dependency.
 
 ## Open the project
 
@@ -51,9 +54,12 @@ first screen.
    the family game, and choose **Join Selected**.
 6. If no game appears, enter the IPv4 address shown in the host lobby under
    **Join by IP**.
-7. In the lobby, the adult chooses Team Paintball or Free-for-All, adjusts the
-   time, score, respawn, paint, round, friendly-fire, and spawn-protection
-   settings, and optionally moves players between Red and Blue.
+7. Before joining, each player may choose a locally stored portrait and enter
+   their real height. In the lobby, the adult chooses Team Paintball or
+   Free-for-All, adjusts the
+   map, time, score, respawn, paint, round, friendly-fire, and spawn-protection
+   settings, chooses normalized or Family Heights, and optionally moves players
+   between Red and Blue.
 8. After all names appear, the adult chooses **Start Match**.
 
 Two children may request the same name. The host assigns a readable temporary
@@ -67,12 +73,15 @@ Each PC privately saves its own:
 - player name and random local profile identifier;
 - last-used host IP;
 - team and appearance preference slots for later menus;
+- real height and an optional circular 96-pixel family portrait;
 - preferred hosted server name and capacity;
 - the host's preferred sanitized match configuration;
 - lifetime tags, times tagged, shots, hits, accuracy, and LAN sessions.
 
-The data is a local Godot `ConfigFile` under `user://`. It is never uploaded or
-sent outside the active LAN session. Lifetime counters are a family convenience;
+The data is stored under the local Godot `user://` folder. A selected photo is
+cropped, resized, stripped of its original metadata through re-encoding, and
+never uploaded. Only the small processed portrait is sent to participants in the
+active LAN session. Lifetime counters are a family convenience;
 the listen server never trusts them for live scoring. Round scores, match scores,
 and winners are authoritative session state and reset for a rematch.
 
@@ -93,6 +102,7 @@ separate profile file with an argument after Godot's `--` separator:
 | Aim / tighten accuracy | Right mouse button |
 | Jump | Space |
 | Sprint forward | Shift |
+| Crouch / hide behind low cover | C or Ctrl |
 | Refill hopper | R |
 | Scoreboard | Hold Tab |
 | Local pause menu / release mouse | Escape |
@@ -100,6 +110,10 @@ separate profile file with an argument after Godot's `--` separator:
 Escape never pauses the listen server for everyone else. Mouse sensitivity,
 invert-Y, and audio values already have local save support; their full settings
 and rebinding screens are Phase 4 work.
+
+The main menu also cycles between Performance, Balanced, and Quality graphics
+profiles. Balanced is the default. See [`docs/ENVIRONMENT_ART.md`](docs/ENVIRONMENT_ART.md)
+for the arena budgets, art sources, and map-authoring rules.
 
 ## Networking architecture
 
@@ -111,7 +125,8 @@ and rebinding screens are Phase 4 work.
 - Object decoding is disabled for multiplayer RPC data.
 
 The host is authoritative for admitted identities, team assignment, sanitized
-match settings, movement simulation, grounded jumps, fire rate, ammo, reload
+match settings, clamped family height profiles, movement simulation, crouching,
+grounded jumps, fire rate, ammo, reload
 timing, projectile collision, hit acceptance, tags, Out/respawn state, spawn
 protection, round time, scores, results, and session statistics. Clients send
 bounded movement/look intent and fire/reload requests. They do not send
@@ -127,6 +142,14 @@ when authoritative snapshots pause. After the barrier, a server-only tick-driven
 rules object advances Countdown, Playing, Round Over, and Match Over. Compact
 match snapshots are sent at 5 Hz, with reliable events for important state
 changes and results.
+
+The large coordinators keep stable scene and RPC entry points while delegating
+focused work to small services: `match_config.gd` owns shared settings names and
+validation, `lobby_roster.gd` owns lobby profiles and team balance,
+`match_load_barrier.gd` owns cross-PC readiness, `match_snapshots.gd` owns match
+snapshot ordering/encoding/presentation, and `match_results.gd` owns winners and
+awards. UI formatting, styling, and lobby match-setting controls live in their
+own scripts under `scripts/ui/`.
 
 ### Projectile and hit-detection choice
 
@@ -147,6 +170,8 @@ and 96-splat pools.
 - Compatibility renderer and 1280×720 viewport.
 - One shadowless directional light in each current arena.
 - Primitive low-poly geometry and simple collision shapes.
+- Static warehouse architecture with four ramps, open railings, and no per-map
+  realtime lights.
 - No post-processing, screen-space effects, dynamic shadows, or GPU particles.
 - Fixed projectile and splat pools with temporary effects.
 - Small procedural, family-friendly placeholder tones on the Effects bus.
@@ -177,7 +202,7 @@ multiple rounds, positive awards, exact duplicate-impact handling, rematch, and
 return to the still-connected lobby. Its production scenario runs a real host
 and client through the actual match scene and result HUD.
 
-Current Phase 3 result: **250 assertions passed across seven Godot processes,
+Current Phase 3 result: **258 assertions passed across seven Godot processes,
 with zero script or engine errors**.
 
 Run the Phase 2 and Phase 1 regression suites separately:

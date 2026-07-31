@@ -8,6 +8,7 @@ var mouse_sensitivity: float = 0.0022
 var invert_y: bool = false
 var master_volume: float = 0.85
 var effects_volume: float = 0.9
+var graphics_quality: int = PaintballGraphicsProfile.BALANCED
 
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func load_settings() -> void:
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
 	master_volume = clampf(float(config.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
 	effects_volume = clampf(float(config.get_value("audio", "effects_volume", effects_volume)), 0.0, 1.0)
+	graphics_quality = clampi(int(config.get_value("graphics", "quality", graphics_quality)), PaintballGraphicsProfile.PERFORMANCE, PaintballGraphicsProfile.QUALITY)
 
 
 func save_settings() -> Error:
@@ -32,7 +34,24 @@ func save_settings() -> Error:
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "effects_volume", effects_volume)
+	config.set_value("graphics", "quality", graphics_quality)
 	return config.save(SETTINGS_PATH)
+
+
+func cycle_graphics_quality() -> int:
+	graphics_quality = (graphics_quality + 1) % (PaintballGraphicsProfile.QUALITY + 1)
+	save_settings()
+	return graphics_quality
+
+
+func get_graphics_quality_name() -> String:
+	match graphics_quality:
+		PaintballGraphicsProfile.PERFORMANCE:
+			return "Performance"
+		PaintballGraphicsProfile.QUALITY:
+			return "Quality"
+		_:
+			return "Balanced"
 
 
 func apply_audio_settings() -> void:

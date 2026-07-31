@@ -22,17 +22,12 @@ enum SessionState {
 
 const GAME_PORT := 27840
 const MAX_SUPPORTED_PLAYERS := 12
-const NETWORK_PROTOCOL := 2
+const NETWORK_PROTOCOL := 3
 const ENET_CHANNELS := 3
 const MENU_SCENE := "res://scenes/menus/network_menu.tscn"
 const NETWORK_PRACTICE_SCENE := "res://scenes/networking/multiplayer_practice.tscn"
 const OFFLINE_PRACTICE_SCENE := "res://scenes/main.tscn"
-const TEAM_RED := "Red"
-const TEAM_BLUE := "Blue"
-const TEAM_SOLO := "Solo"
-const TEAM_RED_COLOR := "ff667a"
-const TEAM_BLUE_COLOR := "29b6f6"
-const DEFAULT_APPEARANCE_COLOR := "7ed957"
+const DEFAULT_APPEARANCE_COLOR := PaintballLobbyRoster.DEFAULT_APPEARANCE_COLOR
 
 var state: SessionState = SessionState.OFFLINE
 var players: Dictionary = {}
@@ -49,8 +44,7 @@ var _pending_address: String = ""
 var _max_total_players: int = MAX_SUPPORTED_PLAYERS
 var _pending_peer_registrations: Dictionary = {}
 var _pending_rejected_peers: Dictionary = {}
-var _match_epoch: int = 0
-var _loaded_match_peers: Dictionary = {}
+var _match_load_barrier := PaintballMatchLoadBarrier.new()
 var _transport_generation: int = 0
 var _connection_timer: Timer
 var _match_load_timer: Timer
@@ -101,12 +95,12 @@ func host_game(player_name: String, requested_server_name: String, maximum_playe
 	_enet_peer = new_peer
 	multiplayer.multiplayer_peer = _enet_peer
 	state = SessionState.LOBBY
-	var clean_name := _clean_player_name(player_name)
+	var clean_name := PaintballLobbyRoster.clean_player_name(player_name)
 	var clean_server_name := requested_server_name.strip_edges().left(32)
 	if clean_server_name.is_empty():
 		clean_server_name = "%s's Paintball Game" % clean_name
 	players = {
-		1: _make_profile(clean_name, _local_profile_preferences("29b6f6")),
+		1: PaintballLobbyRoster.make_profile(clean_name, _local_profile_preferences("29b6f6"), NETWORK_PROTOCOL),
 	}
 	network_stats = {
 		1: _empty_stats(),
@@ -117,8 +111,8 @@ func host_game(player_name: String, requested_server_name: String, maximum_playe
 		"host_name": clean_name,
 		"port": GAME_PORT,
 		"max_players": _max_total_players,
-		"mode": _mode_display_name(str(initial_settings["mode"])),
-		"map": "Practice Arena",
+		"mode": PaintballMatchConfig.mode_display_name(initial_settings["mode"]),
+		"map": PaintballMatchConfig.map_display_name(initial_settings.get("map", PaintballMatchConfig.MAP_PRACTICE_ARENA)),
 		"match_settings": initial_settings,
 		"protocol": NETWORK_PROTOCOL,
 		"in_match": false,
@@ -146,7 +140,7 @@ func join_game(address: String, player_name: String) -> Error:
 	if clean_address.is_empty():
 		clean_address = "127.0.0.1"
 	_pending_profile = {
-		"name": _clean_player_name(player_name),
+		"name": PaintballLobbyRoster.clean_player_name(player_name),
 		"protocol": NETWORK_PROTOCOL,
 	}
 	_pending_profile.merge(_local_profile_preferences(DEFAULT_APPEARANCE_COLOR), true)
@@ -186,17 +180,17 @@ func open_offline_practice() -> void:
 func start_match() -> bool:
 	if not multiplayer.is_server() or state != SessionState.LOBBY:
 		return false
-	_match_epoch = int(Time.get_ticks_msec() & 0x7fffffff)
+	var match_epoch := int(Time.get_ticks_msec() & 0x7fffffff)
+	_match_load_barrier.reset(match_epoch)
 	_reset_network_stats()
 	_ensure_balanced_teams()
-	_loaded_match_peers.clear()
 	match_ready_released = false
 	server_info["in_match"] = true
-	server_info["match_epoch"] = _match_epoch
+	server_info["match_epoch"] = match_epoch
 	_broadcast_lobby()
 	for peer_id in get_admitted_remote_peer_ids():
-		_begin_match.rpc_id(peer_id, _match_epoch)
-	_begin_match(_match_epoch)
+		_begin_match.rpc_id(peer_id, match_epoch)
+	_begin_match(match_epoch)
 	_match_load_timer.start()
 	return true
 
@@ -206,13 +200,13 @@ func update_match_settings(changes: Dictionary) -> bool:
 	## the normal reliable lobby snapshot and never decide match rules locally.
 	if not multiplayer.is_server() or state != SessionState.LOBBY:
 		return false
-	var current := server_info.get("match_settings", _default_match_settings()) as Dictionary
+	var current := server_info.get("match_settings", PaintballMatchConfig.default_lobby_settings()) as Dictionary
 	var merged := current.duplicate(true)
 	merged.merge(changes, true)
-	var sanitized := _sanitize_match_settings(merged)
+	var sanitized := PaintballMatchConfig.sanitize_lobby_settings(merged)
 	server_info["match_settings"] = sanitized
-	server_info["mode"] = _mode_display_name(str(sanitized["mode"]))
-	server_info["map"] = _map_display_name(str(sanitized["map"]))
+	server_info["mode"] = PaintballMatchConfig.mode_display_name(sanitized["mode"])
+	server_info["map"] = PaintballMatchConfig.map_display_name(sanitized["map"])
 	_ensure_balanced_teams()
 	var save_data := get_node_or_null("/root/SaveDataManager")
 	if save_data != null and save_data.has_method(&"set_host_match_settings"):
@@ -226,43 +220,9 @@ func request_team_change(peer_id: int, requested_team: String) -> bool:
 	## create a two-player imbalance, another player is swapped automatically.
 	if not multiplayer.is_server() or state != SessionState.LOBBY or not players.has(peer_id):
 		return false
-	var settings := server_info.get("match_settings", _default_match_settings()) as Dictionary
-	if str(settings.get("mode", "team")) != "team":
+	var settings := server_info.get("match_settings", PaintballMatchConfig.default_lobby_settings()) as Dictionary
+	if not PaintballLobbyRoster.request_team_change(players, peer_id, requested_team, str(settings.get("mode", "team"))):
 		return false
-	var clean_team := _sanitize_team(requested_team)
-	var profile := players[peer_id] as Dictionary
-	if requested_team.strip_edges().to_lower() == "auto":
-		profile["preferred_team"] = "Auto"
-		profile["team"] = TEAM_SOLO
-		players[peer_id] = profile
-		_ensure_balanced_teams()
-		_broadcast_lobby()
-		return true
-	if clean_team not in [TEAM_RED, TEAM_BLUE]:
-		return false
-	var old_team := str(profile.get("team", TEAM_RED))
-	if old_team == clean_team:
-		return true
-	profile["team"] = clean_team
-	players[peer_id] = profile
-	var red_count := _team_count(TEAM_RED)
-	var blue_count := _team_count(TEAM_BLUE)
-	if absi(red_count - blue_count) > 1:
-		var swap_candidates: Array[int] = []
-		for raw_id in players.keys():
-			var candidate_id := int(raw_id)
-			if candidate_id == peer_id:
-				continue
-			var candidate := players[candidate_id] as Dictionary
-			if str(candidate.get("team", "")) == clean_team:
-				swap_candidates.append(candidate_id)
-		swap_candidates.sort()
-		if not swap_candidates.is_empty():
-			var swap_id: int = swap_candidates.back()
-			var swap_profile := players[swap_id] as Dictionary
-			swap_profile["team"] = old_team if old_team in [TEAM_RED, TEAM_BLUE] else _opposite_team(clean_team)
-			players[swap_id] = swap_profile
-	_apply_team_visuals()
 	_broadcast_lobby()
 	return true
 
@@ -288,8 +248,7 @@ func return_to_lobby() -> bool:
 		return false
 	server_info["in_match"] = false
 	server_info.erase("match_epoch")
-	_match_epoch = 0
-	_loaded_match_peers.clear()
+	_match_load_barrier.reset()
 	match_ready_released = false
 	if is_instance_valid(_match_load_timer):
 		_match_load_timer.stop()
@@ -316,12 +275,12 @@ func _process(_delta: float) -> void:
 
 
 func report_match_loaded() -> void:
-	if state != SessionState.IN_MATCH or _match_epoch <= 0:
+	if state != SessionState.IN_MATCH or _match_load_barrier.epoch <= 0:
 		return
 	if multiplayer.is_server():
-		_record_loaded_match_peer(1, _match_epoch)
+		_record_loaded_match_peer(1, _match_load_barrier.epoch)
 	else:
-		_report_match_loaded.rpc_id(1, _match_epoch)
+		_report_match_loaded.rpc_id(1, _match_load_barrier.epoch)
 
 
 func start_lan_search() -> Error:
@@ -409,12 +368,12 @@ func _request_register(profile: Dictionary) -> void:
 	if players.has(sender_id):
 		_receive_registration.rpc_id(sender_id, players, network_stats, server_info)
 		return
-	var requested_name := _clean_player_name(str(profile.get("name", "Player")))
-	var unique_name := _make_unique_name(requested_name)
+	var requested_name := PaintballLobbyRoster.clean_player_name(str(profile.get("name", "Player")))
+	var unique_name := PaintballLobbyRoster.make_unique_name(players, requested_name)
 	var palette := ["29b6f6", "ff667a", "7ed957", "ffb347", "9b72ff", "f4d35e"]
 	var profile_data := profile.duplicate(true)
-	profile_data["color"] = _sanitize_color(str(profile.get("color", palette[players.size() % palette.size()])))
-	players[sender_id] = _make_profile(unique_name, profile_data)
+	profile_data["color"] = PaintballLobbyRoster.sanitize_color(str(profile.get("color", palette[players.size() % palette.size()])))
+	players[sender_id] = PaintballLobbyRoster.make_profile(unique_name, profile_data, NETWORK_PROTOCOL)
 	network_stats[sender_id] = _empty_stats()
 	_ensure_balanced_teams()
 	_receive_registration.rpc_id(sender_id, players, network_stats, server_info)
@@ -453,8 +412,7 @@ func _receive_return_to_lobby(new_players: Dictionary, new_stats: Dictionary, ne
 	network_stats = new_stats.duplicate(true)
 	server_info = new_server_info.duplicate(true)
 	state = SessionState.LOBBY
-	_match_epoch = 0
-	_loaded_match_peers.clear()
+	_match_load_barrier.reset()
 	match_ready_released = false
 	returned_to_lobby.emit()
 	_emit_lobby()
@@ -483,9 +441,8 @@ func _begin_match(epoch: int) -> void:
 	if epoch <= 0:
 		return
 	state = SessionState.IN_MATCH
-	_match_epoch = epoch
+	_match_load_barrier.reset(epoch)
 	match_ready_released = false
-	_loaded_match_peers.clear()
 	if multiplayer.is_server():
 		# Keep advertising the in-progress state so a late child sees a clear
 		# "Round in progress" entry instead of wondering where the game went.
@@ -511,7 +468,7 @@ func _report_match_loaded(epoch: int) -> void:
 
 @rpc("authority", "call_local", "reliable", 0)
 func _release_match_ready(epoch: int) -> void:
-	if state != SessionState.IN_MATCH or epoch != _match_epoch or match_ready_released:
+	if state != SessionState.IN_MATCH or epoch != _match_load_barrier.epoch or match_ready_released:
 		return
 	match_ready_released = true
 	if is_instance_valid(_match_load_timer):
@@ -531,7 +488,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		return
 	_pending_peer_registrations.erase(peer_id)
 	_pending_rejected_peers.erase(peer_id)
-	_loaded_match_peers.erase(peer_id)
+	_match_load_barrier.remove(peer_id)
 	if players.has(peer_id):
 		players.erase(peer_id)
 		network_stats.erase(peer_id)
@@ -634,39 +591,32 @@ func _shutdown_transport() -> void:
 	_pending_address = ""
 	_pending_peer_registrations.clear()
 	_pending_rejected_peers.clear()
-	_match_epoch = 0
-	_loaded_match_peers.clear()
+	_match_load_barrier.reset()
 	match_ready_released = false
 
 
 func _record_loaded_match_peer(peer_id: int, epoch: int) -> void:
-	if not multiplayer.is_server() or state != SessionState.IN_MATCH or epoch != _match_epoch:
+	if not multiplayer.is_server() or state != SessionState.IN_MATCH:
 		return
-	if not players.has(peer_id):
+	if not _match_load_barrier.record(peer_id, epoch, players):
 		return
-	_loaded_match_peers[peer_id] = true
 	_try_release_match_ready()
 
 
 func _try_release_match_ready() -> void:
 	if not multiplayer.is_server() or state != SessionState.IN_MATCH or match_ready_released:
 		return
-	for raw_peer_id in players.keys():
-		if not _loaded_match_peers.has(int(raw_peer_id)):
-			return
+	if not _match_load_barrier.all_loaded(players):
+		return
 	for peer_id in get_admitted_remote_peer_ids():
-		_release_match_ready.rpc_id(peer_id, _match_epoch)
-	_release_match_ready(_match_epoch)
+		_release_match_ready.rpc_id(peer_id, _match_load_barrier.epoch)
+	_release_match_ready(_match_load_barrier.epoch)
 
 
 func _on_match_load_timeout() -> void:
 	if not multiplayer.is_server() or state != SessionState.IN_MATCH or match_ready_released:
 		return
-	var timed_out_peers: Array[int] = []
-	for raw_peer_id in players.keys():
-		var peer_id := int(raw_peer_id)
-		if peer_id != 1 and not _loaded_match_peers.has(peer_id):
-			timed_out_peers.append(peer_id)
+	var timed_out_peers := _match_load_barrier.timed_out_remote_peers(players)
 	for peer_id in timed_out_peers:
 		players.erase(peer_id)
 		network_stats.erase(peer_id)
@@ -692,20 +642,6 @@ func _build_discovery_payload() -> Dictionary:
 	}
 
 
-func _make_profile(clean_name: String, preferences: Dictionary) -> Dictionary:
-	return {
-		"name": clean_name,
-		"color": _sanitize_color(str(preferences.get("color", DEFAULT_APPEARANCE_COLOR))),
-		"appearance_color": _sanitize_color(str(preferences.get("color", DEFAULT_APPEARANCE_COLOR))),
-		"preferred_team": _sanitize_preferred_team(str(preferences.get("preferred_team", "Auto"))),
-		"team": TEAM_SOLO,
-		"shirt_style": clampi(int(preferences.get("shirt_style", 0)), 0, 5),
-		"helmet_style": clampi(int(preferences.get("helmet_style", 0)), 0, 5),
-		"ready": true,
-		"protocol": NETWORK_PROTOCOL,
-	}
-
-
 func _empty_stats() -> Dictionary:
 	return {
 		"tags": 0,
@@ -724,158 +660,20 @@ func _reset_network_stats() -> void:
 		network_stats[int(raw_peer_id)] = _empty_stats()
 
 
-func _default_match_settings() -> Dictionary:
-	return {
-		"mode": "team",
-		"time_limit_seconds": 480,
-		"score_limit": 30,
-		"respawn_delay": 3.0,
-		"infinite_paintballs": false,
-		"friendly_fire": false,
-		"round_count": 1,
-		"spawn_invulnerability": true,
-		"spawn_invulnerability_seconds": 2.0,
-		"countdown_seconds": 3.0,
-		"map": "practice_arena",
-	}
-
-
 func _preferred_match_settings() -> Dictionary:
-	var defaults := _default_match_settings()
+	var defaults := PaintballMatchConfig.default_lobby_settings()
 	var save_data := get_node_or_null("/root/SaveDataManager")
 	if save_data == null or not save_data.has_method(&"get_host_match_settings"):
 		return defaults
 	var saved := save_data.call(&"get_host_match_settings") as Dictionary
 	if saved.is_empty():
 		return defaults
-	defaults.merge(saved, true)
-	return _sanitize_match_settings(defaults)
-
-
-func _sanitize_match_settings(value: Dictionary) -> Dictionary:
-	var mode := str(value.get("mode", value.get("game_mode", "team"))).to_lower()
-	if mode not in ["team", "ffa"]:
-		mode = "team"
-	var map_id := str(value.get("map", "practice_arena")).to_lower()
-	if map_id not in ["practice_arena"]:
-		map_id = "practice_arena"
-	return {
-		"mode": mode,
-		"time_limit_seconds": clampi(int(value.get("time_limit_seconds", 480)), 60, 1800),
-		"score_limit": clampi(int(value.get("score_limit", 30 if mode == "team" else 15)), 1, 100),
-		"respawn_delay": clampf(float(value.get("respawn_delay", 3.0)), 1.0, 10.0),
-		"infinite_paintballs": bool(value.get("infinite_paintballs", false)),
-		"friendly_fire": bool(value.get("friendly_fire", false)) if mode == "team" else false,
-		"round_count": clampi(int(value.get("round_count", 1)), 1, 7),
-		"spawn_invulnerability": bool(value.get("spawn_invulnerability", true)),
-		"spawn_invulnerability_seconds": clampf(float(value.get("spawn_invulnerability_seconds", 2.0)), 0.5, 5.0),
-		"countdown_seconds": clampf(float(value.get("countdown_seconds", 3.0)), 0.0, 10.0),
-		"map": map_id,
-	}
+	return PaintballMatchConfig.merge_saved_lobby_settings(saved)
 
 
 func _ensure_balanced_teams() -> void:
-	var settings := server_info.get("match_settings", _default_match_settings()) as Dictionary
-	if str(settings.get("mode", "team")) == "ffa":
-		for raw_peer_id in players.keys():
-			var solo_profile := players[raw_peer_id] as Dictionary
-			solo_profile["team"] = TEAM_SOLO
-			players[raw_peer_id] = solo_profile
-		_apply_team_visuals()
-		return
-	var peer_ids: Array = players.keys()
-	peer_ids.sort()
-	var red_count := 0
-	var blue_count := 0
-	for raw_peer_id in peer_ids:
-		var profile := players[raw_peer_id] as Dictionary
-		var team := str(profile.get("team", ""))
-		if team == TEAM_RED:
-			red_count += 1
-		elif team == TEAM_BLUE:
-			blue_count += 1
-		else:
-			var preference := _sanitize_preferred_team(str(profile.get("preferred_team", "Auto")))
-			if preference == TEAM_RED and red_count <= blue_count:
-				team = TEAM_RED
-			elif preference == TEAM_BLUE and blue_count <= red_count:
-				team = TEAM_BLUE
-			else:
-				team = TEAM_RED if red_count <= blue_count else TEAM_BLUE
-			profile["team"] = team
-			players[raw_peer_id] = profile
-			if team == TEAM_RED:
-				red_count += 1
-			else:
-				blue_count += 1
-	while absi(red_count - blue_count) > 1:
-		var larger := TEAM_RED if red_count > blue_count else TEAM_BLUE
-		var smaller := _opposite_team(larger)
-		for reverse_index in range(peer_ids.size() - 1, -1, -1):
-			var move_id := int(peer_ids[reverse_index])
-			var move_profile := players[move_id] as Dictionary
-			if str(move_profile.get("team", "")) != larger:
-				continue
-			move_profile["team"] = smaller
-			players[move_id] = move_profile
-			if larger == TEAM_RED:
-				red_count -= 1
-				blue_count += 1
-			else:
-				blue_count -= 1
-				red_count += 1
-			break
-	_apply_team_visuals()
-
-
-func _apply_team_visuals() -> void:
-	var settings := server_info.get("match_settings", _default_match_settings()) as Dictionary
-	var team_mode := str(settings.get("mode", "team")) == "team"
-	for raw_peer_id in players.keys():
-		var profile := players[raw_peer_id] as Dictionary
-		var team := str(profile.get("team", TEAM_SOLO))
-		if team_mode and team == TEAM_RED:
-			profile["color"] = TEAM_RED_COLOR
-		elif team_mode and team == TEAM_BLUE:
-			profile["color"] = TEAM_BLUE_COLOR
-		else:
-			profile["color"] = _sanitize_color(str(profile.get("appearance_color", DEFAULT_APPEARANCE_COLOR)))
-		players[raw_peer_id] = profile
-
-
-func _team_count(team: String) -> int:
-	var result := 0
-	for profile_value in players.values():
-		if str((profile_value as Dictionary).get("team", "")) == team:
-			result += 1
-	return result
-
-
-func _opposite_team(team: String) -> String:
-	return TEAM_BLUE if team == TEAM_RED else TEAM_RED
-
-
-func _sanitize_team(value: String) -> String:
-	var lowered := value.strip_edges().to_lower()
-	if lowered == "red":
-		return TEAM_RED
-	if lowered == "blue":
-		return TEAM_BLUE
-	if lowered == "solo":
-		return TEAM_SOLO
-	return ""
-
-
-func _sanitize_preferred_team(value: String) -> String:
-	var clean := _sanitize_team(value)
-	return clean if clean in [TEAM_RED, TEAM_BLUE] else "Auto"
-
-
-func _sanitize_color(value: String) -> String:
-	var clean := value.strip_edges().trim_prefix("#").left(6)
-	if clean.length() == 6 and clean.is_valid_hex_number():
-		return clean.to_lower()
-	return DEFAULT_APPEARANCE_COLOR
+	var settings := server_info.get("match_settings", PaintballMatchConfig.default_lobby_settings()) as Dictionary
+	PaintballLobbyRoster.ensure_balanced_teams(players, str(settings.get("mode", "team")))
 
 
 func _local_profile_preferences(fallback_color: String) -> Dictionary:
@@ -884,6 +682,8 @@ func _local_profile_preferences(fallback_color: String) -> Dictionary:
 		"preferred_team": "Auto",
 		"shirt_style": 0,
 		"helmet_style": 0,
+		"height_cm": PaintballFamilyProfile.DEFAULT_HEIGHT_CM,
+		"portrait_png": PackedByteArray(),
 	}
 	var save_data := get_node_or_null("/root/SaveDataManager")
 	if save_data == null:
@@ -892,43 +692,12 @@ func _local_profile_preferences(fallback_color: String) -> Dictionary:
 	result["preferred_team"] = str(save_data.get("preferred_team"))
 	result["shirt_style"] = int(save_data.get("shirt_style"))
 	result["helmet_style"] = int(save_data.get("helmet_style"))
+	result["height_cm"] = PaintballFamilyProfile.sanitize_height_cm(save_data.get("player_height_cm"))
+	if save_data.has_method(&"get_portrait_bytes"):
+		result["portrait_png"] = PaintballFamilyProfile.sanitize_portrait_bytes(
+			save_data.call(&"get_portrait_bytes")
+		)
 	return result
-
-
-func _mode_display_name(mode: String) -> String:
-	return "Free-for-All" if mode == "ffa" else "Team Paintball"
-
-
-func _map_display_name(map_id: String) -> String:
-	return "Practice Arena" if map_id == "practice_arena" else "Practice Arena"
-
-
-func _clean_player_name(value: String) -> String:
-	var cleaned := ""
-	for character in value.strip_edges():
-		if character.unicode_at(0) >= 32:
-			cleaned += character
-		if cleaned.length() >= 18:
-			break
-	if cleaned.is_empty():
-		return "Player"
-	return cleaned
-
-
-func _make_unique_name(requested: String) -> String:
-	var used_names: Array[String] = []
-	for profile in players.values():
-		used_names.append(str((profile as Dictionary).get("name", "")).to_lower())
-	if not used_names.has(requested.to_lower()):
-		return requested
-	var suffix := 2
-	while suffix < 100:
-		var suffix_text := " %d" % suffix
-		var candidate := requested.left(18 - suffix_text.length()) + suffix_text
-		if not used_names.has(candidate.to_lower()):
-			return candidate
-		suffix += 1
-	return "Player %d" % Time.get_ticks_msec()
 
 
 func _save_player_name(name_value: String) -> void:

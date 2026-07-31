@@ -108,7 +108,7 @@ func update_roster(players: Dictionary, stats: Dictionary, server: Dictionary) -
 	_stats = stats.duplicate(true)
 	session_label.text = str(server.get("server_name", "LAN Paintball"))
 	player_count_label.text = "PLAYERS %d/%d" % [players.size(), int(server.get("max_players", 12))]
-	_game_mode = _normalize_mode(_read_server_mode(server))
+	_game_mode = PaintballMatchConfig.normalize_mode(_read_server_mode(server))
 	var local_id := multiplayer.get_unique_id()
 	var local_stats_variant: Variant = stats.get(local_id, {})
 	var local_stats: Dictionary = local_stats_variant if local_stats_variant is Dictionary else {}
@@ -148,7 +148,7 @@ func set_match_timer(seconds_remaining: float) -> void:
 
 
 func set_match_scores(mode: String, team_scores: Dictionary, personal_score: int = 0) -> void:
-	_game_mode = _normalize_mode(mode)
+	_game_mode = PaintballMatchConfig.normalize_mode(mode)
 	_team_scores = team_scores.duplicate(true)
 	_personal_score = maxi(0, personal_score)
 	_update_score_label()
@@ -207,13 +207,13 @@ func show_match_results(results: Dictionary, host_controls: bool) -> void:
 	results_title_label.text = str(results.get("title", "ROUND OVER")).to_upper()
 	var is_match_over := results_title_label.text.contains("MATCH OVER")
 	var winner := str(results.get("winner", "Great round!"))
-	winner_label.text = _format_winner(winner)
-	final_scores_label.text = _format_final_scores(results.get("final_scores", {}))
+	winner_label.text = PaintballMatchHUDFormatter.winner(winner)
+	final_scores_label.text = PaintballMatchHUDFormatter.final_scores(results.get("final_scores", {}))
 	var awards_variant: Variant = results.get("awards", {})
 	var awards: Dictionary = awards_variant if awards_variant is Dictionary else {}
-	most_accurate_label.text = _award_value(awards.get("most_accurate", results.get("most_accurate", "Great aiming all around")))
-	most_tags_label.text = _award_value(awards.get("most_tags", results.get("most_tags", "Everyone contributed")))
-	best_teamwork_label.text = _award_value(awards.get("best_teamwork", results.get("best_teamwork", "Great teamwork")))
+	most_accurate_label.text = PaintballMatchHUDFormatter.award_value(awards.get("most_accurate", results.get("most_accurate", "Great aiming all around")))
+	most_tags_label.text = PaintballMatchHUDFormatter.award_value(awards.get("most_tags", results.get("most_tags", "Everyone contributed")))
+	best_teamwork_label.text = PaintballMatchHUDFormatter.award_value(awards.get("best_teamwork", results.get("best_teamwork", "Great teamwork")))
 	result_host_actions.visible = host_controls
 	rematch_button.visible = is_match_over
 	next_round_button.visible = not is_match_over
@@ -283,59 +283,20 @@ func _update_score_label() -> void:
 		local_score_label.text = "YOUR SCORE %02d" % _personal_score
 		local_score_label.add_theme_color_override(&"font_color", Color("f5d85b"))
 		return
-	var red_score := _dictionary_score(_team_scores, "Red")
-	var blue_score := _dictionary_score(_team_scores, "Blue")
+	var red_score := PaintballMatchHUDFormatter.dictionary_score(_team_scores, "Red")
+	var blue_score := PaintballMatchHUDFormatter.dictionary_score(_team_scores, "Blue")
 	local_score_label.text = "RED %02d - %02d BLUE" % [red_score, blue_score]
 	local_score_label.add_theme_color_override(&"font_color", Color("dceeff"))
 
 
-func _dictionary_score(scores: Dictionary, key: String) -> int:
-	if scores.has(key):
-		return maxi(0, int(scores[key]))
-	if scores.has(key.to_lower()):
-		return maxi(0, int(scores[key.to_lower()]))
-	return 0
-
-
 func _rebuild_scoreboard() -> void:
-	var title := "TEAM PAINTBALL SCOREBOARD" if _game_mode == MODE_TEAM else "FREE-FOR-ALL SCOREBOARD"
-	var lines: Array[String] = [
-		title,
-		"",
-		"PLAYER            TEAM     TAGS  TAGGED  SCORE  QUAL  READY",
-		"-------------------------------------------------------------",
-	]
-	var peer_ids: Array = _players.keys()
-	peer_ids.sort()
-	for raw_id in peer_ids:
-		var player_id := int(raw_id)
-		var profile_variant: Variant = _players.get(raw_id, {})
-		var profile: Dictionary = profile_variant if profile_variant is Dictionary else {}
-		var stats_variant: Variant = _stats.get(raw_id, {})
-		var player_stats: Dictionary = stats_variant if stats_variant is Dictionary else {}
-		var host_mark := "H " if player_id == 1 else "  "
-		var team := str(profile.get(
-			"team",
-			profile.get("preferred_team", profile.get("team_preference", "Auto"))
-		)).capitalize().left(6)
-		var tags := int(player_stats.get("tags", 0))
-		var link := "HOST" if player_id == 1 else "GOOD"
-		if player_id == multiplayer.get_unique_id() and _connection_warning_active:
-			link = "SLOW"
-		var ready := "YES" if bool(profile.get("ready", true)) else "WAIT"
-		lines.append("%s%-16s %-6s  %3d    %3d    %3d  %-4s  %s" % [
-			host_mark,
-			str(profile.get("name", "Player")).left(16),
-			team,
-			tags,
-			int(player_stats.get("times_tagged", 0)),
-			int(player_stats.get("score", tags)),
-			link,
-			ready,
-		])
-	lines.append("")
-	lines.append("Hold TAB to view   |   H = Host")
-	scoreboard_text.text = "\n".join(lines)
+	scoreboard_text.text = PaintballMatchHUDFormatter.scoreboard(
+		_players,
+		_stats,
+		_game_mode,
+		multiplayer.get_unique_id(),
+		_connection_warning_active
+	)
 
 
 func _read_server_mode(server: Dictionary) -> String:
@@ -345,69 +306,6 @@ func _read_server_mode(server: Dictionary) -> String:
 		var settings := settings_variant as Dictionary
 		raw_mode = str(settings.get("mode", settings.get("game_mode", raw_mode)))
 	return raw_mode
-
-
-func _normalize_mode(mode: String) -> String:
-	var normalized := mode.to_lower().replace("_", "-")
-	return MODE_FFA if normalized == "ffa" or normalized.contains("free") else MODE_TEAM
-
-
-func _format_winner(winner: String) -> String:
-	var clean := winner.strip_edges()
-	var normalized := clean.to_lower().trim_suffix("!")
-	if normalized.is_empty() or normalized in ["tie", "draw", "great round", "round complete"]:
-		return "GREAT ROUND!"
-	if normalized.contains("draw") or normalized.contains("tie"):
-		return clean.to_upper()
-	if normalized.contains("win"):
-		return clean.to_upper()
-	return "%s WINS!" % clean.to_upper()
-
-
-func _format_final_scores(value: Variant) -> String:
-	if value is Dictionary:
-		var scores := value as Dictionary
-		if scores.is_empty():
-			return "Final scores are ready"
-		var red_score: Variant = null
-		var blue_score: Variant = null
-		for key_variant in scores:
-			var team_key := str(key_variant).to_lower().strip_edges()
-			if team_key in ["red", "red team"]:
-				red_score = scores[key_variant]
-			elif team_key in ["blue", "blue team"]:
-				blue_score = scores[key_variant]
-		if red_score != null or blue_score != null:
-			return "RED  %s   |   BLUE  %s" % [
-				str(red_score if red_score != null else 0),
-				str(blue_score if blue_score != null else 0),
-			]
-		var parts: Array[String] = []
-		var keys: Array = scores.keys()
-		keys.sort()
-		for key in keys:
-			parts.append("%s  %s" % [str(key).to_upper(), str(scores[key])])
-		var score_lines: Array[String] = []
-		for start in range(0, parts.size(), 3):
-			score_lines.append("   |   ".join(parts.slice(start, mini(start + 3, parts.size()))))
-		return "\n".join(score_lines)
-	if value is Array:
-		var parts: Array[String] = []
-		for item in value:
-			parts.append(str(item))
-		return "   |   ".join(parts)
-	var text := str(value).strip_edges()
-	return text if not text.is_empty() else "Final scores are ready"
-
-
-func _award_value(value: Variant) -> String:
-	if value is Dictionary:
-		var award := value as Dictionary
-		var player_name := str(award.get("name", award.get("player", "Everyone")))
-		var detail := str(award.get("detail", award.get("value", "")))
-		return player_name if detail.is_empty() else "%s\n%s" % [player_name, detail]
-	var text := str(value).strip_edges()
-	return text if not text.is_empty() else "Everyone"
 
 
 func _set_results_buttons_enabled(enabled: bool) -> void:

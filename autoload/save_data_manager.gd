@@ -5,7 +5,7 @@ extends Node
 
 signal save_failed(message: String)
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 
 var profile_id: String = ""
 var player_name: String = "Player"
@@ -14,6 +14,7 @@ var preferred_team: String = "Auto"
 var character_color: String = "29b6f6"
 var shirt_style: int = 0
 var helmet_style: int = 0
+var player_height_cm: int = PaintballFamilyProfile.DEFAULT_HEIGHT_CM
 var host_server_name: String = "Family Paintball Game"
 var host_max_players: int = 12
 var host_match_settings: Dictionary = {}
@@ -25,11 +26,13 @@ var lifetime_hits: int = 0
 var lan_sessions_played: int = 0
 
 var _save_path: String
+var _portrait_path: String
 var _save_timer: Timer
 
 
 func _ready() -> void:
 	_save_path = _build_save_path()
+	_portrait_path = "%s_portrait.png" % _save_path.get_basename()
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
 	_save_timer.wait_time = 0.8
@@ -62,6 +65,9 @@ func load_profile() -> void:
 	character_color = _sanitize_color(str(config.get_value("appearance", "character_color", character_color)))
 	shirt_style = clampi(int(config.get_value("appearance", "shirt_style", shirt_style)), 0, 5)
 	helmet_style = clampi(int(config.get_value("appearance", "helmet_style", helmet_style)), 0, 5)
+	player_height_cm = PaintballFamilyProfile.sanitize_height_cm(
+		config.get_value("appearance", "player_height_cm", player_height_cm)
+	)
 	host_server_name = str(config.get_value("host", "server_name", host_server_name)).strip_edges().left(32)
 	if host_server_name.is_empty():
 		host_server_name = "Family Paintball Game"
@@ -85,6 +91,7 @@ func save_profile() -> Error:
 	config.set_value("appearance", "character_color", character_color)
 	config.set_value("appearance", "shirt_style", shirt_style)
 	config.set_value("appearance", "helmet_style", helmet_style)
+	config.set_value("appearance", "player_height_cm", player_height_cm)
 	config.set_value("host", "server_name", host_server_name)
 	config.set_value("host", "max_players", host_max_players)
 	config.set_value("host", "match_settings", host_match_settings)
@@ -102,6 +109,44 @@ func save_profile() -> Error:
 func set_player_name(value: String, save_now: bool = true) -> void:
 	player_name = sanitize_player_name(value)
 	_save_or_queue(save_now)
+
+
+func set_player_height_cm(value: Variant, save_now: bool = true) -> void:
+	player_height_cm = PaintballFamilyProfile.sanitize_height_cm(value)
+	_save_or_queue(save_now)
+
+
+func get_portrait_bytes() -> PackedByteArray:
+	if _portrait_path.is_empty() or not FileAccess.file_exists(_portrait_path):
+		return PackedByteArray()
+	var file := FileAccess.open(_portrait_path, FileAccess.READ)
+	if file == null or file.get_length() > PaintballFamilyProfile.MAX_PORTRAIT_BYTES:
+		return PackedByteArray()
+	return PaintballFamilyProfile.sanitize_portrait_bytes(file.get_buffer(file.get_length()))
+
+
+func set_portrait_from_file(source_path: String) -> bool:
+	return set_portrait_bytes(PaintballFamilyProfile.portrait_from_file(source_path))
+
+
+func set_portrait_bytes(value: Variant) -> bool:
+	var clean := PaintballFamilyProfile.sanitize_portrait_bytes(value)
+	if clean.is_empty() or _portrait_path.is_empty():
+		return false
+	var file := FileAccess.open(_portrait_path, FileAccess.WRITE)
+	if file == null:
+		save_failed.emit("Could not save the local family portrait.")
+		return false
+	file.store_buffer(clean)
+	return true
+
+
+func clear_player_portrait() -> void:
+	if _portrait_path.is_empty() or not FileAccess.file_exists(_portrait_path):
+		return
+	var error := DirAccess.remove_absolute(ProjectSettings.globalize_path(_portrait_path))
+	if error != OK:
+		save_failed.emit("Could not remove the local family portrait: %s" % error_string(error))
 
 
 func set_last_server_ip(value: String, save_now: bool = true) -> void:

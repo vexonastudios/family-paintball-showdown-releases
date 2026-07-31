@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/network_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/ui/match_settings_panel.gd" id="2_settings"]
+[ext_resource type="Texture2D" path="res://assets/textures/menu_key_art.png" id="3_key_art"]
 
 [node name="NetworkMenu" type="Control"]
 layout_mode = 3
@@ -11,7 +13,8 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="BackgroundArt" type="TextureRect" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,7 +22,19 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.0627, 0.1294, 0.2275, 1)
+texture = ExtResource("3_key_art")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ArtTint" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0118, 0.0275, 0.0627, 0.28)
 
 [node name="TopAccent" type="ColorRect" parent="."]
 layout_mode = 1
@@ -36,18 +51,18 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 38.0
-offset_top = 20.0
-offset_right = -38.0
-offset_bottom = -20.0
+offset_top = 24.0
+offset_right = -42.0
+offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Layout" type="VBoxContainer" parent="SafeMargin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Header" type="HBoxContainer" parent="SafeMargin/Layout"]
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 theme_override_constants/separation = 18
 
@@ -58,37 +73,38 @@ theme_override_constants/separation = 0
 
 [node name="Title" type="Label" parent="SafeMargin/Layout/Header/Brand"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
-theme_override_colors/font_outline_color = Color(0.0275, 0.0627, 0.1059, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 34
-text = "PAINTBALL PARTY LAN"
+theme_override_colors/font_color = Color(1, 0.8431, 0.3608, 1)
+theme_override_colors/font_outline_color = Color(0.0078, 0.0196, 0.0471, 0.95)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 43
+text = "PAINTBALL PARTY"
 
 [node name="Subtitle" type="Label" parent="SafeMargin/Layout/Header/Brand"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
-theme_override_font_sizes/font_size = 15
-text = "Colorful home-network paintball for family and friends"
+theme_override_colors/font_color = Color(0.7412, 0.8353, 0.9176, 1)
+theme_override_font_sizes/font_size = 14
+text = "LAN EDITION   /   COLORFUL COMPETITION AT HOME"
 
 [node name="NetworkBadge" type="Label" parent="SafeMargin/Layout/Header"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
-theme_override_font_sizes/font_size = 17
-text = "LOCAL NETWORK ONLY\nNO ACCOUNT NEEDED"
+theme_override_colors/font_color = Color(0.6353, 0.9176, 0.7765, 1)
+theme_override_font_sizes/font_size = 14
+text = "PRIVATE LAN\nNO ACCOUNT  /  NO INTERNET"
 horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="ProfilePanel" type="PanelContainer" parent="SafeMargin/Layout"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(760, 142)
 layout_mode = 2
+size_flags_horizontal = 0
 
 [node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/ProfilePanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 9
 
 [node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin"]
 layout_mode = 2
@@ -99,16 +115,16 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="NameLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
-custom_minimum_size = Vector2(145, 0)
+custom_minimum_size = Vector2(118, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
-theme_override_font_sizes/font_size = 19
-text = "PLAYER NAME"
+theme_override_font_sizes/font_size = 14
+text = "PLAYER CALLSIGN"
 vertical_alignment = 1
 
 [node name="PlayerNameEdit" type="LineEdit" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(350, 44)
+custom_minimum_size = Vector2(260, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Enter a name"
@@ -117,13 +133,80 @@ select_all_on_focus = true
 
 [node name="ProfileSavedLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(184, 0)
+custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
-theme_override_font_sizes/font_size = 15
-text = "Saved on this PC"
+theme_override_font_sizes/font_size = 13
+text = "SAVED LOCALLY"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="FamilyRow" type="HBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PortraitPreview" type="TextureRect" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(58, 58)
+layout_mode = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="PortraitActions" type="VBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PortraitLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/PortraitActions"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2824, 0.8157, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "FAMILY PORTRAIT"
+
+[node name="Buttons" type="HBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/PortraitActions"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ChoosePortraitButton" type="Button" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/PortraitActions/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "CHOOSE PHOTO"
+
+[node name="ClearPortraitButton" type="Button" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/PortraitActions/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "CLEAR"
+
+[node name="ProfileSpacer" type="Control" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeightBox" type="VBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HeightLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/HeightBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_font_sizes/font_size = 12
+text = "PLAYER HEIGHT"
+
+[node name="HeightSpin" type="SpinBox" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/HeightBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(125, 36)
+layout_mode = 2
+min_value = 100.0
+max_value = 210.0
+step = 1.0
+value = 168.0
+suffix = " cm"
+allow_greater = false
+allow_lesser = false
 
 [node name="StatsLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox"]
 unique_name_in_owner = true
@@ -132,9 +215,19 @@ theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
 theme_override_font_sizes/font_size = 14
 text = "This PC remembers your name and preferences."
 
+[node name="PortraitFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Choose a family portrait"
+size = Vector2i(900, 600)
+ok_button_text = "Use Portrait"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png, *.jpg, *.jpeg, *.webp ; Image files")
+use_native_dialog = true
+
 [node name="Pages" type="Control" parent="SafeMargin/Layout"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 330)
+custom_minimum_size = Vector2(0, 350)
 layout_mode = 2
 size_flags_vertical = 3
 
@@ -150,56 +243,64 @@ grow_vertical = 2
 [node name="MainCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage"]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
 anchor_bottom = 1.0
+offset_right = 625.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard"]
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 15
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 15
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 11
+theme_override_constants/separation = 9
+
+[node name="Eyebrow" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2824, 0.8157, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "WELCOME BACK  /  CHOOSE YOUR ARENA"
 
 [node name="Heading" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
-theme_override_font_sizes/font_size = 24
-text = "How would you like to play?"
+theme_override_font_sizes/font_size = 28
+text = "READY TO MAKE A SPLASH?"
 
-[node name="ActionRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+[node name="ActionRow" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="OfflineButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "OFFLINE PRACTICE"
-tooltip_text = "Play the practice yard by yourself."
+theme_override_constants/separation = 8
 
 [node name="HostPageButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
+custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "HOST LAN GAME"
+text = "HOST A LAN MATCH"
+alignment = 0
 tooltip_text = "This computer becomes the host for your home network."
 
 [node name="FindPageButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
+custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "FIND LAN GAMES"
+text = "FIND A LAN MATCH"
+alignment = 0
 tooltip_text = "Automatically look for games on this home network."
+
+[node name="OfflineButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ENTER THE PRACTICE RANGE"
+alignment = 0
+tooltip_text = "Play the practice yard by yourself."
 
 [node name="ManualJoinCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 unique_name_in_owner = true
@@ -207,35 +308,35 @@ layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard"]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 9
 
 [node name="JoinRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 9
 
 [node name="Description" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow/Description"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.6784, 0.3412, 1)
-theme_override_font_sizes/font_size = 19
-text = "JOIN BY IP ADDRESS"
+theme_override_font_sizes/font_size = 14
+text = "DIRECT CONNECT"
 
 [node name="Hint" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow/Description"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
-theme_override_font_sizes/font_size = 14
-text = "Reliable fallback if automatic search is blocked."
+theme_override_font_sizes/font_size = 12
+text = "Enter the host address"
 
 [node name="IpEdit" type="LineEdit" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 48)
+custom_minimum_size = Vector2(205, 44)
 layout_mode = 2
 placeholder_text = "192.168.1.25"
 max_length = 45
@@ -243,29 +344,37 @@ select_all_on_focus = true
 
 [node name="JoinIpButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(190, 52)
+custom_minimum_size = Vector2(145, 44)
 layout_mode = 2
-text = "JOIN BY IP"
+text = "CONNECT"
 
 [node name="Tip" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
-theme_override_font_sizes/font_size = 15
-text = "Tip: The adult hosts first. Everyone else chooses Find LAN Games. If Windows asks, allow Private network access."
+theme_override_font_sizes/font_size = 12
+text = "HOST FIRST  /  OTHERS CHOOSE FIND  /  ALLOW PRIVATE NETWORK ACCESS"
 autowrap_mode = 2
 
 [node name="Footer" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 10
 
 [node name="Spacer" type="Control" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="GraphicsButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(178, 38)
+layout_mode = 2
+text = "GRAPHICS: BALANCED"
+tooltip_text = "Performance disables shadows; Balanced is recommended; Quality adds ambient occlusion."
+
 [node name="QuitButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(142, 46)
+custom_minimum_size = Vector2(110, 38)
 layout_mode = 2
-text = "QUIT"
+text = "EXIT GAME"
 
 [node name="HostPage" type="Control" parent="SafeMargin/Layout/Pages"]
 unique_name_in_owner = true
@@ -561,6 +670,8 @@ layout_mode = 2
 size_flags_vertical = 3
 select_mode = 0
 allow_reselect = true
+fixed_icon_size = Vector2i(42, 42)
+icon_mode = 0
 
 [node name="TeamMoveRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn"]
 unique_name_in_owner = true
@@ -604,6 +715,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(500, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+script = ExtResource("2_settings")
 
 [node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel"]
 layout_mode = 2
@@ -633,15 +745,11 @@ theme_override_font_sizes/font_size = 13
 text = "MAP"
 vertical_alignment = 1
 
-[node name="FixedMapLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/SettingsHeader"]
+[node name="MapOption" type="OptionButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/SettingsHeader"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(108, 0)
+custom_minimum_size = Vector2(178, 38)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
 theme_override_font_sizes/font_size = 14
-text = "Practice Arena"
-horizontal_alignment = 2
-text_overrun_behavior = 3
 
 [node name="HostSettingsControls" type="VBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox"]
 unique_name_in_owner = true
@@ -769,6 +877,15 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 button_pressed = true
 text = "Spawn protection"
+
+[node name="FamilyHeightsCheck" type="CheckButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/RulesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+button_pressed = true
+text = "Family heights"
+tooltip_text = "Use each player's locally saved height with a safe, compressed gameplay range."
 
 [node name="HostHint" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
 layout_mode = 2

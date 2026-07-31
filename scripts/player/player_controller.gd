@@ -12,25 +12,43 @@ extends CharacterBody3D
 @export var maximum_pitch_degrees: float = 82.0
 @export var normal_fov: float = 75.0
 @export var aimed_fov: float = 65.0
+@export var crouch_speed: float = 3.2
+@export_range(0.55, 0.8, 0.01) var crouch_height_ratio: float = 0.64
 
 var spawn_transform: Transform3D
+var height_cm: int = PaintballFamilyProfile.DEFAULT_HEIGHT_CM
+var family_heights_enabled: bool = true
+var portrait_png: PackedByteArray = PackedByteArray()
+var is_crouching: bool = false
 var _pitch: float = 0.0
 var _gravity: float = 18.0
+var _standing_height: float = PaintballFamilyProfile.BASE_GAMEPLAY_HEIGHT
+var _crouching_height: float = PaintballFamilyProfile.BASE_GAMEPLAY_HEIGHT * 0.64
+var _current_body_height: float = PaintballFamilyProfile.BASE_GAMEPLAY_HEIGHT
+var _body_radius: float = 0.38
+var _profile_scale: float = 1.0
+var _collision_shape_ready: bool = false
+var _family_profile_explicit: bool = false
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var marker: PaintballMarker = $Head/Camera3D/PaintballMarker
+@onready var avatar: Node3D = $Avatar
+@onready var body_collision: CollisionShape3D = $CollisionShape3D
 
 
 func _ready() -> void:
 	add_to_group(&"local_player")
 	spawn_transform = global_transform
 	_gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity", 18.0))
+	if not _family_profile_explicit:
+		_load_local_family_profile()
+	_apply_family_profile_dimensions(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		apply_look_delta((event as InputEventMouseMotion).relative)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
@@ -55,7 +73,9 @@ func apply_look_delta(relative: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	var input_vector := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_backward")
 	var input_direction := (global_basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
-	var desired_speed := sprint_speed if Input.is_action_pressed(&"sprint") and input_vector.y < 0.0 else walk_speed
+	_update_crouch(delta, Input.is_action_pressed(&"crouch"))
+	var sprinting := Input.is_action_pressed(&"sprint") and input_vector.y < 0.0 and not is_crouching
+	var desired_speed := crouch_speed if is_crouching else (sprint_speed if sprinting else walk_speed)
 	var desired_velocity := input_direction * desired_speed
 	var acceleration := ground_acceleration if is_on_floor() else air_acceleration
 	velocity.x = move_toward(velocity.x, desired_velocity.x, acceleration * delta)
@@ -83,7 +103,95 @@ func reset_to_spawn() -> void:
 	_pitch = 0.0
 	head.rotation.x = 0.0
 	camera.fov = normal_fov
+	is_crouching = false
+	_current_body_height = _standing_height
+	_apply_body_height()
 
 
 func get_pitch_radians() -> float:
 	return _pitch
+
+
+func configure_family_profile(
+		requested_height_cm: Variant,
+		heights_enabled: bool,
+		requested_portrait: Variant = PackedByteArray()
+	) -> void:
+	height_cm = PaintballFamilyProfile.sanitize_height_cm(requested_height_cm)
+	family_heights_enabled = heights_enabled
+	portrait_png = PaintballFamilyProfile.sanitize_portrait_bytes(requested_portrait)
+	_family_profile_explicit = true
+	if is_node_ready():
+		_apply_family_profile_dimensions(true)
+
+
+func _load_local_family_profile() -> void:
+	var save_data := get_node_or_null("/root/SaveDataManager")
+	if save_data == null:
+		return
+	if _has_property(save_data, &"player_height_cm"):
+		height_cm = PaintballFamilyProfile.sanitize_height_cm(save_data.get("player_height_cm"))
+	if save_data.has_method(&"get_portrait_bytes"):
+		portrait_png = PaintballFamilyProfile.sanitize_portrait_bytes(save_data.call(&"get_portrait_bytes"))
+
+
+func _apply_family_profile_dimensions(immediate: bool = false) -> void:
+	_standing_height = PaintballFamilyProfile.gameplay_height(height_cm, family_heights_enabled)
+	_crouching_height = maxf(_standing_height * crouch_height_ratio, 0.88)
+	_profile_scale = _standing_height / PaintballFamilyProfile.BASE_GAMEPLAY_HEIGHT
+	_body_radius = 0.38 * lerpf(0.9, 1.04, inverse_lerp(
+		PaintballFamilyProfile.MIN_GAMEPLAY_HEIGHT,
+		PaintballFamilyProfile.MAX_GAMEPLAY_HEIGHT,
+		_standing_height
+	))
+	if not _collision_shape_ready and body_collision.shape is CapsuleShape3D:
+		body_collision.shape = body_collision.shape.duplicate()
+		_collision_shape_ready = true
+	if immediate:
+		_current_body_height = _crouching_height if is_crouching else _standing_height
+	_apply_body_height()
+
+
+func _update_crouch(delta: float, wants_crouch: bool) -> void:
+	var should_crouch := wants_crouch
+	if not wants_crouch and is_crouching and not _can_stand():
+		should_crouch = true
+	is_crouching = should_crouch
+	var target_height := _crouching_height if is_crouching else _standing_height
+	_current_body_height = move_toward(_current_body_height, target_height, delta * 4.8)
+	_apply_body_height()
+
+
+func _apply_body_height() -> void:
+	if not is_instance_valid(body_collision) or not body_collision.shape is CapsuleShape3D:
+		return
+	var capsule := body_collision.shape as CapsuleShape3D
+	capsule.radius = minf(_body_radius, _current_body_height * 0.45)
+	capsule.height = maxf(_current_body_height, capsule.radius * 2.0)
+	body_collision.position.y = _current_body_height * 0.5 + 0.025
+	var eye_height := minf(_standing_height * (1.55 / 1.75), _current_body_height - 0.16)
+	head.position.y = maxf(0.62, eye_height)
+	var crouch_visual := _current_body_height / _standing_height
+	avatar.scale = Vector3(_profile_scale, _profile_scale * crouch_visual, _profile_scale)
+
+
+func _can_stand() -> bool:
+	if not is_inside_tree() or body_collision.disabled:
+		return true
+	var proposed := CapsuleShape3D.new()
+	proposed.radius = _body_radius
+	proposed.height = _standing_height
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = proposed
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * (_standing_height * 0.5 + 0.035))
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	query.margin = 0.015
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _has_property(source: Object, property_name: StringName) -> bool:
+	for property in source.get_property_list():
+		if StringName(property.get("name", "")) == property_name:
+			return true
+	return false

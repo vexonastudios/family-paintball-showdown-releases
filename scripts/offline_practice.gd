@@ -14,6 +14,7 @@ var shots_fired: int = 0
 
 
 func _ready() -> void:
+	PaintballGraphicsProfile.apply_scene(self)
 	player.global_transform = arena.get_player_spawn_transform()
 	player.spawn_transform = player.global_transform
 	projectile_pool.paintball_impact.connect(_on_paintball_impact)

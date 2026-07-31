@@ -30,6 +30,24 @@ if ($LASTEXITCODE -ne 0) {
     throw "Phase 1 integration smoke test failed with exit code $LASTEXITCODE."
 }
 
+Write-Host "Validating selected CC0 model assets..."
+& $GodotPath --headless --path $projectPath --script res://tests/model_asset_smoke_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Model asset smoke test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating map spawn contracts and content budgets..."
+& $GodotPath --headless --path $projectPath --script res://tests/map_performance_smoke_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Map content-budget test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating family profiles, portraits, and crouching..."
+& $GodotPath --headless --path $projectPath --script res://tests/family_gameplay_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Family gameplay test failed with exit code $LASTEXITCODE."
+}
+
 Write-Host "Booting the configured main scene..."
 & $GodotPath --headless --path $projectPath --quit-after 120
 if ($LASTEXITCODE -ne 0) {
@@ -37,4 +55,3 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "All Phase 1 automated checks passed."
-

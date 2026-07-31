@@ -38,17 +38,19 @@ var _connection_warning_active: bool = false
 var _local_move: Vector2 = Vector2.ZERO
 var _local_sprint: bool = false
 var _local_aiming: bool = false
+var _local_crouching: bool = false
 var _server_move: Vector2 = Vector2.ZERO
 var _server_sprint: bool = false
 var _server_aiming: bool = false
+var _server_crouching: bool = false
 var _server_jump_queued: bool = false
 
 var _snapshot_transform: Transform3D
 var _snapshot_velocity: Vector3 = Vector3.ZERO
 var _snapshot_pitch: float = 0.0
+var _snapshot_crouching: bool = false
 var _has_snapshot: bool = false
 
-@onready var avatar: Node3D = $Avatar
 @onready var jersey_mesh: MeshInstance3D = $Avatar/Jersey
 
 
@@ -57,10 +59,12 @@ func _ready() -> void:
 	_is_local_player = peer_id == multiplayer.get_unique_id()
 	spawn_transform = global_transform
 	_gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity", 18.0))
+	_apply_family_profile_dimensions(true)
 	camera.current = _is_local_player
 	marker.visible = _is_local_player
 	_configure_avatar()
 	_create_name_label()
+	_create_portrait_badges()
 	_create_third_person_marker()
 	if _is_local_player:
 		add_to_group(&"local_network_player")
@@ -70,7 +74,7 @@ func _ready() -> void:
 	_last_snapshot_msec = Time.get_ticks_msec()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not _is_local_player or not input_enabled:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -89,6 +93,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_server_move = Vector2.ZERO
 		_server_sprint = false
+		_server_crouching = false
 		_server_jump_queued = false
 		if multiplayer.is_server():
 			_snapshot_send_elapsed += delta
@@ -104,6 +109,7 @@ func _physics_process(delta: float) -> void:
 			_server_move = _local_move
 			_server_sprint = _local_sprint
 			_server_aiming = _local_aiming
+			_server_crouching = _local_crouching
 			if input_enabled and Input.is_action_just_pressed(&"jump"):
 				_server_jump_queued = true
 			if input_enabled and Input.is_action_just_pressed(&"fire"):
@@ -114,7 +120,8 @@ func _physics_process(delta: float) -> void:
 			_server_move = Vector2.ZERO
 			_server_sprint = false
 			_server_aiming = false
-		_simulate_movement(delta, _server_move, _server_sprint, _server_jump_queued)
+			_server_crouching = false
+		_simulate_movement(delta, _server_move, _server_sprint, _server_crouching, _server_jump_queued)
 		_server_jump_queued = false
 		_snapshot_send_elapsed += delta
 		if _network_age >= RPC_WARMUP_SECONDS and _snapshot_send_elapsed >= 1.0 / SNAPSHOT_SEND_RATE:
@@ -123,7 +130,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		if _is_local_player:
 			_send_local_input(delta)
-			_simulate_movement(delta, _local_move, _local_sprint, false)
+			_simulate_movement(delta, _local_move, _local_sprint, _local_crouching, false)
 			_apply_local_correction(delta)
 			_update_connection_warning()
 		else:
@@ -136,6 +143,7 @@ func set_input_enabled(enabled: bool) -> void:
 		_local_move = Vector2.ZERO
 		_local_sprint = false
 		_local_aiming = false
+		_local_crouching = false
 
 
 func set_network_active(active: bool) -> void:
@@ -152,9 +160,11 @@ func set_competitive_state(out: bool, protected: bool, enabled: bool = true) -> 
 		_local_move = Vector2.ZERO
 		_local_sprint = false
 		_local_aiming = false
+		_local_crouching = false
 		_server_move = Vector2.ZERO
 		_server_sprint = false
 		_server_aiming = false
+		_server_crouching = false
 		_server_jump_queued = false
 		velocity = Vector3.ZERO
 	collision_layer = 0 if out else 2
@@ -170,6 +180,12 @@ func apply_authoritative_respawn(new_transform: Transform3D, protected: bool) ->
 	_snapshot_transform = new_transform
 	_snapshot_velocity = Vector3.ZERO
 	_has_snapshot = true
+	_snapshot_crouching = false
+	_local_crouching = false
+	_server_crouching = false
+	is_crouching = false
+	_current_body_height = _standing_height
+	_apply_body_height()
 	set_competitive_state(false, protected, true)
 	if multiplayer.is_server():
 		marker.restart_full_ammo()
@@ -202,9 +218,11 @@ func _collect_local_input() -> void:
 		_local_move = Vector2.ZERO
 		_local_sprint = false
 		_local_aiming = false
+		_local_crouching = false
 		return
 	_local_move = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_backward").limit_length(1.0)
-	_local_sprint = Input.is_action_pressed(&"sprint") and _local_move.y < 0.0
+	_local_crouching = Input.is_action_pressed(&"crouch")
+	_local_sprint = Input.is_action_pressed(&"sprint") and _local_move.y < 0.0 and not _local_crouching
 	_local_aiming = Input.is_action_pressed(&"aim")
 
 
@@ -219,7 +237,7 @@ func _send_local_input(delta: float) -> void:
 	if _input_send_elapsed >= 1.0 / INPUT_SEND_RATE:
 		_input_send_elapsed = 0.0
 		_input_sequence += 1
-		_submit_input.rpc_id(1, _input_sequence, _local_move, _local_sprint, _local_aiming, rotation.y, head.rotation.x)
+		_submit_input.rpc_id(1, _input_sequence, _local_move, _local_sprint, _local_aiming, _local_crouching, rotation.y, head.rotation.x)
 	if input_enabled and Input.is_action_just_pressed(&"jump"):
 		_request_jump.rpc_id(1)
 	if input_enabled and Input.is_action_just_pressed(&"fire"):
@@ -234,6 +252,7 @@ func _submit_input(
 		move_input: Vector2,
 		sprinting: bool,
 		aiming: bool,
+		crouching: bool,
 		requested_yaw: float,
 		requested_pitch: float
 	) -> void:
@@ -254,7 +273,8 @@ func _submit_input(
 	_last_server_input_msec = now
 	_last_input_packet_msec = now
 	_server_move = move_input.limit_length(1.0)
-	_server_sprint = sprinting and _server_move.y < 0.0
+	_server_crouching = crouching
+	_server_sprint = sprinting and _server_move.y < 0.0 and not _server_crouching
 	_server_aiming = aiming
 	_apply_validated_view(requested_yaw, requested_pitch)
 
@@ -300,18 +320,27 @@ func _receive_snapshot(
 		authoritative_transform: Transform3D,
 		authoritative_velocity: Vector3,
 		authoritative_pitch: float,
+		authoritative_crouching: bool,
 		_acknowledged_sequence: int
 	) -> void:
 	_snapshot_transform = authoritative_transform
 	_snapshot_velocity = authoritative_velocity
 	_snapshot_pitch = authoritative_pitch
+	_snapshot_crouching = authoritative_crouching
 	_has_snapshot = true
 	_last_snapshot_msec = Time.get_ticks_msec()
 
 
-func _simulate_movement(delta: float, move_input: Vector2, sprinting: bool, jump_requested: bool) -> void:
+func _simulate_movement(
+		delta: float,
+		move_input: Vector2,
+		sprinting: bool,
+		crouching: bool,
+		jump_requested: bool
+	) -> void:
+	_update_crouch(delta, crouching)
 	var input_direction := (global_basis * Vector3(move_input.x, 0.0, move_input.y)).normalized()
-	var desired_speed := sprint_speed if sprinting else walk_speed
+	var desired_speed := crouch_speed if is_crouching else (sprint_speed if sprinting else walk_speed)
 	var desired_velocity := input_direction * desired_speed
 	var acceleration := ground_acceleration if is_on_floor() else air_acceleration
 	velocity.x = move_toward(velocity.x, desired_velocity.x, acceleration * delta)
@@ -342,6 +371,7 @@ func _apply_local_correction(delta: float) -> void:
 func _interpolate_remote(delta: float) -> void:
 	if not _has_snapshot:
 		return
+	_update_crouch(delta, _snapshot_crouching)
 	global_transform = global_transform.interpolate_with(_snapshot_transform, clampf(delta * 12.0, 0.0, 1.0))
 	head.rotation.x = lerp_angle(head.rotation.x, _snapshot_pitch, clampf(delta * 12.0, 0.0, 1.0))
 	velocity = _snapshot_velocity
@@ -383,6 +413,7 @@ func _send_snapshot_to_admitted_peers() -> void:
 			global_transform,
 			velocity,
 			head.rotation.x,
+			is_crouching,
 			_last_received_sequence
 		)
 
@@ -412,6 +443,43 @@ func _create_name_label() -> void:
 	label.modulate = player_color.lightened(0.28)
 	label.visible = not _is_local_player
 	avatar.add_child(label)
+
+
+func _create_portrait_badges() -> void:
+	var texture := PaintballFamilyProfile.portrait_texture(portrait_png)
+	if texture == null:
+		return
+	var render_layer := 2 if _is_local_player else 1
+	var portrait := Sprite3D.new()
+	portrait.name = "FamilyPortrait"
+	portrait.texture = texture
+	portrait.position = Vector3(-0.43, 2.28, 0.0)
+	portrait.pixel_size = 0.0048
+	portrait.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	portrait.no_depth_test = false
+	portrait.layers = render_layer
+	portrait.visible = not _is_local_player
+	avatar.add_child(portrait)
+	_create_jersey_portrait("FrontPortraitBadge", texture, Vector3(0.0, 1.02, -0.305), PI, render_layer)
+	_create_jersey_portrait("BackPortraitBadge", texture, Vector3(0.0, 1.02, 0.305), 0.0, render_layer)
+
+
+func _create_jersey_portrait(
+		badge_name: String,
+		texture: Texture2D,
+		badge_position: Vector3,
+		yaw: float,
+		render_layer: int
+	) -> void:
+	var badge := Sprite3D.new()
+	badge.name = badge_name
+	badge.texture = texture
+	badge.position = badge_position
+	badge.rotation.y = yaw
+	badge.pixel_size = 0.0032
+	badge.layers = render_layer
+	badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	avatar.add_child(badge)
 
 
 func _create_third_person_marker() -> void:

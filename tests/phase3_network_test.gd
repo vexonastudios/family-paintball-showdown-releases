@@ -121,6 +121,7 @@ func _run_lobby_host() -> void:
 		return
 	var child_id := remote_ids[0]
 	var roster := _network.get("players") as Dictionary
+	_assert_network_family_profiles(roster)
 	var host_team := str((roster.get(1, {}) as Dictionary).get("team", ""))
 	var child_team_before := str((roster.get(child_id, {}) as Dictionary).get("team", ""))
 	_check(host_team != child_team_before, "Two-player Team Paintball starts on opposing teams")
@@ -169,6 +170,7 @@ func _run_lobby_client() -> void:
 		return
 	if not await _wait_for_player_count(2, 8000):
 		return
+	_assert_network_family_profiles(_network.get("players") as Dictionary)
 	_check(not bool(_network.call(&"update_match_settings", {"mode": "ffa"})), "Client cannot change authoritative match settings")
 	var local_id := int(_network.call(&"get_local_peer_id"))
 	_check(not bool(_network.call(&"request_team_change", local_id, "Red")), "Client cannot move itself between teams")
@@ -236,6 +238,10 @@ func _run_direct_rules_cases(script: Script) -> void:
 	_check(is_zero_approx(float(clean_settings.get("countdown_seconds", -1.0))), "Rules clamp negative countdown time to zero")
 	_check(is_equal_approx(float(clean_settings.get("round_over_seconds", 0.0)), 30.0), "Rules cap the results intermission")
 	_check(str(clean_settings.get("map", "")) == "practice_arena", "Rules reject unknown map identifiers")
+	for map_id in PaintballMatchConfig.map_ids():
+		var map_rules: RefCounted = script.new({"map": map_id})
+		var map_settings := map_rules.call(&"get_settings") as Dictionary
+		_check(str(map_settings.get("map", "")) == map_id, "Rules retain shipped map identifier: %s" % map_id)
 
 	var countdown_rules: RefCounted = script.new({
 		"mode": "team",
@@ -285,9 +291,9 @@ func _run_direct_rules_cases(script: Script) -> void:
 		3: {"name": "Sky", "team": "Red"},
 		4: {"name": "Rowan", "team": "Blue"},
 	})
-	_assert_rules_team_coherence(team_rules, "Team rules balance numeric and display teams")
+	Phase3RulesAssertions.assert_team_coherence(team_rules, "Team rules balance numeric and display teams", _check)
 	_check(bool(team_rules.call(&"host_move_player", 2, 1)), "Rules let the host move a player to Red before play")
-	_assert_rules_team_coherence(team_rules, "Host team move keeps numeric and display teams coherent")
+	Phase3RulesAssertions.assert_team_coherence(team_rules, "Host team move keeps numeric and display teams coherent", _check)
 	var moved := team_rules.call(&"get_player_state", 2) as Dictionary
 	_check(int(moved.get("team", -1)) == 1 and str(moved.get("team_name", "")) == "Red", "Host-selected player receives Red and another player is swapped for balance")
 	var canonical_rules: RefCounted = script.new({"mode": "team"})
@@ -316,8 +322,8 @@ func _run_direct_rules_cases(script: Script) -> void:
 	_check(not bool(self_tag.get("accepted", true)), "A player cannot tag itself")
 
 	var state_one := team_rules.call(&"get_player_state", 1) as Dictionary
-	var teammate_id := _rules_peer_on_team(team_rules, int(state_one.get("team", 0)), 1)
-	var opponent_id := _rules_peer_not_on_team(team_rules, int(state_one.get("team", 0)))
+	var teammate_id := Phase3RulesAssertions.peer_on_team(team_rules, int(state_one.get("team", 0)), 1)
+	var opponent_id := Phase3RulesAssertions.peer_not_on_team(team_rules, int(state_one.get("team", 0)))
 	_check(teammate_id > 0 and opponent_id > 0, "Rules test roster includes a teammate and opponent")
 	var friendly_rejected := team_rules.call(&"try_accept_tag", 1, teammate_id) as Dictionary
 	_check(not bool(friendly_rejected.get("accepted", true)), "Friendly fire off rejects a teammate tag")
@@ -372,7 +378,7 @@ func _run_direct_rules_cases(script: Script) -> void:
 	_check(str(match_result.get("winner", "")).contains("wins the match"), "Final result identifies the winning team")
 	var awards := match_result.get("awards", {}) as Dictionary
 	_check(awards.has("most_accurate") and awards.has("most_tags") and awards.has("best_teamwork"), "Final result includes all three positive awards")
-	_assert_family_friendly_result(match_result)
+	Phase3RulesAssertions.assert_family_friendly_result(match_result, _check)
 	_check(bool(team_rules.call(&"start_match")), "Match Over can begin a clean rematch")
 	var rematch := team_rules.call(&"get_snapshot") as Dictionary
 	shooter_state = team_rules.call(&"get_player_state", 1) as Dictionary
@@ -391,7 +397,7 @@ func _run_direct_rules_cases(script: Script) -> void:
 		"round_over_seconds": 0.0,
 	})
 	protected_rules.call(&"sync_roster", {1: {"name": "Adult", "team": "Red"}, 2: {"name": "River", "team": "Blue"}})
-	_assert_rules_team_coherence(protected_rules, "FFA roster uses coherent Solo labels")
+	Phase3RulesAssertions.assert_team_coherence(protected_rules, "FFA roster uses coherent Solo labels", _check)
 	_check(bool(protected_rules.call(&"start_match")), "Protected FFA match starts")
 	_check(bool(protected_rules.call(&"is_player_invulnerable", 2)), "Newly spawned player starts protected")
 	var protected_tag := protected_rules.call(&"try_accept_tag", 1, 2) as Dictionary
@@ -408,7 +414,7 @@ func _run_direct_rules_cases(script: Script) -> void:
 	_check(str((timed_out.get("last_round_result", {}) as Dictionary).get("reason", "")) == "Time Up", "Timed result clearly says Time Up")
 	_check(is_zero_approx(float(timed_out.get("round_seconds_remaining", -1.0))), "Round timer never falls below zero")
 	_check(bool(protected_rules.call(&"skip_intermission")), "Timed final round can finalize")
-	_assert_family_friendly_result((protected_rules.call(&"get_snapshot") as Dictionary).get("match_result", {}) as Dictionary)
+	Phase3RulesAssertions.assert_family_friendly_result((protected_rules.call(&"get_snapshot") as Dictionary).get("match_result", {}) as Dictionary, _check)
 
 	var friendly_rules: RefCounted = script.new({
 		"mode": "team",
@@ -432,77 +438,9 @@ func _run_direct_rules_cases(script: Script) -> void:
 	var friendly_target := friendly_rules.call(&"get_player_state", 3) as Dictionary
 	_check(int(friendly_shooter.get("score", -1)) == 0 and int(friendly_shooter.get("tags", -1)) == 0, "Friendly tag never increases shooter score or tag totals")
 	_check(bool(friendly_target.get("is_out", false)) and int(friendly_target.get("times_tagged", 0)) == 1, "Friendly tag still produces one server-owned Out state")
-	_assert_family_friendly_result(friendly_result)
+	Phase3RulesAssertions.assert_family_friendly_result(friendly_result, _check)
 	_details["rules_match_result"] = match_result
 	_details["rules_ffa_result"] = (protected_rules.call(&"get_snapshot") as Dictionary).get("match_result", {})
-
-
-func _assert_rules_team_coherence(rules: RefCounted, description: String) -> void:
-	var snapshot := rules.call(&"get_snapshot") as Dictionary
-	var players := snapshot.get("players", {}) as Dictionary
-	var red_count := 0
-	var blue_count := 0
-	var coherent := not players.is_empty()
-	var ffa := str((snapshot.get("settings", {}) as Dictionary).get("mode_name", "team")) == "ffa"
-	for player_variant in players.values():
-		var player := player_variant as Dictionary
-		var numeric_team := int(player.get("team", -1))
-		var display_team := str(player.get("team_name", ""))
-		var expected_name := "Red" if numeric_team == 1 else ("Blue" if numeric_team == 2 else "Solo")
-		if display_team != expected_name:
-			coherent = false
-		if numeric_team == 1:
-			red_count += 1
-		elif numeric_team == 2:
-			blue_count += 1
-		elif numeric_team != 0:
-			coherent = false
-	if ffa:
-		coherent = coherent and red_count == 0 and blue_count == 0
-	else:
-		coherent = coherent and absi(red_count - blue_count) <= 1
-	_check(coherent, description)
-
-
-func _rules_peer_on_team(rules: RefCounted, team: int, excluded_peer_id: int) -> int:
-	var players := (rules.call(&"get_snapshot") as Dictionary).get("players", {}) as Dictionary
-	for raw_peer_id in players.keys():
-		var peer_id := int(raw_peer_id)
-		if peer_id != excluded_peer_id and int((players[raw_peer_id] as Dictionary).get("team", 0)) == team:
-			return peer_id
-	return 0
-
-
-func _rules_peer_not_on_team(rules: RefCounted, team: int) -> int:
-	var players := (rules.call(&"get_snapshot") as Dictionary).get("players", {}) as Dictionary
-	for raw_peer_id in players.keys():
-		if int((players[raw_peer_id] as Dictionary).get("team", 0)) in [1, 2] \
-				and int((players[raw_peer_id] as Dictionary).get("team", 0)) != team:
-			return int(raw_peer_id)
-	return 0
-
-
-func _assert_family_friendly_result(value: Dictionary) -> void:
-	var combined: String = " ".join(_collect_strings(value)).to_lower()
-	var clean := true
-	for forbidden in ["killed", "dead", "eliminated", "corpse", "â"]:
-		if combined.contains(forbidden):
-			clean = false
-	_check(clean, "Player-facing rules copy is family-friendly and valid UTF-8 text")
-
-
-func _collect_strings(value: Variant) -> PackedStringArray:
-	var result := PackedStringArray()
-	if value is String or value is StringName:
-		result.append(str(value))
-	elif value is Dictionary:
-		for key in (value as Dictionary).keys():
-			result.append_array(_collect_strings(key))
-			result.append_array(_collect_strings((value as Dictionary)[key]))
-	elif value is Array:
-		for entry in value as Array:
-			result.append_array(_collect_strings(entry))
-	return result
 
 
 func _run_match() -> void:
@@ -636,7 +574,7 @@ func _run_match_host() -> void:
 	_check(str(final_result.get("winner", "")).contains("wins the match"), "Authoritative match result names the winning team")
 	_check((match_scene.get("hud") as NetworkHUD).results_title_label.text == "MATCH OVER", "Host HUD advances from Round Over to Match Over")
 	_check((match_scene.get("hud") as NetworkHUD).result_host_actions.visible, "Only the host receives result action controls")
-	_assert_family_friendly_result(final_result)
+	Phase3RulesAssertions.assert_family_friendly_result(final_result, _check)
 	_details["match_result"] = final_result
 	_details["match_stats"] = (_network.get("network_stats") as Dictionary).duplicate(true)
 	_touch_coordination_marker("match-over-triggered", "server match over")
@@ -756,7 +694,7 @@ func _run_match_client() -> void:
 		"scores": hud.final_scores_label.text,
 		"awards": [hud.most_accurate_label.text, hud.most_tags_label.text, hud.best_teamwork_label.text],
 	}
-	_assert_family_friendly_result(visible_copy)
+	Phase3RulesAssertions.assert_family_friendly_result(visible_copy, _check)
 	_details["client_results"] = visible_copy
 	_details["match_stats"] = (_network.get("network_stats") as Dictionary).duplicate(true)
 	_touch_coordination_marker("client-match-over-captured", "client saw match over")
@@ -788,6 +726,7 @@ func _run_match_client() -> void:
 
 
 func _start_host(maximum_players: int, server_name: String) -> bool:
+	_prepare_network_family_profile()
 	var error := int(_network.call(&"host_game", _name(), server_name, maximum_players))
 	_check(error == OK, "Listen server opens the LAN gameplay port")
 	if error != OK:
@@ -799,9 +738,38 @@ func _start_host(maximum_players: int, server_name: String) -> bool:
 
 
 func _start_client() -> bool:
+	_prepare_network_family_profile()
 	var error := int(_network.call(&"join_game", str(_arguments.get("address", "127.0.0.1")), _name()))
 	_check(error == OK, "Client begins a manual local-IP connection")
 	return error == OK
+
+
+func _prepare_network_family_profile() -> void:
+	var save_data := root.get_node_or_null("SaveDataManager")
+	if save_data == null:
+		return
+	var requested_height := 188 if _role() == "host" or _role() == "single" else 122
+	if save_data.has_method(&"set_player_height_cm"):
+		save_data.call(&"set_player_height_cm", requested_height, true)
+	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill(Color("ff7180") if requested_height > 150 else Color("65c7ff"))
+	if save_data.has_method(&"set_portrait_bytes"):
+		save_data.call(&"set_portrait_bytes", image.save_png_to_buffer())
+
+
+func _assert_network_family_profiles(roster: Dictionary) -> void:
+	var seen_heights: Dictionary = {}
+	var all_portraits_valid := true
+	for profile_variant in roster.values():
+		var profile := profile_variant as Dictionary
+		seen_heights[int(profile.get("height_cm", 0))] = true
+		var portrait := PaintballFamilyProfile.sanitize_portrait_bytes(
+			profile.get("portrait_png", PackedByteArray())
+		)
+		all_portraits_valid = all_portraits_valid and not portrait.is_empty() \
+			and str(profile.get("portrait_id", "")).length() == 16
+	_check(seen_heights.has(188) and seen_heights.has(122), "Host-validated real heights replicate to both lobby peers")
+	_check(all_portraits_valid, "Processed family portraits replicate as bounded LAN profile data")
 
 
 func _wait_for_player_count(expected: int, timeout_msec: int) -> bool:
