@@ -1,0 +1,50 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/offline_practice.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/maps/practice_arena.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/weapons/projectile_pool.gd" id="4_projectiles"]
+[ext_resource type="Script" path="res://scripts/effects/splat_pool.gd" id="5_splats"]
+[ext_resource type="PackedScene" path="res://scenes/ui/practice_hud.tscn" id="6_hud"]
+
+[sub_resource type="Environment" id="Environment_day"]
+background_mode = 1
+background_color = Color(0.48, 0.78, 0.94, 1)
+background_energy_multiplier = 0.8
+ambient_light_source = 3
+ambient_light_color = Color(0.8, 0.9, 1, 1)
+ambient_light_energy = 0.68
+reflected_light_source = 2
+tonemap_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Material_sun"]
+shading_mode = 0
+albedo_color = Color(1, 0.89, 0.38, 1)
+
+[node name="OfflinePractice" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_day")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.96, -0.52, 0)
+light_color = Color(1, 0.94, 0.82, 1)
+light_energy = 1.05
+shadow_enabled = false
+
+[node name="PracticeArena" parent="." instance=ExtResource("2_arena")]
+
+[node name="ProjectilePool" type="Node3D" parent="."]
+script = ExtResource("4_projectiles")
+pool_size = 40
+projectile_speed = 34.0
+
+[node name="SplatPool" type="Node3D" parent="."]
+script = ExtResource("5_splats")
+pool_size = 96
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+
+[node name="PracticeHUD" parent="." instance=ExtResource("6_hud")]
+

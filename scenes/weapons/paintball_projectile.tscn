@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/paintball_projectile.gd" id="1_projectile"]
+
+[sub_resource type="StandardMaterial3D" id="Material_ball"]
+shading_mode = 0
+albedo_color = Color(0.12, 0.7, 1, 1)
+
+[sub_resource type="SphereMesh" id="Sphere_ball"]
+material = SubResource("Material_ball")
+radius = 0.055
+height = 0.11
+radial_segments = 8
+rings = 4
+
+[node name="PaintballProjectile" type="Node3D"]
+script = ExtResource("1_projectile")
+
+[node name="BallMesh" type="MeshInstance3D" parent="."]
+material_override = SubResource("Material_ball")
+mesh = SubResource("Sphere_ball")
+cast_shadow = 0
+

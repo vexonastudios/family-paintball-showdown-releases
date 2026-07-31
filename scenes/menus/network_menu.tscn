@@ -1,0 +1,854 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/network_menu.gd" id="1_menu"]
+
+[node name="NetworkMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0627, 0.1294, 0.2275, 1)
+
+[node name="TopAccent" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 7.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.2078, 0.7255, 0.9216, 1)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 38.0
+offset_top = 20.0
+offset_right = -38.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Layout" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="SafeMargin/Layout"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Brand" type="VBoxContainer" parent="SafeMargin/Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="SafeMargin/Layout/Header/Brand"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_colors/font_outline_color = Color(0.0275, 0.0627, 0.1059, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 34
+text = "PAINTBALL PARTY LAN"
+
+[node name="Subtitle" type="Label" parent="SafeMargin/Layout/Header/Brand"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 15
+text = "Colorful home-network paintball for family and friends"
+
+[node name="NetworkBadge" type="Label" parent="SafeMargin/Layout/Header"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
+theme_override_font_sizes/font_size = 17
+text = "LOCAL NETWORK ONLY\nNO ACCOUNT NEEDED"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ProfilePanel" type="PanelContainer" parent="SafeMargin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/ProfilePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="NameRow" type="HBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
+custom_minimum_size = Vector2(145, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_font_sizes/font_size = 19
+text = "PLAYER NAME"
+vertical_alignment = 1
+
+[node name="PlayerNameEdit" type="LineEdit" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(350, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Enter a name"
+max_length = 18
+select_all_on_focus = true
+
+[node name="ProfileSavedLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(184, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
+theme_override_font_sizes/font_size = 15
+text = "Saved on this PC"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 14
+text = "This PC remembers your name and preferences."
+
+[node name="Pages" type="Control" parent="SafeMargin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 330)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="MainPage" type="Control" parent="SafeMargin/Layout/Pages"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 15
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 11
+
+[node name="Heading" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "How would you like to play?"
+
+[node name="ActionRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OfflineButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "OFFLINE PRACTICE"
+tooltip_text = "Play the practice yard by yourself."
+
+[node name="HostPageButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "HOST LAN GAME"
+tooltip_text = "This computer becomes the host for your home network."
+
+[node name="FindPageButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "FIND LAN GAMES"
+tooltip_text = "Automatically look for games on this home network."
+
+[node name="ManualJoinCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="JoinRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Description" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Title" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow/Description"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6784, 0.3412, 1)
+theme_override_font_sizes/font_size = 19
+text = "JOIN BY IP ADDRESS"
+
+[node name="Hint" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow/Description"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 14
+text = "Reliable fallback if automatic search is blocked."
+
+[node name="IpEdit" type="LineEdit" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 48)
+layout_mode = 2
+placeholder_text = "192.168.1.25"
+max_length = 45
+select_all_on_focus = true
+
+[node name="JoinIpButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 52)
+layout_mode = 2
+text = "JOIN BY IP"
+
+[node name="Tip" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 15
+text = "Tip: The adult hosts first. Everyone else chooses Find LAN Games. If Windows asks, allow Private network access."
+autowrap_mode = 2
+
+[node name="Footer" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="QuitButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(142, 46)
+layout_mode = 2
+text = "QUIT"
+
+[node name="HostPage" type="Control" parent="SafeMargin/Layout/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HostCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/HostPage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/HostPage/HostCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Heading" type="Label" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
+theme_override_font_sizes/font_size = 27
+text = "HOST A HOME LAN GAME"
+
+[node name="Explanation" type="Label" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 16
+text = "This computer will run the game and play at the same time. No internet or external server is used."
+autowrap_mode = 2
+
+[node name="SettingsGrid" type="GridContainer" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="ServerNameLabel" type="Label" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_font_sizes/font_size = 19
+text = "SERVER NAME"
+vertical_alignment = 1
+
+[node name="ServerNameEdit" type="LineEdit" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Family Paintball Game"
+max_length = 32
+select_all_on_focus = true
+
+[node name="MaxPlayersLabel" type="Label" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/SettingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_font_sizes/font_size = 19
+text = "MAX PLAYERS"
+vertical_alignment = 1
+
+[node name="MaxPlayersSpin" type="SpinBox" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 48)
+layout_mode = 2
+min_value = 2.0
+max_value = 12.0
+step = 1.0
+value = 12.0
+allow_greater = false
+allow_lesser = false
+
+[node name="CapacityHint" type="Label" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 15
+text = "The host counts as one player. Up to 12 total players are supported."
+
+[node name="Spacer" type="Control" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Actions" type="HBoxContainer" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HostBackButton" type="Button" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 54)
+layout_mode = 2
+text = "BACK"
+
+[node name="ActionSpacer" type="Control" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HostNowButton" type="Button" parent="SafeMargin/Layout/Pages/HostPage/HostCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(270, 58)
+layout_mode = 2
+text = "START LOBBY"
+
+[node name="FindPage" type="Control" parent="SafeMargin/Layout/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="FindCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/FindPage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/FindPage/FindCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 15
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.2078, 0.7255, 0.9216, 1)
+theme_override_font_sizes/font_size = 26
+text = "FIND LAN GAMES"
+
+[node name="SearchSummaryLabel" type="Label" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 16
+text = "Searching your home network..."
+vertical_alignment = 1
+
+[node name="ServerList" type="ItemList" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 205)
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+auto_height = true
+
+[node name="SearchHint" type="Label" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 14
+text = "Games refresh automatically. If none appear, return and use Join by IP Address."
+
+[node name="Actions" type="HBoxContainer" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FindBackButton" type="Button" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 50)
+layout_mode = 2
+text = "BACK"
+
+[node name="RefreshButton" type="Button" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 50)
+layout_mode = 2
+text = "REFRESH"
+
+[node name="ActionSpacer" type="Control" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="JoinSelectedButton" type="Button" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 54)
+layout_mode = 2
+disabled = true
+text = "JOIN SELECTED"
+
+[node name="LobbyPage" type="Control" parent="SafeMargin/Layout/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LobbyCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/LobbyPage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="TitleRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LobbyTitleLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_font_sizes/font_size = 28
+text = "Family Paintball Game"
+
+[node name="LobbyRoleLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "YOU ARE THE HOST"
+vertical_alignment = 1
+
+[node name="LobbyDetailsLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 15
+text = "Host: Player   |   Host address: 192.168.1.25:27840\nMode: LAN Practice   |   Map: Practice Arena"
+
+[node name="LobbyContent" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="RosterColumn" type="VBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="RosterHeader" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn"]
+layout_mode = 2
+
+[node name="PlayersLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/RosterHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.2078, 0.7255, 0.9216, 1)
+theme_override_font_sizes/font_size = 18
+text = "CONNECTED PLAYERS"
+
+[node name="LobbyCountLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/RosterHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "PLAYERS  1 / 12"
+
+[node name="LobbyList" type="ItemList" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 210)
+layout_mode = 2
+size_flags_vertical = 3
+select_mode = 0
+allow_reselect = true
+
+[node name="TeamMoveRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="SelectedPlayerLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/TeamMoveRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(174, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 14
+text = "Select a player to move"
+vertical_alignment = 1
+
+[node name="MoveAutoButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/TeamMoveRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 39)
+layout_mode = 2
+disabled = true
+text = "AUTO"
+
+[node name="MoveRedButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/TeamMoveRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 39)
+layout_mode = 2
+disabled = true
+text = "RED"
+
+[node name="MoveBlueButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/TeamMoveRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 39)
+layout_mode = 2
+disabled = true
+text = "BLUE"
+
+[node name="MatchSettingsPanel" type="PanelContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 13
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 13
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SettingsHeader" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/SettingsHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
+theme_override_font_sizes/font_size = 18
+text = "MATCH SETTINGS"
+
+[node name="MapCaption" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/SettingsHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 13
+text = "MAP"
+vertical_alignment = 1
+
+[node name="FixedMapLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/SettingsHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
+theme_override_font_sizes/font_size = 14
+text = "Practice Arena"
+horizontal_alignment = 2
+text_overrun_behavior = 3
+
+[node name="HostSettingsControls" type="VBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 5
+
+[node name="SettingsGrid" type="GridContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 5
+columns = 4
+
+[node name="ModeLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "MODE"
+vertical_alignment = 1
+
+[node name="ModeOption" type="OptionButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(148, 38)
+layout_mode = 2
+
+[node name="TimeLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "TIME"
+vertical_alignment = 1
+
+[node name="TimeLimitSpin" type="SpinBox" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(94, 38)
+layout_mode = 2
+min_value = 1.0
+max_value = 30.0
+step = 1.0
+value = 8.0
+suffix = " min"
+allow_greater = false
+allow_lesser = false
+
+[node name="ScoreLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "SCORE"
+vertical_alignment = 1
+
+[node name="ScoreLimitSpin" type="SpinBox" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 38)
+layout_mode = 2
+min_value = 1.0
+max_value = 100.0
+step = 1.0
+value = 30.0
+allow_greater = false
+allow_lesser = false
+
+[node name="RespawnLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "RESPAWN"
+vertical_alignment = 1
+
+[node name="RespawnDelaySpin" type="SpinBox" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(94, 38)
+layout_mode = 2
+min_value = 1.0
+max_value = 10.0
+step = 0.5
+value = 3.0
+suffix = " sec"
+allow_greater = false
+allow_lesser = false
+
+[node name="RoundsLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ROUNDS"
+vertical_alignment = 1
+
+[node name="RoundCountSpin" type="SpinBox" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 38)
+layout_mode = 2
+min_value = 1.0
+max_value = 7.0
+step = 1.0
+value = 1.0
+allow_greater = false
+allow_lesser = false
+
+[node name="BlankA" type="Control" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+layout_mode = 2
+
+[node name="BlankB" type="Control" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+layout_mode = 2
+
+[node name="RulesRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InfinitePaintballsCheck" type="CheckButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/RulesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Infinite paint"
+
+[node name="FriendlyFireCheck" type="CheckButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/RulesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Friendly fire"
+
+[node name="SpawnInvulnerabilityCheck" type="CheckButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/RulesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+button_pressed = true
+text = "Spawn protection"
+
+[node name="HostHint" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 12
+text = "Changes are shared with everyone automatically."
+
+[node name="ClientSettingsSummary" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.8627, 0.9294, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "Team Paintball\n\nTime: 8 min    Score limit: 30\nRespawn: 3 sec    Rounds: 1\nHopper and refills\nFriendly fire: Off\nSpawn protection: On\nMap: Practice Arena"
+vertical_alignment = 1
+
+[node name="LobbyHintLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 14
+text = "Everyone is here? Start Match opens the arena for all players."
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LeaveLobbyButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 52)
+layout_mode = 2
+text = "LEAVE LOBBY"
+
+[node name="ActionSpacer" type="Control" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StartMatchButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 56)
+layout_mode = 2
+text = "START MATCH"
+
+[node name="StatusPanel" type="PanelContainer" parent="SafeMargin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/StatusPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="SafeMargin/Layout/StatusPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StatusDot" type="ColorRect" parent="SafeMargin/Layout/StatusPanel/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(10, 10)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.3882, 0.8275, 0.5412, 1)
+
+[node name="StatusLabel" type="Label" parent="SafeMargin/Layout/StatusPanel/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "Ready for a home LAN game."
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="MatchSettingsDebounce" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.18
+one_shot = true

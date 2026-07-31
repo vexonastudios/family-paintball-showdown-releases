@@ -1,0 +1,635 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/network_hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="Style_top"]
+bg_color = Color(0.035, 0.071, 0.12, 0.92)
+border_width_bottom = 3
+border_color = Color(0.18, 0.72, 0.95, 0.9)
+corner_radius_bottom_left = 16
+corner_radius_bottom_right = 16
+
+[sub_resource type="StyleBoxFlat" id="Style_panel"]
+bg_color = Color(0.035, 0.071, 0.12, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.2, 0.75, 0.95, 0.82)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="Style_feed"]
+bg_color = Color(0.035, 0.071, 0.12, 0.76)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="Style_button"]
+bg_color = Color(0.14, 0.6, 0.84, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="Style_button_hover"]
+bg_color = Color(0.25, 0.78, 0.94, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+
+[node name="NetworkHUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 0.12
+anchor_right = 0.88
+offset_bottom = 66.0
+theme_override_styles/panel = SubResource("Style_top")
+
+[node name="Margin" type="MarginContainer" parent="Root/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 12
+
+[node name="HBox" type="HBoxContainer" parent="Root/TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="SessionLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
+theme_override_font_sizes/font_size = 19
+text = "LAN PAINTBALL"
+
+[node name="RoundLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "ROUND 1/1"
+vertical_alignment = 1
+
+[node name="MatchTimerLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+custom_minimum_size = Vector2(78, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 25
+text = "8:00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlayerCountLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.86, 0.95, 1)
+theme_override_font_sizes/font_size = 15
+text = "PLAYERS 1/12"
+vertical_alignment = 1
+
+[node name="LocalScoreLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "RED 00 - 00 BLUE"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Crosshair" type="Control" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+mouse_filter = 2
+
+[node name="Top" type="ColorRect" parent="Root/Crosshair"]
+offset_left = 18.0
+offset_top = 5.0
+offset_right = 22.0
+offset_bottom = 15.0
+color = Color(1, 1, 1, 0.95)
+
+[node name="Bottom" type="ColorRect" parent="Root/Crosshair"]
+offset_left = 18.0
+offset_top = 25.0
+offset_right = 22.0
+offset_bottom = 35.0
+color = Color(1, 1, 1, 0.95)
+
+[node name="Left" type="ColorRect" parent="Root/Crosshair"]
+offset_left = 5.0
+offset_top = 18.0
+offset_right = 15.0
+offset_bottom = 22.0
+color = Color(1, 1, 1, 0.95)
+
+[node name="Right" type="ColorRect" parent="Root/Crosshair"]
+offset_left = 25.0
+offset_top = 18.0
+offset_right = 35.0
+offset_bottom = 22.0
+color = Color(1, 1, 1, 0.95)
+
+[node name="HitMarker" type="Control" parent="Root/Crosshair"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="SlashA" type="ColorRect" parent="Root/Crosshair/HitMarker"]
+offset_left = 18.0
+offset_top = 2.0
+offset_right = 22.0
+offset_bottom = 38.0
+pivot_offset = Vector2(2, 18)
+rotation = 0.785398
+color = Color(0.55, 1, 0.42, 1)
+
+[node name="SlashB" type="ColorRect" parent="Root/Crosshair/HitMarker"]
+offset_left = 18.0
+offset_top = 2.0
+offset_right = 22.0
+offset_bottom = 38.0
+pivot_offset = Vector2(2, 18)
+rotation = -0.785398
+color = Color(0.55, 1, 0.42, 1)
+
+[node name="FeedbackLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchor_right = 1.0
+offset_top = 145.0
+offset_bottom = 200.0
+theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 0.95)
+theme_override_constants/outline_size = 9
+theme_override_font_sizes/font_size = 30
+text = "TAGGED!"
+horizontal_alignment = 1
+
+[node name="EventPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+offset_left = 24.0
+offset_top = 84.0
+offset_right = 430.0
+offset_bottom = 222.0
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/EventPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="EventFeed" type="Label" parent="Root/EventPanel/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "Welcome to LAN practice!"
+vertical_alignment = 2
+
+[node name="ConnectionWarning" type="Label" parent="Root"]
+layout_mode = 1
+anchor_right = 1.0
+offset_top = 78.0
+offset_bottom = 116.0
+theme_override_colors/font_color = Color(1, 0.76, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+text = "Connection is catching up..."
+horizontal_alignment = 1
+
+[node name="SpawnProtectionPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 82.0
+offset_right = 150.0
+offset_bottom = 124.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/SpawnProtectionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 7
+
+[node name="SpawnProtectionLabel" type="Label" parent="Root/SpawnProtectionPanel/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52, 1, 0.7, 1)
+theme_override_font_sizes/font_size = 16
+text = "SPAWN PROTECTION"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="OutOverlay" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -86.0
+offset_right = 220.0
+offset_bottom = 86.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/OutOverlay"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="Root/OutOverlay/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OutTitleLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
+theme_override_font_sizes/font_size = 42
+text = "OUT"
+horizontal_alignment = 1
+
+[node name="RespawnLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 23
+text = "Respawning in 3"
+horizontal_alignment = 1
+
+[node name="AmmoPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -292.0
+offset_top = -150.0
+offset_right = -24.0
+offset_bottom = -24.0
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/AmmoPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Root/AmmoPanel/Margin"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "PAINTBALLS"
+horizontal_alignment = 2
+
+[node name="AmmoLabel" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
+theme_override_font_sizes/font_size = 38
+text = "12  /  48"
+horizontal_alignment = 2
+
+[node name="ReloadLabel" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 1, 0.7, 1)
+theme_override_font_sizes/font_size = 14
+text = "REFILLING HOPPER..."
+horizontal_alignment = 2
+
+[node name="Scoreboard" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -260.0
+offset_right = 360.0
+offset_bottom = 260.0
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/Scoreboard"]
+layout_mode = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 26
+
+[node name="ScoreboardText" type="Label" parent="Root/Scoreboard/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "LAN PRACTICE SCOREBOARD"
+horizontal_alignment = 1
+
+[node name="LocalMenu" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+color = Color(0.015, 0.03, 0.06, 0.85)
+
+[node name="Center" type="CenterContainer" parent="Root/LocalMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="MenuPanel" type="PanelContainer" parent="Root/LocalMenu/Center"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/LocalMenu/Center/MenuPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 30
+
+[node name="VBox" type="VBoxContainer" parent="Root/LocalMenu/Center/MenuPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Root/LocalMenu/Center/MenuPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
+theme_override_font_sizes/font_size = 32
+text = "LAN PRACTICE MENU"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Root/LocalMenu/Center/MenuPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "The host keeps running while this menu is open."
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Root/LocalMenu/Center/MenuPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+text = "Resume"
+
+[node name="LeaveButton" type="Button" parent="Root/LocalMenu/Center/MenuPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+text = "Leave LAN Game"
+
+[node name="ResultsOverlay" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.015, 0.03, 0.06, 0.92)
+
+[node name="Center" type="CenterContainer" parent="Root/ResultsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ResultsPanel" type="PanelContainer" parent="Root/ResultsOverlay/Center"]
+custom_minimum_size = Vector2(960, 590)
+layout_mode = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/ResultsOverlay/Center/ResultsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResultsTitleLabel" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "ROUND OVER"
+horizontal_alignment = 1
+
+[node name="WinnerLabel" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 40
+text = "RED TEAM WINS!"
+horizontal_alignment = 1
+
+[node name="FinalScoresLabel" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 23
+text = "RED  30   |   BLUE  24"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="AwardsHeading" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.76, 0.85, 1)
+theme_override_font_sizes/font_size = 16
+text = "ROUND HIGHLIGHTS"
+horizontal_alignment = 1
+
+[node name="Awards" type="HBoxContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MostAccurateCard" type="PanelContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostAccurateCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostAccurateCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Title" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostAccurateCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "MOST ACCURATE"
+horizontal_alignment = 1
+
+[node name="Value" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostAccurateCard/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "Player\n75% accuracy"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="MostTagsCard" type="PanelContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostTagsCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostTagsCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Title" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostTagsCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
+theme_override_font_sizes/font_size = 17
+text = "MOST TAGS"
+horizontal_alignment = 1
+
+[node name="Value" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostTagsCard/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "Player\n8 tags"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="BestTeamworkCard" type="PanelContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/BestTeamworkCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/BestTeamworkCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Title" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/BestTeamworkCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.68, 1)
+theme_override_font_sizes/font_size = 17
+text = "BEST TEAMWORK"
+horizontal_alignment = 1
+
+[node name="Value" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/BestTeamworkCard/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "Blue Team\nGreat support"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="ResultSpacer" type="Control" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="HostActions" type="HBoxContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RematchButton" type="Button" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+text = "REMATCH"
+
+[node name="NextRoundButton" type="Button" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+text = "NEXT ROUND"
+
+[node name="ReturnLobbyButton" type="Button" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+text = "RETURN TO LOBBY"
+
+[node name="WaitingLabel" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.82, 0.94, 1)
+theme_override_font_sizes/font_size = 18
+text = "Waiting for the host to choose what comes next..."
+horizontal_alignment = 1
+
+[node name="FeedbackTimer" type="Timer" parent="."]
+wait_time = 1.15
+one_shot = true

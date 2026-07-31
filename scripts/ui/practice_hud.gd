@@ -1,0 +1,153 @@
+class_name PracticeHUD
+extends CanvasLayer
+## Phase 1 HUD and pause controller. It only displays state supplied by gameplay and
+## cannot award tags or alter marker ammo directly.
+
+signal restart_requested
+signal quit_requested
+
+var _tag_total: int = 0
+var _shots_fired: int = 0
+
+@onready var ammo_label: Label = $Root/AmmoPanel/Margin/VBox/AmmoLabel
+@onready var reload_label: Label = $Root/AmmoPanel/Margin/VBox/ReloadLabel
+@onready var tag_label: Label = $Root/TopBar/Margin/HBox/TagLabel
+@onready var accuracy_label: Label = $Root/TopBar/Margin/HBox/AccuracyLabel
+@onready var feedback_label: Label = $Root/FeedbackLabel
+@onready var hit_marker: Control = $Root/Crosshair/HitMarker
+@onready var feedback_timer: Timer = $FeedbackTimer
+@onready var feedback_audio: AudioStreamPlayer = $FeedbackAudio
+@onready var stats_overlay: PanelContainer = $Root/StatsOverlay
+@onready var stats_text: Label = $Root/StatsOverlay/Margin/StatsText
+@onready var pause_overlay: ColorRect = $Root/PauseOverlay
+@onready var resume_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/ResumeButton
+@onready var restart_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/RestartButton
+@onready var quit_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/QuitButton
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	feedback_label.visible = false
+	hit_marker.visible = false
+	stats_overlay.visible = false
+	pause_overlay.visible = false
+	reload_label.visible = false
+	feedback_timer.timeout.connect(_on_feedback_timer_timeout)
+	resume_button.pressed.connect(_resume_game)
+	restart_button.pressed.connect(_restart_practice)
+	quit_button.pressed.connect(_quit_game)
+	_update_stats_text()
+
+
+func _process(_delta: float) -> void:
+	stats_overlay.visible = not get_tree().paused and Input.is_action_pressed(&"scoreboard")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"pause") and not event.is_echo():
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+
+
+func set_ammo(current: int, reserve: int) -> void:
+	ammo_label.text = "%02d  /  %02d" % [current, reserve]
+
+
+func set_reloading(active: bool, _duration: float = 0.0) -> void:
+	reload_label.visible = active
+	reload_label.text = "REFILLING HOPPER..." if active else ""
+
+
+func record_shot(shots_fired: int, tag_total: int) -> void:
+	_shots_fired = shots_fired
+	_tag_total = tag_total
+	_update_stats_text()
+
+
+func set_tag_total(tag_total: int, shots_fired: int) -> void:
+	_tag_total = tag_total
+	_shots_fired = shots_fired
+	_update_stats_text()
+
+
+func show_tag(paint_color: Color) -> void:
+	feedback_label.text = "TAGGED!"
+	feedback_label.modulate = paint_color.lightened(0.35)
+	feedback_label.visible = true
+	hit_marker.modulate = paint_color.lightened(0.35)
+	hit_marker.visible = true
+	feedback_timer.start()
+
+
+func show_empty_hopper(reserve_remaining: int) -> void:
+	if reserve_remaining > 0:
+		feedback_label.text = "Hopper empty — press R to refill"
+	else:
+		feedback_label.text = "No paintballs left — restart from Escape"
+	feedback_label.modulate = Color("ffd166")
+	feedback_label.visible = true
+	hit_marker.visible = false
+	feedback_timer.start()
+
+
+func play_splat_sound() -> void:
+	feedback_audio.stream = FriendlyAudio.paint_splat()
+	feedback_audio.play()
+
+
+func reset_display() -> void:
+	_tag_total = 0
+	_shots_fired = 0
+	feedback_label.visible = false
+	hit_marker.visible = false
+	set_reloading(false)
+	_update_stats_text()
+
+
+func _update_stats_text() -> void:
+	var accuracy := 0
+	if _shots_fired > 0:
+		accuracy = int(round((float(_tag_total) / float(_shots_fired)) * 100.0))
+	tag_label.text = "TAGS  %02d" % _tag_total
+	accuracy_label.text = "ACCURACY  %d%%" % accuracy
+	stats_text.text = (
+		"PRACTICE SCORECARD\n\n"
+		+ "Tags: %d\n" % _tag_total
+		+ "Paintballs launched: %d\n" % _shots_fired
+		+ "Accuracy: %d%%\n\n" % accuracy
+		+ "Hold TAB to view this card"
+	)
+
+
+func _toggle_pause() -> void:
+	if get_tree().paused:
+		_resume_game()
+	else:
+		get_tree().paused = true
+		pause_overlay.visible = true
+		stats_overlay.visible = false
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		resume_button.grab_focus()
+
+
+func _resume_game() -> void:
+	get_tree().paused = false
+	pause_overlay.visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _restart_practice() -> void:
+	_resume_game()
+	restart_requested.emit()
+
+
+func _quit_game() -> void:
+	get_tree().paused = false
+	quit_requested.emit()
+
+
+func _on_feedback_timer_timeout() -> void:
+	feedback_label.visible = false
+	hit_marker.visible = false

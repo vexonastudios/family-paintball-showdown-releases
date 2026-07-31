@@ -1,0 +1,173 @@
+class_name PaintballMarker
+extends Node3D
+## Phase 1 marker logic. It owns ammo/reload/fire-rate rules and asks the shared
+## projectile pool to launch; it never decides whether an impact earns a tag.
+
+signal ammo_changed(current: int, reserve: int)
+signal reload_started(duration: float)
+signal reload_finished
+signal fired
+signal dry_fired(reserve_remaining: int)
+signal shot_launched(origin: Vector3, direction: Vector3, paint_color: Color)
+
+@export_range(1, 100, 1) var hopper_capacity: int = 12
+@export_range(0, 500, 1) var starting_reserve: int = 48
+@export_range(0.08, 1.0, 0.01) var minimum_fire_interval: float = 0.18
+@export_range(0.2, 5.0, 0.05) var reload_duration: float = 1.35
+@export_range(0.0, 5.0, 0.05) var standing_spread_degrees: float = 0.38
+@export_range(0.0, 7.0, 0.05) var moving_spread_degrees: float = 1.15
+@export_range(0.0, 3.0, 0.05) var aimed_spread_degrees: float = 0.16
+
+var ammo_in_hopper: int = 0
+var reserve_ammo: int = 0
+var is_reloading: bool = false
+var paint_color: Color = Color("29b6f6")
+
+var _projectile_pool: PaintballProjectilePool = null
+var _view_camera: Camera3D = null
+var _shooter: CollisionObject3D = null
+var _next_allowed_fire_msec: int = 0
+var _random := RandomNumberGenerator.new()
+
+@onready var muzzle: Marker3D = $Muzzle
+@onready var paint_puff: MeshInstance3D = $Muzzle/PaintPuff
+@onready var puff_timer: Timer = $PuffTimer
+@onready var reload_timer: Timer = $ReloadTimer
+@onready var action_audio: AudioStreamPlayer = $ActionAudio
+
+
+func _ready() -> void:
+	_random.randomize()
+	ammo_in_hopper = hopper_capacity
+	reserve_ammo = starting_reserve
+	paint_puff.visible = false
+	reload_timer.timeout.connect(_on_reload_timer_timeout)
+	puff_timer.timeout.connect(_on_puff_timer_timeout)
+
+
+func configure(
+		projectile_pool: PaintballProjectilePool,
+		view_camera: Camera3D,
+		shooter_body: CollisionObject3D,
+		selected_paint_color: Color
+	) -> void:
+	_projectile_pool = projectile_pool
+	_view_camera = view_camera
+	_shooter = shooter_body
+	paint_color = selected_paint_color
+	var puff_material := paint_puff.material_override as StandardMaterial3D
+	if puff_material != null:
+		puff_material.albedo_color = paint_color
+	emit_ammo_state()
+
+
+func try_fire(horizontal_speed: float, aiming: bool) -> bool:
+	if is_reloading or _projectile_pool == null or _view_camera == null or _shooter == null:
+		return false
+	var now := Time.get_ticks_msec()
+	if now < _next_allowed_fire_msec:
+		return false
+	if ammo_in_hopper <= 0:
+		_next_allowed_fire_msec = now + 180
+		action_audio.stream = FriendlyAudio.empty_boop()
+		action_audio.play()
+		dry_fired.emit(reserve_ammo)
+		return false
+	var spread := standing_spread_degrees
+	if horizontal_speed > 0.8:
+		spread = moving_spread_degrees
+	if aiming:
+		spread = aimed_spread_degrees
+	var view_forward := -_view_camera.global_basis.z
+	var view_right := _view_camera.global_basis.x
+	var view_up := _view_camera.global_basis.y
+	var spread_tangent := tan(deg_to_rad(spread))
+	var aim_direction := (
+		view_forward
+		+ view_right * _random.randf_range(-spread_tangent, spread_tangent)
+		+ view_up * _random.randf_range(-spread_tangent, spread_tangent)
+	).normalized()
+	var aim_point := _view_camera.global_position + aim_direction * 100.0
+	var excluded_rids: Array[RID] = [_shooter.get_rid()]
+	var aim_query := PhysicsRayQueryParameters3D.create(
+		_view_camera.global_position,
+		aim_point,
+		7,
+		excluded_rids
+	)
+	aim_query.collide_with_areas = false
+	aim_query.hit_from_inside = true
+	var aim_hit := _view_camera.get_world_3d().direct_space_state.intersect_ray(aim_query)
+	if not aim_hit.is_empty():
+		aim_point = aim_hit["position"] as Vector3
+	# Compensate the visual muzzle offset and the expected drop so a valid still,
+	# aimed shot converges on the crosshair at ordinary arena ranges.
+	var estimated_flight_time := muzzle.global_position.distance_to(aim_point) / maxf(_projectile_pool.projectile_speed, 0.1)
+	aim_point += Vector3.UP * 0.5 * _projectile_pool.projectile_gravity_strength * estimated_flight_time * estimated_flight_time
+	var launch_direction := (aim_point - muzzle.global_position).normalized()
+	if not _projectile_pool.launch(muzzle.global_position, launch_direction, paint_color, _shooter):
+		return false
+	ammo_in_hopper -= 1
+	_next_allowed_fire_msec = now + int(minimum_fire_interval * 1000.0)
+	paint_puff.visible = true
+	paint_puff.scale = Vector3.ONE * 0.65
+	puff_timer.start()
+	action_audio.stream = FriendlyAudio.paint_pop()
+	action_audio.play()
+	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
+	fired.emit()
+	shot_launched.emit(muzzle.global_position, launch_direction, paint_color)
+	return true
+
+
+func request_reload() -> bool:
+	if is_reloading or ammo_in_hopper >= hopper_capacity or reserve_ammo <= 0:
+		return false
+	is_reloading = true
+	reload_timer.wait_time = reload_duration
+	reload_timer.start()
+	action_audio.stream = FriendlyAudio.reload_click()
+	action_audio.play()
+	reload_started.emit(reload_duration)
+	return true
+
+
+func restart_full_ammo() -> void:
+	reload_timer.stop()
+	is_reloading = false
+	ammo_in_hopper = hopper_capacity
+	reserve_ammo = starting_reserve
+	_next_allowed_fire_msec = 0
+	emit_ammo_state()
+	reload_finished.emit()
+
+
+func emit_ammo_state() -> void:
+	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
+
+
+func play_remote_fire_effect(remote_paint_color: Color) -> void:
+	var puff_material := paint_puff.material_override as StandardMaterial3D
+	if puff_material != null:
+		puff_material.albedo_color = remote_paint_color
+	paint_puff.visible = true
+	paint_puff.scale = Vector3.ONE * 0.65
+	puff_timer.start()
+	action_audio.stream = FriendlyAudio.paint_pop()
+	action_audio.play()
+
+
+func _on_reload_timer_timeout() -> void:
+	var needed := hopper_capacity - ammo_in_hopper
+	var transferred := mini(needed, reserve_ammo)
+	ammo_in_hopper += transferred
+	reserve_ammo -= transferred
+	is_reloading = false
+	action_audio.stream = FriendlyAudio.reload_click()
+	action_audio.play()
+	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
+	reload_finished.emit()
+
+
+func _on_puff_timer_timeout() -> void:
+	paint_puff.visible = false

@@ -1,0 +1,49 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/practice_arena.gd" id="1_arena"]
+[ext_resource type="PackedScene" path="res://scenes/props/paint_target.tscn" id="2_target"]
+
+[node name="PracticeArena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.05, 11.4)
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="CenterPal" parent="Targets" instance=ExtResource("2_target")]
+position = Vector3(0, 0, 3.4)
+target_label = "CENTER PAL"
+jersey_color = Color(1, 0.74, 0.2, 1)
+
+[node name="LeftPal" parent="Targets" instance=ExtResource("2_target")]
+position = Vector3(-8.4, 0, 0.0)
+rotation = Vector3(0, 0.35, 0)
+target_label = "LEFT PAL"
+jersey_color = Color(0.53, 0.38, 0.92, 1)
+
+[node name="RightPal" parent="Targets" instance=ExtResource("2_target")]
+position = Vector3(8.7, 0, -1.2)
+rotation = Vector3(0, -0.4, 0)
+target_label = "RIGHT PAL"
+jersey_color = Color(1, 0.38, 0.45, 1)
+
+[node name="FarPal" parent="Targets" instance=ExtResource("2_target")]
+position = Vector3(0, 0, -11.8)
+target_label = "FAR PAL"
+jersey_color = Color(0.25, 0.78, 0.56, 1)
+
+[node name="FortPalLeft" parent="Targets" instance=ExtResource("2_target")]
+position = Vector3(-13.5, 0, -9.8)
+rotation = Vector3(0, 0.7, 0)
+target_label = "FORT PAL"
+jersey_color = Color(0.2, 0.68, 0.95, 1)
+
+[node name="FortPalRight" parent="Targets" instance=ExtResource("2_target")]
+position = Vector3(13.5, 0, -9.8)
+rotation = Vector3(0, -0.7, 0)
+target_label = "FORT PAL"
+jersey_color = Color(1, 0.55, 0.25, 1)
+

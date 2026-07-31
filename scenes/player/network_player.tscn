@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/networking/network_player.gd" id="2_network"]
+
+[node name="NetworkPlayer" instance=ExtResource("1_player")]
+script = ExtResource("2_network")
+

@@ -1,0 +1,395 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/practice_hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="Style_top"]
+bg_color = Color(0.035, 0.071, 0.12, 0.9)
+border_width_bottom = 3
+border_color = Color(0.18, 0.72, 0.95, 0.85)
+corner_radius_bottom_left = 16
+corner_radius_bottom_right = 16
+
+[sub_resource type="StyleBoxFlat" id="Style_panel"]
+bg_color = Color(0.035, 0.071, 0.12, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.2, 0.75, 0.95, 0.8)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="Style_instruction"]
+bg_color = Color(0.035, 0.071, 0.12, 0.78)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="Style_button"]
+bg_color = Color(0.15, 0.58, 0.82, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="Style_button_hover"]
+bg_color = Color(0.24, 0.76, 0.93, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="Style_button_pressed"]
+bg_color = Color(0.11, 0.42, 0.66, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+
+[node name="PracticeHUD" type="CanvasLayer"]
+layer = 10
+process_mode = 3
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 190.0
+offset_right = -190.0
+offset_bottom = 66.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("Style_top")
+
+[node name="Margin" type="MarginContainer" parent="Root/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 12
+
+[node name="HBox" type="HBoxContainer" parent="Root/TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 26
+
+[node name="TitleLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.88, 0.34, 1)
+theme_override_font_sizes/font_size = 22
+text = "PAINTBALL PRACTICE"
+
+[node name="Spacer" type="Control" parent="Root/TopBar/Margin/HBox"]
+custom_minimum_size = Vector2(10, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TagLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "TAGS  00"
+
+[node name="AccuracyLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "ACCURACY  0%"
+
+[node name="Crosshair" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Top" type="ColorRect" parent="Root/Crosshair"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 5.0
+offset_right = 22.0
+offset_bottom = 15.0
+color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
+
+[node name="Bottom" type="ColorRect" parent="Root/Crosshair"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 25.0
+offset_right = 22.0
+offset_bottom = 35.0
+color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
+
+[node name="Left" type="ColorRect" parent="Root/Crosshair"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 18.0
+offset_right = 15.0
+offset_bottom = 22.0
+color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
+
+[node name="Right" type="ColorRect" parent="Root/Crosshair"]
+layout_mode = 0
+offset_left = 25.0
+offset_top = 18.0
+offset_right = 35.0
+offset_bottom = 22.0
+color = Color(1, 1, 1, 0.95)
+mouse_filter = 2
+
+[node name="HitMarker" type="Control" parent="Root/Crosshair"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SlashA" type="ColorRect" parent="Root/Crosshair/HitMarker"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 2.0
+offset_right = 22.0
+offset_bottom = 38.0
+pivot_offset = Vector2(2, 18)
+rotation = 0.785398
+color = Color(0.55, 1, 0.42, 1)
+
+[node name="SlashB" type="ColorRect" parent="Root/Crosshair/HitMarker"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 2.0
+offset_right = 22.0
+offset_bottom = 38.0
+pivot_offset = Vector2(2, 18)
+rotation = -0.785398
+color = Color(0.55, 1, 0.42, 1)
+
+[node name="FeedbackLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 150.0
+offset_bottom = 202.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.7, 1, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 0.95)
+theme_override_constants/outline_size = 9
+theme_override_font_sizes/font_size = 31
+text = "TAGGED!"
+horizontal_alignment = 1
+
+[node name="InstructionPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -112.0
+offset_right = 462.0
+offset_bottom = -24.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("Style_instruction")
+
+[node name="Margin" type="MarginContainer" parent="Root/InstructionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 11
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 11
+
+[node name="Text" type="Label" parent="Root/InstructionPanel/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "WASD Move   •   Shift Sprint   •   Space Jump\nLMB Launch   •   RMB Aim   •   R Refill   •   TAB Scorecard"
+
+[node name="AmmoPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -292.0
+offset_top = -150.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/AmmoPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Root/AmmoPanel/Margin"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "PAINTBALLS"
+horizontal_alignment = 2
+
+[node name="AmmoLabel" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
+theme_override_font_sizes/font_size = 38
+text = "12  /  48"
+horizontal_alignment = 2
+
+[node name="ReloadLabel" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 1, 0.7, 1)
+theme_override_font_sizes/font_size = 15
+text = "REFILLING HOPPER..."
+horizontal_alignment = 2
+
+[node name="StatsOverlay" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -170.0
+offset_right = 260.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/StatsOverlay"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+
+[node name="StatsText" type="Label" parent="Root/StatsOverlay/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 23
+text = "PRACTICE SCORECARD"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PauseOverlay" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.015, 0.03, 0.06, 0.84)
+
+[node name="Center" type="CenterContainer" parent="Root/PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PausePanel" type="PanelContainer" parent="Root/PauseOverlay/Center"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Margin" type="MarginContainer" parent="Root/PauseOverlay/Center/PausePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 30
+
+[node name="VBox" type="VBoxContainer" parent="Root/PauseOverlay/Center/PausePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
+theme_override_font_sizes/font_size = 34
+text = "PRACTICE PAUSED"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.77, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "Take a break whenever you like."
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="ResumeButton" type="Button" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+theme_override_styles/pressed = SubResource("Style_button_pressed")
+text = "Resume"
+
+[node name="RestartButton" type="Button" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+theme_override_styles/pressed = SubResource("Style_button_pressed")
+text = "Restart Practice"
+
+[node name="QuitButton" type="Button" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+theme_override_styles/pressed = SubResource("Style_button_pressed")
+text = "Return to Main Menu"
+
+[node name="FeedbackTimer" type="Timer" parent="."]
+process_callback = 1
+wait_time = 1.1
+one_shot = true
+
+[node name="FeedbackAudio" type="AudioStreamPlayer" parent="."]
+volume_db = -7.0
+bus = &"Effects"

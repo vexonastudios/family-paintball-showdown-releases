@@ -1,0 +1,10 @@
+# Godot import/editor cache. Source-side .uid and .import metadata stay tracked.
+.godot/
+
+# Local exports and editor-specific clutter.
+builds/
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
