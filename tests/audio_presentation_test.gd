@@ -49,9 +49,20 @@ func _run() -> void:
 	root.add_child(pool)
 	await process_frame
 	_check(pool.get_audio_pool_size() == 4, "Spatial impact audio uses a fixed-size pool")
+	var first_splat := pool.get_node_or_null("Splat_000") as PaintSplat
+	_check(first_splat != null and first_splat.get_node_or_null("ImpactBloom") != null, "Each pooled splat owns a brief wet impact bloom")
+	var impact_voices := pool.find_children("ImpactAudio_*", "AudioStreamPlayer3D", true, false)
+	var impact_mix_is_restrained := impact_voices.size() == 4
+	for voice_variant in impact_voices:
+		var voice := voice_variant as AudioStreamPlayer3D
+		impact_mix_is_restrained = impact_mix_is_restrained and voice.volume_db <= -5.0 and voice.max_distance <= 28.0
+	_check(impact_mix_is_restrained, "World impacts stay below weapon feedback and use bounded falloff")
 	var initial_child_count := pool.get_child_count()
 	for index in 30:
 		pool.place_splat(Vector3(float(index % 4), 0.2, float(index % 3)), Vector3.UP, Color("32c8ff"))
+	_check(first_splat.impact_bloom.visible, "A fresh impact activates its pooled bloom without spawning nodes")
+	first_splat.call(&"_process", 0.16)
+	_check(not first_splat.impact_bloom.visible, "Impact bloom retires quickly while the paint mark remains")
 	_check(pool.get_child_count() == initial_child_count, "Impact stress creates no new audio or splat nodes")
 	_check(pool.get_audio_pool_size() == 4, "Impact audio pool stays bounded under stress")
 	pool.stop_audio_for_tests()

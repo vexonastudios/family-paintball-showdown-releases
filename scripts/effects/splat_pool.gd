@@ -23,9 +23,9 @@ func _ready() -> void:
 		var player := AudioStreamPlayer3D.new()
 		player.name = "ImpactAudio_%02d" % index
 		player.bus = &"Effects"
-		player.volume_db = -2.0
-		player.max_distance = 34.0
-		player.unit_size = 4.5
+		player.volume_db = -6.0
+		player.max_distance = 28.0
+		player.unit_size = 3.2
 		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		# Nest voices beneath existing pooled splats so the long-standing direct
 		# child contract remains exactly `pool_size`. Top-level spatial transforms
@@ -79,7 +79,8 @@ func _play_impact(world_position: Vector3) -> void:
 	_next_audio_index = (_next_audio_index + 1) % _impact_audio_players.size()
 	player.global_position = world_position
 	player.stream = FriendlyAudio.paint_splat()
-	player.pitch_scale = randf_range(0.96, 1.04)
+	player.volume_db = randf_range(-6.8, -5.2)
+	player.pitch_scale = randf_range(0.94, 1.06)
 	player.play()
 
 

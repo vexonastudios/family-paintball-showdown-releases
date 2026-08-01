@@ -12,3 +12,7 @@ script = ExtResource("1_splat")
 mesh = SubResource("Quad_splat")
 cast_shadow = 0
 
+[node name="ImpactBloom" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.002)
+mesh = SubResource("Quad_splat")
+cast_shadow = 0
