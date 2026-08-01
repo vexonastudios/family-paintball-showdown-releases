@@ -211,7 +211,10 @@ func start_bot_practice(
 		return host_error
 	var settings_ok := update_match_settings({
 		"mode": PaintballMatchConfig.MODE_FFA,
-		"map": PaintballMatchConfig.DEFAULT_MAP,
+		# The one-click practice path must open in the bright, single-level yard.
+		# The warehouse is intentionally denser and its perimeter FFA spawn can
+		# read like an underground corner to somebody learning the controls.
+		"map": PaintballMatchConfig.MAP_PRACTICE_ARENA,
 		"bot_count": bot_count,
 		"bot_difficulty": difficulty,
 		"time_limit_seconds": 360,

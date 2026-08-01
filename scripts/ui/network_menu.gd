@@ -447,7 +447,7 @@ func _on_walkthrough_pressed() -> void:
 func _on_practice_bots_pressed() -> void:
 	var player_name := _persist_player_name()
 	_set_busy(true)
-	_set_status("Opening private practice with three Easy bots...")
+	_set_status("Opening the Practice Arena with three Easy bots...")
 	if _network == null or not _network.has_method(&"start_bot_practice"):
 		_set_busy(false)
 		_set_status("Bot practice is unavailable in this build.", true)

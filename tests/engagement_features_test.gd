@@ -82,8 +82,27 @@ func _run() -> void:
 	var practice_settings := practice_server.get("match_settings", {}) as Dictionary
 	_check(bool(practice_server.get("local_practice", false)), "Bot practice is marked local-only and never needs LAN discovery")
 	_check(str(practice_settings.get("mode", "")) == PaintballMatchConfig.MODE_FFA, "Bot practice uses an immediately readable Free-for-All")
+	_check(str(practice_settings.get("map", "")) == PaintballMatchConfig.MAP_PRACTICE_ARENA, "One-click bot practice uses the bright single-level training arena")
 	_check(int(practice_settings.get("bot_count", 0)) == 3, "Bot practice creates the promised three opponents")
 	_check(bool(practice_settings.get("infinite_paintballs", false)), "Bot practice removes refill-supply pressure")
+	var practice_match := MATCH_SCENE.instantiate() as MultiplayerPractice
+	root.add_child(practice_match)
+	for frame in 8:
+		await physics_frame
+	var practice_player := practice_match.local_player
+	_check(practice_player != null, "Bot practice creates the local playable body")
+	if practice_player != null:
+		_check(practice_player.camera.global_position.y > 0.8, "Bot-practice camera starts clearly above the arena floor")
+		var practice_start := practice_player.global_position
+		for movement_step in 8:
+			practice_player.call(&"_simulate_movement", 0.06, Vector2(0.0, -1.0), false, false, false)
+		var practice_distance := Vector2(
+			practice_player.global_position.x - practice_start.x,
+			practice_player.global_position.z - practice_start.z
+		).length()
+		_check(practice_distance > 0.35, "Bot-practice spawn has a clear playable route into the arena")
+	practice_match.queue_free()
+	await process_frame
 	network.call(&"leave_session", false)
 	await process_frame
 
