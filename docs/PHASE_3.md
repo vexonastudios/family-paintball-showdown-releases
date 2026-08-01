@@ -458,9 +458,9 @@ The README contains local-IP, firewall, export, and failed-connection guidance.
 
 ## Known limitations after Phase 4B
 
-- Four arenas are selectable: Practice Arena, Woodland Crossing, Colorworks
-  Depot, and the multilevel Splashworks Warehouse. Automatic map rotation and
-  additional arena themes remain later work.
+- Five arenas are selectable: Practice Arena, Woodland Crossing, Colorworks
+  Depot, the multilevel Splashworks Warehouse, and the tree-fort-focused
+  Pinewatch Heights. Automatic map rotation remains later work.
 - Animated CC0 player rigs, local animation state, paintball safety gear,
   first-person marker motion, and spatial footsteps are implemented. Phase 4C
   replaces the synthesized tones with a documented, curated CC0 gameplay/UI set

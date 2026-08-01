@@ -45,6 +45,8 @@ func _run() -> void:
 				"%s fortified-machine openings admit players and paintballs" % map_id
 			)
 			_check(_warehouse_modules_are_solid(arena), "%s visible perimeter supports have authoritative collision" % map_id)
+		if map_id == PaintballMatchConfig.MAP_PINEWATCH_HEIGHTS:
+			_check(_pinewatch_canopy_contract(arena), "%s provides solid trees and two accessible canopy forts" % map_id)
 		_check(_has_surface_variation(arena), "%s uses subtle repeated surface grain instead of flat primitive color" % map_id)
 		_check(_has_bounded_route_markings(arena), "%s gives both teams a compact three-route navigation vocabulary" % map_id)
 		_check_spawn_contract(arena, map_id)
@@ -159,6 +161,33 @@ func _warehouse_modules_are_solid(arena: PaintballArena) -> bool:
 		if collision == null or collision.disabled or not (collision.shape is BoxShape3D):
 			return false
 	return true
+
+
+func _pinewatch_canopy_contract(arena: PaintballArena) -> bool:
+	var trunks := arena.get_node_or_null("Geometry/TreeTrunkCollision") as StaticBody3D
+	var rails := arena.get_node_or_null("Geometry/FortRailCollision") as StaticBody3D
+	if trunks == null or rails == null or trunks.collision_layer != 1 or rails.collision_layer != 1:
+		return false
+	if trunks.find_children("*TrunkCollision", "CollisionShape3D", false, false).size() < 52:
+		return false
+	if rails.find_children("*", "CollisionShape3D", false, false).size() != 16:
+		return false
+	for deck_name in [&"WestTreeFortDeck", &"EastTreeFortDeck", &"CanopyBridge"]:
+		var deck := arena.get_node_or_null("Geometry/%s" % deck_name) as StaticBody3D
+		if deck == null or deck.position.y < 3.0:
+			return false
+	var ramps := arena.find_children("*FortRamp", "StaticBody3D", true, false)
+	if ramps.size() != 4:
+		return false
+	for ramp_variant in ramps:
+		var ramp := ramp_variant as StaticBody3D
+		if ramp == null or absf(ramp.rotation.x) < 0.3:
+			return false
+	var elevated_zones := 0
+	for zone in arena.get_color_control_zones():
+		if (zone.get("position", Vector3.ZERO) as Vector3).y > 3.0:
+			elevated_zones += 1
+	return elevated_zones == 2
 
 
 func _has_surface_variation(arena: PaintballArena) -> bool:

@@ -121,7 +121,7 @@ For lobby visual QA at 1280×720:
 1. Run the new bots on the target low-powered family PC and tune the three
    difficulty levels from observed play, not desktop development hardware.
 2. Add Color Control as the first objective mode, using host-owned zone state and
-   the same map/objective contract on all four arenas. **Completed in Phase 6.**
+   the same map/objective contract on all five arenas. **Completed in Phase 6.**
 3. Add controller navigation, analog look, per-controller sensitivity/deadzone,
    prompt switching, and optional mild controller-only aim assistance.
    **Completed: standardized gameplay/menu bindings, a dedicated settings tab,

@@ -156,6 +156,12 @@ func _test_map_contracts() -> void:
 				if (zone.get("position", Vector3.ZERO) as Vector3).y > 3.0:
 					elevated += 1
 			_check(elevated == 2, "Warehouse Color Control uses both catwalks and the ground floor")
+		if map_id == PaintballMatchConfig.MAP_PINEWATCH_HEIGHTS:
+			var elevated := 0
+			for zone in zones:
+				if (zone.get("position", Vector3.ZERO) as Vector3).y > 3.0:
+					elevated += 1
+			_check(elevated == 2, "Pinewatch Color Control uses both tree forts and Fern Hollow")
 	loader.queue_free()
 	await process_frame
 

@@ -8,8 +8,8 @@ A compact tournament field with inflatable-style bunkers, clear sight lines,
 practice targets, field markings, fencing, and a low-poly woodland backdrop.
 
 - Layout role: onboarding and fast Team/FFA matches
-- Render content: about 8,000 triangles and 88 mesh instances
-- Collision content: 24 static bodies
+- Render content: about 9,800 triangles and 98 mesh instances
+- Collision content: 34 static bodies
 
 ### Woodland Crossing
 
@@ -17,8 +17,8 @@ A wider natural field built around a shallow creek, central bridge, two trail
 lanes, timber cover, boulders, and long flanking routes.
 
 - Layout role: medium-range play and route choice
-- Render content: about 6,500 triangles and 62 mesh instances
-- Collision content: 16 static bodies
+- Render content: about 9,100 triangles and 82 mesh instances
+- Collision content: 36 static bodies
 
 ### Colorworks Depot
 
@@ -27,8 +27,8 @@ angled center walls, safety bunkers, lane markings, pipes, and a modular factory
 backdrop.
 
 - Layout role: close-to-medium engagements and hard cover
-- Render content: about 5,100 triangles and 39 mesh instances
-- Collision content: 15 static bodies
+- Render content: about 8,000 triangles and 68 mesh instances
+- Collision content: 35 static bodies
 
 ### Splashworks Warehouse
 
@@ -37,11 +37,22 @@ decks, paired crosswalks, four team-neutral ramps, open safety rails, loading
 offices, machinery, and protected spawn exits.
 
 - Layout role: ten-to-twelve-player vertical Team/FFA play
-- Render content: about 7,200 triangles and 125 mesh instances
-- Collision content: 41 static bodies
+- Render content: about 5,300 triangles and 152 mesh instances
+- Collision content: 54 static bodies
 - Lighting: shared environment plus unshaded ceiling panels; no per-map lights
 
-Hosts can select any of the four maps in the lobby. The chosen map identifier is
+### Pinewatch Heights
+
+A dense 96-by-76-metre forest with 52 solid playable tree trunks, paired neutral
+tree forts, four ground-to-canopy ramps, a connecting bridge, brush-pile cover,
+fallen logs, rocks, and three clearly marked forest routes.
+
+- Layout role: vertical woodland combat with protected ground approaches
+- Render content: about 11,500 triangles and 151 mesh instances
+- Collision content: 45 static bodies, with trunks and rails grouped efficiently
+- Objective layout: both tree forts plus the ground-level Fern Hollow
+
+Hosts can select any of the five maps in the lobby. The chosen map identifier is
 sanitized by the match configuration, replicated to clients, and instantiated by
 the shared map loader before player spawning.
 

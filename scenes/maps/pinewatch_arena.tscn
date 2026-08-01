@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/pinewatch_arena.gd" id="1_arena"]
+
+[node name="PinewatchArena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Scenery" type="Node3D" parent="."]
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.05, 33.5)
+
+[node name="Targets" type="Node3D" parent="."]

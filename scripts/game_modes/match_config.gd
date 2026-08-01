@@ -16,6 +16,8 @@ const MAP_COLORWORKS_DEPOT := "colorworks_depot"
 const MAP_COLORWORKS_DEPOT_DISPLAY := "Colorworks Depot"
 const MAP_SPLASHWORKS_WAREHOUSE := "splashworks_warehouse"
 const MAP_SPLASHWORKS_WAREHOUSE_DISPLAY := "Splashworks Warehouse"
+const MAP_PINEWATCH_HEIGHTS := "pinewatch_heights"
+const MAP_PINEWATCH_HEIGHTS_DISPLAY := "Pinewatch Heights"
 const DEFAULT_MAP := MAP_SPLASHWORKS_WAREHOUSE
 const BOT_DIFFICULTY_EASY := "easy"
 const BOT_DIFFICULTY_NORMAL := "normal"
@@ -111,12 +113,14 @@ static func map_display_name(value: Variant) -> String:
 			return MAP_COLORWORKS_DEPOT_DISPLAY
 		MAP_SPLASHWORKS_WAREHOUSE:
 			return MAP_SPLASHWORKS_WAREHOUSE_DISPLAY
+		MAP_PINEWATCH_HEIGHTS:
+			return MAP_PINEWATCH_HEIGHTS_DISPLAY
 		_:
 			return MAP_PRACTICE_ARENA_DISPLAY
 
 
 static func map_ids() -> Array[String]:
-	return [MAP_PRACTICE_ARENA, MAP_WOODLAND_CROSSING, MAP_COLORWORKS_DEPOT, MAP_SPLASHWORKS_WAREHOUSE]
+	return [MAP_PRACTICE_ARENA, MAP_WOODLAND_CROSSING, MAP_COLORWORKS_DEPOT, MAP_SPLASHWORKS_WAREHOUSE, MAP_PINEWATCH_HEIGHTS]
 
 
 static func map_scene_path(value: Variant) -> String:
@@ -127,6 +131,8 @@ static func map_scene_path(value: Variant) -> String:
 			return "res://scenes/maps/factory_arena.tscn"
 		MAP_SPLASHWORKS_WAREHOUSE:
 			return "res://scenes/maps/warehouse_arena.tscn"
+		MAP_PINEWATCH_HEIGHTS:
+			return "res://scenes/maps/pinewatch_arena.tscn"
 		_:
 			return "res://scenes/maps/practice_arena.tscn"
 

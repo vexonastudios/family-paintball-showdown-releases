@@ -4,7 +4,7 @@
 
 Phase 6 is implemented as build `0.6.0-dev` and LAN protocol `5`. Color Control
 is selectable beside Team Paintball and Free-for-All in the authoritative host
-lobby. It supports people, server bots, all four arenas, rounds, rematches,
+lobby. It supports people, server bots, all five arenas, rounds, rematches,
 results, reconnect-safe snapshots, and the existing 12-player capacity.
 
 ## Match rules
@@ -48,10 +48,12 @@ World rings and labels contain no collision and render only replicated state.
 | Woodland Crossing | West Trail | Creek Bridge | East Trail |
 | Colorworks Depot | Solvent Bay | Mixing Floor | Packing Bay |
 | Splashworks Warehouse | West Catwalk | Mixing Floor | East Catwalk |
+| Pinewatch Heights | West Tree Fort | Fern Hollow | East Tree Fort |
 
-The warehouse uses both upper catwalks plus the ground floor. Objective points
-are also tactical navigation seeds, so the shared bot graph can route between
-levels without runtime navigation-mesh baking.
+The warehouse uses both upper catwalks plus the ground floor; Pinewatch similarly
+uses both tree forts plus Fern Hollow. Objective points are also tactical
+navigation seeds, so the shared bot graph can route between levels without
+runtime navigation-mesh baking.
 
 ## Bot tactics
 
