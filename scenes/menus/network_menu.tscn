@@ -355,13 +355,13 @@ text = "DIRECT CONNECT"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
 theme_override_font_sizes/font_size = 12
-text = "Enter the host address"
+text = "Saved on this PC for next time"
 
 [node name="IpEdit" type="LineEdit" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ManualJoinCard/Margin/JoinRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(205, 44)
 layout_mode = 2
-placeholder_text = "192.168.1.25"
+placeholder_text = "192.168.1.25 or 192.168.1.25:27840"
 max_length = 45
 select_all_on_focus = true
 
@@ -655,7 +655,7 @@ auto_height = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
 theme_override_font_sizes/font_size = 14
-text = "Games refresh automatically. If none appear, return and use Join by IP Address."
+text = "Games refresh automatically across your subnet and any remembered host address."
 
 [node name="Actions" type="HBoxContainer" parent="SafeMargin/Layout/Pages/FindPage/FindCard/Margin/VBox"]
 layout_mode = 2

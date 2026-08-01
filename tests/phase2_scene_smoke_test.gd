@@ -32,12 +32,24 @@ func _run() -> void:
 	_check(int(server_info.get("max_players", 0)) == 4, "Selected total player limit is host-inclusive")
 	_check(str((roster[1] as Dictionary).get("name", "")) == "Adult Host", "Host profile is registered")
 
-	_check(int(network.call(&"start_lan_search")) == OK, "LAN finder opens beside the host discovery socket")
+	var route_fixture := LanDiscovery.build_search_targets(
+		PackedStringArray(["192.168.1.200", "169.254.1.5"]),
+		PackedStringArray(["192.168.1.25"])
+	)
+	_check(route_fixture.has("192.168.1.25"), "LAN finder retries the remembered direct-connect host")
+	_check(route_fixture.has("192.168.1.255"), "LAN finder targets the active home subnet broadcast")
+	_check(route_fixture.has(LanDiscovery.MULTICAST_ADDRESS), "LAN finder includes a router-friendly multicast route")
+	_check(route_fixture.has("255.255.255.255"), "LAN finder retains the standard global broadcast route")
+	_check(route_fixture.has("127.0.0.1"), "LAN finder retains same-PC discovery for family testing")
+
+	_check(int(network.call(&"start_lan_search", "192.168.1.25")) == OK, "LAN finder opens beside the host discovery socket")
+	var live_targets := (network.get_node("LanDiscovery").get("_search_targets") as PackedStringArray)
+	_check(live_targets.has("192.168.1.25"), "The menu's direct-connect address becomes a live discovery hint")
 	await create_timer(1.25).timeout
 	_check(not _discovered_servers.is_empty(), "Loopback LAN discovery finds the host")
 	if not _discovered_servers.is_empty():
 		var found := _discovered_servers[0] as Dictionary
-		_check(str(found.get("ip", "")) == "127.0.0.1", "Discovery trusts the reply packet source address")
+		_check(str(found.get("ip", "")).is_valid_ip_address(), "Discovery trusts a valid reply-packet source address")
 		_check(str(found.get("server_name", "")) == "Smoke Test Game", "Discovery returns the server name")
 
 	_check(bool(network.call(&"start_match")), "Host can start LAN practice")

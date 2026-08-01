@@ -190,6 +190,8 @@ func _connect_controls() -> void:
 	update_release_button.pressed.connect(_on_update_release_pressed)
 	update_later_button.pressed.connect(_on_update_later_pressed)
 	ip_edit.text_submitted.connect(_on_ip_submitted)
+	ip_edit.text_changed.connect(_on_ip_text_changed)
+	ip_edit.focus_exited.connect(_persist_direct_connect_address)
 	player_name_edit.text_submitted.connect(_on_player_name_submitted)
 	player_name_edit.focus_exited.connect(_persist_player_name)
 	choose_portrait_button.pressed.connect(_on_choose_portrait_pressed)
@@ -513,14 +515,16 @@ func _on_find_pressed() -> void:
 
 
 func _start_lan_search() -> void:
+	var preferred_address := _normalized_direct_connect_address(ip_edit.text)
+	_remember_direct_connect_address(preferred_address, false)
 	_lan_servers.clear()
 	_render_server_list()
-	search_summary_label.text = "Searching your home network..."
+	search_summary_label.text = "Searching your subnet and checking the remembered host..."
 	_set_status("Looking for nearby Paintball Party games...")
 	if _network == null or not _network.has_method(&"start_lan_search"):
 		_set_status("LAN search is unavailable. Join by IP is still available.", true)
 		return
-	var result := int(_network.call(&"start_lan_search"))
+	var result := int(_network.call(&"start_lan_search", preferred_address))
 	if result != OK:
 		_set_status("LAN search could not start. Use Join by IP instead.", true)
 
@@ -533,19 +537,35 @@ func _on_ip_submitted(_submitted_text: String) -> void:
 	_on_join_ip_pressed()
 
 
-func _join_address(raw_address: String) -> void:
-	var address := raw_address.strip_edges()
-	if address.to_lower() == "localhost":
-		address = "127.0.0.1"
+func _on_ip_text_changed(raw_address: String) -> void:
+	_remember_direct_connect_address(_normalized_direct_connect_address(raw_address), false)
+
+
+func _persist_direct_connect_address() -> void:
+	var address := _normalized_direct_connect_address(ip_edit.text)
+	if address.is_empty():
+		return
+	ip_edit.text = address
+	_remember_direct_connect_address(address, true)
+
+
+func _remember_direct_connect_address(address: String, save_now: bool) -> void:
 	if not _is_supported_ipv4(address):
-		_set_status("Enter the host PC's IPv4 address, for example 192.168.1.25.", true)
+		return
+	if _save_data != null and _save_data.has_method(&"set_last_server_ip"):
+		_save_data.call(&"set_last_server_ip", address, save_now)
+
+
+func _join_address(raw_address: String) -> void:
+	var address := _normalized_direct_connect_address(raw_address)
+	if not _is_supported_ipv4(address):
+		_set_status("Enter the host PC's IPv4 address, for example 192.168.1.25 or 192.168.1.25:27840.", true)
 		ip_edit.grab_focus()
 		ip_edit.select_all()
 		return
 	var player_name := _persist_player_name()
 	ip_edit.text = address
-	if _save_data != null and _save_data.has_method(&"set_last_server_ip"):
-		_save_data.call(&"set_last_server_ip", address, true)
+	_remember_direct_connect_address(address, true)
 	if _network == null or not _network.has_method(&"join_game"):
 		_set_status("LAN joining is unavailable in this build.", true)
 		return
@@ -561,8 +581,21 @@ func _is_supported_ipv4(address: String) -> bool:
 	return not address.is_empty() and not address.contains(":") and address.is_valid_ip_address()
 
 
+func _normalized_direct_connect_address(raw_address: String) -> String:
+	var address := raw_address.strip_edges()
+	if address.to_lower() == "localhost":
+		return "127.0.0.1"
+	if address.count(":") == 1:
+		var separator := address.rfind(":")
+		var port_text := address.substr(separator + 1)
+		if port_text.is_valid_int() and int(port_text) == DEFAULT_GAME_PORT:
+			address = address.substr(0, separator)
+	return address if _is_supported_ipv4(address) else ""
+
+
 func _on_quit_pressed() -> void:
 	_persist_player_name()
+	_persist_direct_connect_address()
 	if not _update_dismissed and _update_manager != null \
 			and str(_update_manager.get("state")) == "ready":
 		if bool(_update_manager.call(&"apply_ready_update")):

@@ -79,7 +79,8 @@ first screen.
 5. On each child's PC, enter the child's name, choose **Find LAN Games**, select
    the family game, and choose **Join Selected**.
 6. If no game appears, enter the IPv4 address shown in the host lobby under
-   **Join by IP**.
+   **Join by IP**. The last valid address is stored only on that PC, reused as
+   a discovery hint, and restored the next time the game opens.
 7. Before joining, each player may choose a locally stored portrait and enter
    their real height. In the lobby, the adult chooses Team Paintball,
    Color Control, or Free-for-All, adjusts the
@@ -169,7 +170,9 @@ arena budgets, art sources, and map-authoring rules.
 ## Networking architecture
 
 - Lobby/gameplay transport: Godot `ENetMultiplayerPeer`, UDP **27840**.
-- LAN discovery: small UDP request/reply packets on **27841**.
+- LAN discovery: small UDP request/reply packets on **27841**, sent through a
+  remembered-host unicast route plus local-subnet broadcast, multicast, global
+  broadcast, and same-PC loopback fallbacks.
 - Host/listen server: peer `1`, also a playable participant.
 - Capacity: 12 total players, meaning the host plus up to 11 clients.
 - Network/build protocol: `6`; discovery labels incompatible builds **Update
@@ -407,7 +410,7 @@ The first updater-enabled build must be downloaded normally. After that, the
 packaged game checks the repository's latest normal release at startup,
 downloads the new EXE silently, verifies its separate checksum, and offers a
 safe one-click restart. The previous EXE is retained for rollback. Pushing a
-matching version tag such as `v0.7.1` runs all three test phases, builds the
+matching version tag such as `v0.7.2` runs all three test phases, builds the
 Windows package, validates both checksums, and publishes it as the normal latest
 GitHub release through `.github/workflows/windows-release.yml`.
 
@@ -445,7 +448,8 @@ For a manual editor export instead:
 
 **No game appears in Find LAN Games**  
 Wait three seconds, ensure both PCs use the same normal home network, allow UDP
-27841 on Private networks, disable guest/AP isolation, and then use Join by IP.
+27841 on Private networks, and disable guest/AP isolation. Entering the host IP
+once also saves it as a direct discovery route for future searches.
 
 **Manual joining times out**  
 Verify the host's current IPv4 address, UDP 27840 Private-network access, the same

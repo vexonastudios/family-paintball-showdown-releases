@@ -23,7 +23,7 @@ enum SessionState {
 const GAME_PORT := 27840
 const MAX_SUPPORTED_PLAYERS := 12
 const NETWORK_PROTOCOL := 6
-const BUILD_VERSION := "0.7.1"
+const BUILD_VERSION := "0.7.2"
 const RECONNECT_GRACE_MSEC := 30_000
 const ENET_CHANNELS := 3
 const MENU_SCENE := "res://scenes/menus/network_menu.tscn"
@@ -418,8 +418,24 @@ func report_match_loaded() -> void:
 		_report_match_loaded.rpc_id(1, _match_load_barrier.epoch)
 
 
-func start_lan_search() -> Error:
-	return _lan_discovery.start_search()
+func start_lan_search(preferred_address: String = "") -> Error:
+	var preferred_hosts := PackedStringArray()
+	var address := preferred_address.strip_edges()
+	if address.to_lower() == "localhost":
+		address = "127.0.0.1"
+	if not address.is_empty() and not address.contains(":") and address.is_valid_ip_address():
+		preferred_hosts.append(address)
+	var save_data := get_node_or_null("/root/SaveDataManager")
+	if save_data != null:
+		var remembered_address := str(save_data.get("last_server_ip")).strip_edges()
+		if remembered_address.to_lower() == "localhost":
+			remembered_address = "127.0.0.1"
+		if not remembered_address.is_empty() \
+				and not remembered_address.contains(":") \
+				and remembered_address.is_valid_ip_address() \
+				and not preferred_hosts.has(remembered_address):
+			preferred_hosts.append(remembered_address)
+	return _lan_discovery.start_search(preferred_hosts)
 
 
 func stop_lan_search() -> void:

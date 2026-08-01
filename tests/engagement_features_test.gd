@@ -14,7 +14,9 @@ func _initialize() -> void:
 func _run() -> void:
 	print("[Engagement] Starting map-walkthrough, bot-practice, and teammate-spectator checks")
 	var network := root.get_node_or_null("NetworkManager")
+	var save_data := root.get_node_or_null("SaveDataManager")
 	_check(network != null, "NetworkManager is available")
+	_check(save_data != null, "SaveDataManager is available")
 	if network == null:
 		_finish()
 		return
@@ -27,12 +29,25 @@ func _run() -> void:
 	var learn_to_play_button := menu.get_node("%LearnToPlayButton") as Button
 	var connection_help_button := menu.get_node("%ConnectionHelpButton") as Button
 	var connection_help_overlay := menu.get_node("%ConnectionHelpOverlay") as Control
+	var direct_connect_edit := menu.get_node("%IpEdit") as LineEdit
 	var host_page_button := menu.get_node("%HostPageButton") as Button
 	_check(menu.get_viewport().gui_get_focus_owner() == host_page_button, "Main menu exposes an immediate controller focus target")
 	_check(walkthrough_option.item_count == PaintballMatchConfig.map_ids().size(), "Main menu lists every walkthrough arena")
 	_check(walkthrough_button.text == "WALK THROUGH MAP", "Main menu exposes a clear walkthrough action")
 	_check(learn_to_play_button.text == "LEARN TO PLAY", "Main menu restores a clear guided-training entry point")
 	_check(connection_help_button.text == "CONNECTION HELP", "Main menu exposes connection help without entering a lobby")
+	menu.call(&"_on_ip_text_changed", "192.168.1.200:27840")
+	_check(
+		save_data != null and str(save_data.get("last_server_ip")) == "192.168.1.200",
+		"A valid direct-connect address is remembered before any connection attempt"
+	)
+	direct_connect_edit.text = "192.168.1.201:27840"
+	menu.call(&"_persist_direct_connect_address")
+	_check(direct_connect_edit.text == "192.168.1.201", "Host-address paste accepts and normalizes the displayed game port")
+	_check(
+		save_data != null and str(save_data.get("last_server_ip")) == "192.168.1.201",
+		"Leaving the direct-connect field flushes its latest valid address to local storage"
+	)
 	menu.call(&"_open_connection_help")
 	var diagnostic_text := str((menu.get_node("%ConnectionDiagnosticsLabel") as Label).text)
 	_check(connection_help_overlay.visible, "Connection help opens as an in-menu overlay")
