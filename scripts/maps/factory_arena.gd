@@ -12,6 +12,11 @@ func build_arena() -> void:
 	_build_floor_and_shell()
 	_build_factory_cover()
 	_build_backdrop()
+	create_route_markings([
+		{"id": "a", "name": "Solvent Bay", "x": -29.0},
+		{"id": "b", "name": "Mixing Floor", "x": 0.0},
+		{"id": "c", "name": "Packing Bay", "x": 29.0},
+	], 26.0, -26.0)
 	create_label("ArenaTitle", Vector3(0.0, 3.0, 31.35), "COLORWORKS DEPOT  /  MAIN YARD", Color("ffd56b"))
 
 

@@ -20,6 +20,11 @@ func build_arena() -> void:
 	_build_ground_routes()
 	_build_upper_level()
 	_build_industrial_scenery()
+	create_route_markings([
+		{"id": "a", "name": "West Deck", "x": -32.0},
+		{"id": "b", "name": "Mixing Floor", "x": 0.0},
+		{"id": "c", "name": "East Deck", "x": 32.0},
+	], 30.0, -30.0)
 	create_label("ArenaTitle", Vector3(0.0, 7.8, 35.25), "SPLASHWORKS WAREHOUSE  /  HANGAR 3", Color("ffd56b"))
 	create_label("RedDock", Vector3(-36.0, 2.7, 34.7), "RED LOADING DOCK", Color("ff91a0"))
 	create_label("BlueDock", Vector3(36.0, 2.7, -34.7), "BLUE SHIPPING", Color("8edbff"))

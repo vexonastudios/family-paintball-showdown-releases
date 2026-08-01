@@ -14,6 +14,11 @@ func build_arena() -> void:
 	_build_tournament_cover()
 	_build_nature_backdrop()
 	_build_signs()
+	create_route_markings([
+		{"id": "a", "name": "Snake Side", "x": -24.0},
+		{"id": "b", "name": "Center Field", "x": 0.0},
+		{"id": "c", "name": "Temple Side", "x": 24.0},
+	], 22.8, -22.8)
 
 
 func get_color_control_zones() -> Array[Dictionary]:

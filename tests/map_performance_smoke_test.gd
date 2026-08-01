@@ -32,6 +32,8 @@ func _run() -> void:
 		_check(arena.find_children("*", "Light3D", true, false).is_empty(), "%s adds no per-map lights" % map_id)
 		_check(arena.find_children("*", "GPUParticles3D", true, false).is_empty(), "%s adds no runtime GPU particles" % map_id)
 		_check(_model_cover_collisions_fit(arena), "%s imported cover collisions stay inside visible props" % map_id)
+		_check(_has_surface_variation(arena), "%s uses subtle repeated surface grain instead of flat primitive color" % map_id)
+		_check(_has_bounded_route_markings(arena), "%s gives both teams a compact three-route navigation vocabulary" % map_id)
 		_check_spawn_contract(arena, map_id)
 		print("  BUDGET: %-20s meshes=%3d bodies=%2d triangles=%5d" % [map_id, mesh_count, body_count, triangle_count])
 	if _failures.is_empty():
@@ -78,6 +80,29 @@ func _model_cover_collisions_fit(arena: PaintballArena) -> bool:
 		if fitted.x > visual.size.x + 0.01 or fitted.y > visual.size.y + 0.01 or fitted.z > visual.size.z + 0.01:
 			return false
 	return true
+
+
+func _has_surface_variation(arena: PaintballArena) -> bool:
+	for child in arena.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
+			continue
+		var material := mesh_instance.get_active_material(0) as StandardMaterial3D
+		if material != null and material.albedo_texture != null and material.texture_repeat:
+			return true
+	return false
+
+
+func _has_bounded_route_markings(arena: PaintballArena) -> bool:
+	var markings := arena.get_tree().get_nodes_in_group(&"navigation_marking")
+	var arena_markings := 0
+	for node_variant in markings:
+		var label := node_variant as Label3D
+		if label != null and arena.is_ancestor_of(label):
+			arena_markings += 1
+			if label.no_depth_test or label.visibility_range_end > 28.0:
+				return false
+	return arena_markings == 6
 
 
 func _count_triangles(arena: Node) -> int:

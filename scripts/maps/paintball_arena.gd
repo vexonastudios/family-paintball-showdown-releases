@@ -8,6 +8,7 @@ extends Node3D
 @export var team_spawn_depth: float = 11.15
 
 var _materials: Dictionary = {}
+var _surface_grain_texture: Texture2D
 
 @onready var geometry: Node3D = $Geometry
 @onready var scenery: Node3D = $Scenery
@@ -330,16 +331,87 @@ func create_label(item_name: String, item_position: Vector3, text: String, color
 	return label
 
 
+func create_route_markings(routes: Array[Dictionary], red_z: float, blue_z: float) -> void:
+	## Spawn-side floor typography gives both teams the same low-clutter route
+	## vocabulary. These are presentation-only, depth-tested, and distance-faded.
+	for route in routes:
+		var route_id := str(route.get("id", "route")).to_upper()
+		var route_x := float(route.get("x", 0.0))
+		var route_text := "[%s]  %s" % [route_id.left(1), str(route.get("name", "ROUTE")).to_upper()]
+		_create_floor_route_label(
+			"RedRoute%s" % route_id,
+			Vector3(route_x, 0.028, red_z),
+			route_text,
+			Color("ffd1d8"),
+			0.0
+		)
+		_create_floor_route_label(
+			"BlueRoute%s" % route_id,
+			Vector3(route_x, 0.028, blue_z),
+			route_text,
+			Color("ccefff"),
+			PI
+		)
+
+
 func material_for(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
 	var key := "%s:%.2f" % [color.to_html(false), metallic]
 	if _materials.has(key):
 		return _materials[key] as StandardMaterial3D
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.82 if metallic <= 0.0 else 0.48
+	material.albedo_texture = _get_surface_grain_texture()
+	material.texture_repeat = true
+	material.uv1_scale = Vector3.ONE * 8.0
+	# Neutral architecture reads matte while saturated cover retains just enough
+	# sheen to separate its silhouette under the shared environment lighting.
+	var saturation := color.s
+	material.roughness = clampf(0.90 - saturation * 0.18, 0.70, 0.90) if metallic <= 0.0 else 0.48
 	material.metallic = metallic
 	_materials[key] = material
 	return material
+
+
+func _create_floor_route_label(
+		item_name: String,
+		item_position: Vector3,
+		text: String,
+		color: Color,
+		facing_yaw: float
+	) -> Label3D:
+	var label := Label3D.new()
+	label.name = item_name
+	label.position = item_position
+	label.rotation = Vector3(-PI * 0.5, facing_yaw, 0.0)
+	label.text = text
+	label.font_size = 40
+	label.outline_size = 8
+	label.modulate = Color(color, 0.82)
+	label.outline_modulate = Color(0.03, 0.055, 0.07, 0.92)
+	label.no_depth_test = false
+	label.pixel_size = 0.0063
+	label.visibility_range_end = 28.0
+	label.visibility_range_end_margin = 5.0
+	label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	label.add_to_group(&"navigation_marking")
+	scenery.add_child(label)
+	return label
+
+
+func _get_surface_grain_texture() -> Texture2D:
+	if _surface_grain_texture != null:
+		return _surface_grain_texture
+	var image := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var pattern := posmod(x * 17 + y * 29 + x * y * 7, 23)
+			var grain := 0.945 + float(pattern) / 440.0
+			if posmod(x * 3 + y * 5, 19) == 0:
+				grain -= 0.035
+			image.set_pixel(x, y, Color(grain, grain, grain, 1.0))
+	image.generate_mipmaps()
+	_surface_grain_texture = ImageTexture.create_from_image(image)
+	return _surface_grain_texture
 
 
 func _instantiate_model(model_path: String) -> Node3D:

@@ -12,6 +12,11 @@ func build_arena() -> void:
 	_build_ground()
 	_build_cover()
 	_build_forest()
+	create_route_markings([
+		{"id": "a", "name": "West Trail", "x": -30.0},
+		{"id": "b", "name": "Creek Bridge", "x": 0.0},
+		{"id": "c", "name": "East Trail", "x": 30.0},
+	], 28.5, -28.5)
 	create_label("ArenaTitle", Vector3(0.0, 3.2, 34.35), "WOODLAND CROSSING  /  BIG WOODS", Color("f7e9ac"))
 
 
