@@ -13,15 +13,8 @@ const DEFAULT_CONTROLLER_DEADZONE := 0.18
 const DEFAULT_CONTROLLER_AIM_ASSIST := 0.55
 const DEFAULT_MASTER_VOLUME := 0.85
 const DEFAULT_EFFECTS_VOLUME := 0.9
-const DEFAULT_WINDOW_MODE := "windowed"
-const DEFAULT_RESOLUTION_INDEX := 0
 const CONTROLS_SCHEMA_VERSION := 1
 
-const RESOLUTION_PRESETS := [
-	Vector2i(1280, 720),
-	Vector2i(1600, 900),
-	Vector2i(1920, 1080),
-]
 const REBINDABLE_ACTIONS := [
 	&"move_forward", &"move_backward", &"move_left", &"move_right",
 	&"jump", &"sprint", &"crouch", &"fire", &"aim", &"reload", &"scoreboard",
@@ -50,8 +43,6 @@ var toggle_crouch: bool = true
 var master_volume: float = DEFAULT_MASTER_VOLUME
 var effects_volume: float = DEFAULT_EFFECTS_VOLUME
 var graphics_quality: int = PaintballGraphicsProfile.BALANCED
-var window_mode: String = DEFAULT_WINDOW_MODE
-var resolution_index: int = DEFAULT_RESOLUTION_INDEX
 var vsync_enabled: bool = true
 var reduce_motion: bool = false
 var high_contrast_hud: bool = false
@@ -100,10 +91,6 @@ func load_settings() -> void:
 	effects_volume = clampf(float(config.get_value("audio", "effects_volume", effects_volume)), 0.0, 1.0)
 	var saved_quality := int(config.get_value("graphics", "quality", graphics_quality))
 	graphics_quality = saved_quality if PaintballGraphicsProfile.is_valid_quality(saved_quality) else PaintballGraphicsProfile.BALANCED
-	window_mode = str(config.get_value("display", "window_mode", window_mode))
-	if window_mode not in ["windowed", "borderless", "fullscreen"]:
-		window_mode = DEFAULT_WINDOW_MODE
-	resolution_index = clampi(int(config.get_value("display", "resolution_index", resolution_index)), 0, RESOLUTION_PRESETS.size() - 1)
 	vsync_enabled = bool(config.get_value("display", "vsync", vsync_enabled))
 	reduce_motion = bool(config.get_value("accessibility", "reduce_motion", reduce_motion))
 	high_contrast_hud = bool(config.get_value("accessibility", "high_contrast_hud", high_contrast_hud))
@@ -124,8 +111,6 @@ func save_settings() -> Error:
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "effects_volume", effects_volume)
 	config.set_value("graphics", "quality", graphics_quality)
-	config.set_value("display", "window_mode", window_mode)
-	config.set_value("display", "resolution_index", resolution_index)
 	config.set_value("display", "vsync", vsync_enabled)
 	config.set_value("accessibility", "reduce_motion", reduce_motion)
 	config.set_value("accessibility", "high_contrast_hud", high_contrast_hud)
@@ -168,23 +153,9 @@ func apply_display_settings() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
-	match window_mode:
-		"fullscreen":
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		"borderless":
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
-			var usable := DisplayServer.screen_get_usable_rect()
-			DisplayServer.window_set_size(usable.size)
-			DisplayServer.window_set_position(usable.position)
-		_:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			var requested: Vector2i = RESOLUTION_PRESETS[resolution_index]
-			var usable_size := DisplayServer.screen_get_usable_rect().size
-			var safe_size := Vector2i(mini(requested.x, usable_size.x), mini(requested.y, usable_size.y))
-			DisplayServer.window_set_size(safe_size)
-			DisplayServer.window_set_position((usable_size - safe_size) / 2)
+	# Paintball Party is a couch/LAN game, so the game window always owns the
+	# current display. Fullscreen here is Godot's fast borderless fullscreen mode.
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func notify_live_change() -> void:
@@ -208,16 +179,6 @@ func cycle_graphics_quality() -> int:
 
 func get_graphics_quality_name() -> String:
 	return PaintballGraphicsProfile.quality_name(graphics_quality)
-
-
-func get_resolution_text(index: int = -1) -> String:
-	var safe_index := resolution_index if index < 0 else clampi(index, 0, RESOLUTION_PRESETS.size() - 1)
-	var size: Vector2i = RESOLUTION_PRESETS[safe_index]
-	return "%d x %d" % [size.x, size.y]
-
-
-func get_resolution_count() -> int:
-	return RESOLUTION_PRESETS.size()
 
 
 func get_rebindable_actions() -> Array:
@@ -270,8 +231,6 @@ func reset_to_defaults() -> void:
 	master_volume = DEFAULT_MASTER_VOLUME
 	effects_volume = DEFAULT_EFFECTS_VOLUME
 	graphics_quality = PaintballGraphicsProfile.BALANCED
-	window_mode = DEFAULT_WINDOW_MODE
-	resolution_index = DEFAULT_RESOLUTION_INDEX
 	vsync_enabled = true
 	reduce_motion = false
 	high_contrast_hud = false

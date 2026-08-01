@@ -19,8 +19,6 @@ var _syncing: bool = false
 
 var _tab_container: TabContainer
 var _graphics_option: OptionButton
-var _window_option: OptionButton
-var _resolution_option: OptionButton
 var _vsync_check: CheckButton
 var _master_slider: HSlider
 var _master_value: Label
@@ -230,20 +228,12 @@ func _build_gameplay_tab() -> void:
 	_add_setting_row(grid, "Graphics Quality", "Very Low favors older PCs; Balanced is recommended.", _graphics_option)
 	_graphics_option.item_selected.connect(_on_graphics_selected)
 
-	_window_option = OptionButton.new()
-	_window_option.add_item("Windowed", 0)
-	_window_option.add_item("Borderless", 1)
-	_window_option.add_item("Fullscreen", 2)
-	_add_setting_row(grid, "Window Mode", "Display changes apply when settings close.", _window_option)
-	_window_option.item_selected.connect(_on_window_selected)
-
-	_resolution_option = OptionButton.new()
-	var resolution_count := int(_settings.call(&"get_resolution_count")) if _settings != null else 3
-	for index in resolution_count:
-		var resolution_text: String = str(_settings.call(&"get_resolution_text", index)) if _settings != null else str(["1280 x 720", "1600 x 900", "1920 x 1080"][index])
-		_resolution_option.add_item(resolution_text, index)
-	_add_setting_row(grid, "Window Resolution", "Used in Windowed mode.", _resolution_option)
-	_resolution_option.item_selected.connect(_on_resolution_selected)
+	var fullscreen_value := Label.new()
+	fullscreen_value.text = "ALWAYS FULLSCREEN"
+	fullscreen_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fullscreen_value.add_theme_color_override(&"font_color", COLOR_GREEN)
+	fullscreen_value.add_theme_font_size_override(&"font_size", 16)
+	_add_setting_row(grid, "Display Mode", "Uses the current monitor for uninterrupted play.", fullscreen_value)
 
 	_vsync_check = CheckButton.new()
 	_vsync_check.text = "Prevent screen tearing"
@@ -437,8 +427,6 @@ func _sync_from_settings() -> void:
 		return
 	_syncing = true
 	_select_option_id(_graphics_option, int(_settings.get("graphics_quality")))
-	_select_option_id(_window_option, ["windowed", "borderless", "fullscreen"].find(str(_settings.get("window_mode"))))
-	_resolution_option.select(int(_settings.get("resolution_index")))
 	_vsync_check.button_pressed = bool(_settings.get("vsync_enabled"))
 	_master_slider.value = float(_settings.get("master_volume"))
 	_effects_slider.value = float(_settings.get("effects_volume"))
@@ -527,16 +515,6 @@ func _on_graphics_selected(index: int) -> void:
 	if not _syncing and _settings != null:
 		_settings.set("graphics_quality", _graphics_option.get_item_id(index))
 		_live_notify()
-
-
-func _on_window_selected(index: int) -> void:
-	if not _syncing and _settings != null:
-		_settings.set("window_mode", ["windowed", "borderless", "fullscreen"][index])
-
-
-func _on_resolution_selected(index: int) -> void:
-	if not _syncing and _settings != null:
-		_settings.set("resolution_index", index)
 
 
 func _on_vsync_toggled(enabled: bool) -> void:

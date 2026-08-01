@@ -133,6 +133,8 @@ func _run() -> void:
 	var tab_matches := panel.find_children("*", "TabContainer", true, false)
 	var tabs := tab_matches[0] as TabContainer if not tab_matches.is_empty() else null
 	_check(tabs != null and tabs.get_tab_count() == 4, "Settings overlay includes a dedicated controller tab")
+	_check(_has_label_text(panel, "ALWAYS FULLSCREEN"), "Display settings communicate the always-fullscreen product rule")
+	_check(not _has_option_item(panel, "Windowed"), "Settings cannot switch the game back to a window")
 	var next_tab_event := InputEventAction.new()
 	next_tab_event.action = &"settings_tab_right"
 	next_tab_event.pressed = true
@@ -219,6 +221,22 @@ func _has_joy_axis(action: StringName, axis: JoyAxis, direction: float) -> bool:
 		if event is InputEventJoypadMotion:
 			var motion := event as InputEventJoypadMotion
 			if motion.axis == axis and is_equal_approx(signf(motion.axis_value), signf(direction)):
+				return true
+	return false
+
+
+func _has_label_text(parent: Node, expected: String) -> bool:
+	for child in parent.find_children("*", "Label", true, false):
+		if str((child as Label).text) == expected:
+			return true
+	return false
+
+
+func _has_option_item(parent: Node, expected: String) -> bool:
+	for child in parent.find_children("*", "OptionButton", true, false):
+		var option := child as OptionButton
+		for index in option.item_count:
+			if option.get_item_text(index) == expected:
 				return true
 	return false
 

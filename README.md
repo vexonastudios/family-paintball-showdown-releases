@@ -41,6 +41,7 @@ instead of blood or injuries and uses wording such as **Tagged** and **Out**.
 - Godot 4.4 or newer (validated with Godot 4.6.3).
 - Windows 10 or Windows 11.
 - Mouse and keyboard, or a standard Windows-compatible controller.
+- The game opens directly in borderless fullscreen on the current display.
 - The same game build on every LAN PC.
 - A home Wi-Fi router or Ethernet switch for multiplayer.
 

@@ -14,6 +14,7 @@ func _run() -> void:
 	_check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "gl_compatibility", "Compatibility renderer is configured")
 	_check(int(ProjectSettings.get_setting("display/window/size/viewport_width")) == 1280, "Viewport width is 1280")
 	_check(int(ProjectSettings.get_setting("display/window/size/viewport_height")) == 720, "Viewport height is 720")
+	_check(int(ProjectSettings.get_setting("display/window/size/mode")) == DisplayServer.WINDOW_MODE_FULLSCREEN, "Every launch requests borderless fullscreen")
 	var required_actions: Array[StringName] = [
 		&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump",
 		&"sprint", &"fire", &"aim", &"reload", &"pause", &"scoreboard",

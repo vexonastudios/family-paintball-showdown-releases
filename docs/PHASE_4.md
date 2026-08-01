@@ -72,8 +72,7 @@ polling, other players, timers, and authoritative match state continue normally.
 The settings file now remembers:
 
 - Very Low, Performance, Balanced, and Quality graphics profiles;
-- Windowed, borderless, and fullscreen modes, three window resolutions, and
-  VSync;
+- always-on borderless fullscreen presentation and configurable VSync;
 - master and Effects-bus volume;
 - mouse sensitivity and invert-Y;
 - keyboard/mouse bindings for movement, jump, sprint, crouch, fire, aim, refill,
