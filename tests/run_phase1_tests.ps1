@@ -78,6 +78,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "Engagement feature test failed with exit code $LASTEXITCODE."
 }
 
+Write-Host "Validating server-owned pickups, temporary markers, and boosts..."
+& $GodotPath --headless --path $projectPath --script res://tests/pickup_gameplay_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Pickup gameplay test failed with exit code $LASTEXITCODE."
+}
+
 Write-Host "Validating server-owned Color Control objectives and presentation..."
 & $GodotPath --headless --path $projectPath --script res://tests/phase6_color_control_test.gd -- --profile=phase6-color-control
 if ($LASTEXITCODE -ne 0) {

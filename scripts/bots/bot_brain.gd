@@ -181,7 +181,8 @@ func _try_fire(target: NetworkPaintballPlayer, true_direction: Vector3) -> void:
 	var now := Time.get_ticks_msec()
 	if float(now - _target_acquired_msec) / 1000.0 < _reaction_seconds:
 		return
-	if float(now - _last_fire_msec) / 1000.0 < _fire_interval:
+	var effective_fire_interval := minf(_fire_interval, 0.16) if bot.rapid_marker_active else _fire_interval
+	if float(now - _last_fire_msec) / 1000.0 < effective_fire_interval:
 		return
 	var forward := -bot.global_basis.z.normalized()
 	if forward.dot(true_direction) < cos(_aim_error_radians * 1.8 + deg_to_rad(1.0)):

@@ -851,7 +851,7 @@ func _render_server_list() -> void:
 		var entry := entry_variant as Dictionary
 		var in_match := bool(entry.get("in_match", false))
 		var local_protocol := int(_network.call(&"get_network_protocol")) \
-			if _network != null and _network.has_method(&"get_network_protocol") else 4
+			if _network != null and _network.has_method(&"get_network_protocol") else 6
 		var compatible := int(entry.get("protocol", -1)) == local_protocol
 		var state_text := "UPDATE NEEDED" if not compatible else ("ROUND IN PROGRESS" if in_match else "LOBBY OPEN")
 		var bot_count := maxi(0, int(entry.get("bot_count", 0)))

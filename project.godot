@@ -7,7 +7,7 @@ config_version=5
 [application]
 
 config/name="Paintball Party LAN"
-config/version="0.6.0-dev"
+config/version="0.7.0-dev"
 config/description="A cheerful, family-friendly LAN paintball game."
 run/main_scene="res://scenes/menus/network_menu.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")

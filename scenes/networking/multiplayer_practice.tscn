@@ -47,4 +47,6 @@ pool_size = 160
 
 [node name="Players" type="Node3D" parent="."]
 
+[node name="Pickups" type="Node3D" parent="."]
+
 [node name="NetworkHUD" parent="." instance=ExtResource("5_hud")]

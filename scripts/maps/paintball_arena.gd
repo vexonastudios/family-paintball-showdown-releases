@@ -86,6 +86,28 @@ func get_color_control_zones() -> Array[Dictionary]:
 	]
 
 
+func get_gameplay_pickups() -> Array[Dictionary]:
+	## Each arena's three proven objective-route positions double as contested
+	## pickup stations. This keeps boosts out of spawn rooms and automatically
+	## preserves authored elevation on decks, catwalks, and tree forts.
+	var zones := get_color_control_zones()
+	var pickup_types: Array[String] = [
+		PaintballPickup.TYPE_QUICK_FILL,
+		PaintballPickup.TYPE_RAPID_MARKER,
+		PaintballPickup.TYPE_SPEED_BURST,
+	]
+	var pickups: Array[Dictionary] = []
+	for index in mini(zones.size(), pickup_types.size()):
+		var zone := zones[index] as Dictionary
+		pickups.append({
+			"id": "%s_%s" % [str(zone.get("id", index)), pickup_types[index]],
+			"type": pickup_types[index],
+			"position": zone.get("position", Vector3.ZERO),
+			"respawn_seconds": 22.0,
+		})
+	return pickups
+
+
 func _objective_zone(zone_id: String, display_name: String, zone_position: Vector3, radius: float = 3.25) -> Dictionary:
 	return {
 		"id": zone_id,

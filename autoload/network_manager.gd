@@ -22,8 +22,8 @@ enum SessionState {
 
 const GAME_PORT := 27840
 const MAX_SUPPORTED_PLAYERS := 12
-const NETWORK_PROTOCOL := 5
-const BUILD_VERSION := "0.6.0-dev"
+const NETWORK_PROTOCOL := 6
+const BUILD_VERSION := "0.7.0-dev"
 const RECONNECT_GRACE_MSEC := 30_000
 const ENET_CHANNELS := 3
 const MENU_SCENE := "res://scenes/menus/network_menu.tscn"

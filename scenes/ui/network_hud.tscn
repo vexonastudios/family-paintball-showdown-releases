@@ -513,6 +513,41 @@ theme_override_font_sizes/font_size = 11
 text = "REFILLING HOPPER..."
 horizontal_alignment = 2
 
+[node name="BoostPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = -92.0
+offset_right = 274.0
+offset_bottom = -18.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/BoostPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 11
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 11
+theme_override_constants/margin_bottom = 7
+
+[node name="VBox" type="VBoxContainer" parent="Root/BoostPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Root/BoostPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 10
+text = "ACTIVE PICKUPS"
+
+[node name="BoostLabel" type="Label" parent="Root/BoostPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
+theme_override_font_sizes/font_size = 13
+text = "RAPID MARKER  10.0s"
+
 [node name="CrouchStatusLabel" type="Label" parent="Root"]
 layout_mode = 1
 anchor_left = 0.5

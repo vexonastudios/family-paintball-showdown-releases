@@ -16,6 +16,8 @@ const VISUAL_FLAG_SPRINTING := 1
 const VISUAL_FLAG_AIMING := 2
 const VISUAL_FLAG_RELOADING := 4
 const TAGGED_CAMERA_STUMBLE := Vector3(0.12, -0.58, 0.1)
+const SPEED_BURST_MULTIPLIER := 1.25
+const RAPID_INPUT_INTERVAL_MSEC := 92
 
 var peer_id: int = 1
 var display_name: String = "Player"
@@ -27,6 +29,8 @@ var is_out: bool = false
 var spawn_protected: bool = false
 var competition_enabled: bool = true
 var is_bot_controlled: bool = false
+var speed_burst_active: bool = false
+var rapid_marker_active: bool = false
 
 var _is_local_player: bool = false
 var _network_age: float = 0.0
@@ -37,6 +41,7 @@ var _last_received_sequence: int = -1
 var _last_server_input_msec: int = 0
 var _last_input_packet_msec: int = 0
 var _last_fire_request_msec: int = 0
+var _next_local_rapid_fire_msec: int = 0
 var _last_snapshot_msec: int = 0
 var _connection_warning_active: bool = false
 var _tagged_out_camera_tween: Tween = null
@@ -122,7 +127,7 @@ func _physics_process(delta: float) -> void:
 			_server_crouching = _local_crouching
 			if input_enabled and Input.is_action_just_pressed(&"jump"):
 				_server_jump_queued = true
-			if input_enabled and Input.is_action_just_pressed(&"fire"):
+			if input_enabled and _wants_local_fire():
 				server_try_fire()
 			if input_enabled and Input.is_action_just_pressed(&"reload"):
 				server_try_reload()
@@ -202,6 +207,7 @@ func set_competitive_state(out: bool, protected: bool, enabled: bool = true) -> 
 	spawn_protected = protected and not out
 	competition_enabled = enabled
 	if out or not enabled:
+		clear_pickup_effects()
 		_crouch_toggle_active = false
 		_local_move = Vector2.ZERO
 		_local_sprint = false
@@ -288,6 +294,24 @@ func server_try_reload() -> bool:
 	return marker.request_reload()
 
 
+func set_pickup_effect(pickup_type: String, active: bool) -> void:
+	match PaintballPickup.normalize_type(pickup_type):
+		PaintballPickup.TYPE_SPEED_BURST:
+			speed_burst_active = active
+		PaintballPickup.TYPE_RAPID_MARKER:
+			rapid_marker_active = active
+			_next_local_rapid_fire_msec = 0
+			marker.set_rapid_marker_active(active)
+
+
+func clear_pickup_effects() -> void:
+	speed_burst_active = false
+	rapid_marker_active = false
+	_next_local_rapid_fire_msec = 0
+	if is_instance_valid(marker):
+		marker.set_rapid_marker_active(false)
+
+
 func receive_paintball_hit(
 		_world_position: Vector3,
 		_normal: Vector3,
@@ -327,7 +351,7 @@ func _send_local_input(delta: float) -> void:
 		_submit_input.rpc_id(1, _input_sequence, _local_move, _local_sprint, _local_aiming, _local_crouching, rotation.y, head.rotation.x)
 	if input_enabled and Input.is_action_just_pressed(&"jump"):
 		_request_jump.rpc_id(1)
-	if input_enabled and Input.is_action_just_pressed(&"fire"):
+	if input_enabled and _wants_local_fire():
 		_request_fire.rpc_id(1, _local_aiming, rotation.y, head.rotation.x)
 	if input_enabled and Input.is_action_just_pressed(&"reload"):
 		_request_reload.rpc_id(1)
@@ -430,6 +454,8 @@ func _simulate_movement(
 	_update_crouch(delta, crouching)
 	var input_direction := (global_basis * Vector3(move_input.x, 0.0, move_input.y)).normalized()
 	var desired_speed := crouch_speed if is_crouching else (sprint_speed if sprinting else walk_speed)
+	if speed_burst_active and not is_crouching:
+		desired_speed *= SPEED_BURST_MULTIPLIER
 	var desired_velocity := input_direction * desired_speed
 	var acceleration := ground_acceleration if is_on_floor() else air_acceleration
 	velocity.x = move_toward(velocity.x, desired_velocity.x, acceleration * delta)
@@ -443,6 +469,18 @@ func _simulate_movement(
 	move_and_slide()
 	if global_position.y < -6.0:
 		reset_to_spawn()
+
+
+func _wants_local_fire() -> bool:
+	if not rapid_marker_active:
+		return Input.is_action_just_pressed(&"fire")
+	if not Input.is_action_pressed(&"fire"):
+		return false
+	var now := Time.get_ticks_msec()
+	if now < _next_local_rapid_fire_msec:
+		return false
+	_next_local_rapid_fire_msec = now + RAPID_INPUT_INTERVAL_MSEC
+	return true
 
 
 func _apply_local_correction(delta: float) -> void:

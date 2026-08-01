@@ -35,6 +35,7 @@ var _notification_tween: Tween = null
 var _last_near_miss_msec: int = -1000
 var _results_tween: Tween = null
 var _tagged_notice_duration_seconds: float = 2.2
+var _active_powerups: Dictionary = {}
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
@@ -48,6 +49,8 @@ var _tagged_notice_duration_seconds: float = 2.2
 @onready var ammo_panel: PanelContainer = $Root/AmmoPanel
 @onready var ammo_label: Label = $Root/AmmoPanel/Margin/VBox/AmmoLabel
 @onready var reload_label: Label = $Root/AmmoPanel/Margin/VBox/ReloadLabel
+@onready var boost_panel: PanelContainer = $Root/BoostPanel
+@onready var boost_label: Label = $Root/BoostPanel/Margin/VBox/BoostLabel
 @onready var crouch_status_label: Label = $Root/CrouchStatusLabel
 @onready var notification_toast: PanelContainer = %NotificationToast
 @onready var notification_accent: ColorRect = %Accent
@@ -113,6 +116,7 @@ func _ready() -> void:
 	_set_edge_flash_visible(false)
 	hit_marker.visible = false
 	reload_label.visible = false
+	boost_panel.visible = false
 	crouch_status_label.visible = false
 	connection_warning.visible = false
 	spawn_protection_panel.visible = false
@@ -154,6 +158,7 @@ func _process(_delta: float) -> void:
 		and Input.is_action_pressed(&"scoreboard")
 	)
 	_update_dynamic_crosshair()
+	_update_powerup_panel()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -217,6 +222,36 @@ func set_ammo(current: int, reserve: int, reloading: bool = false) -> void:
 	ammo_label.text = "%02d  /  %02d" % [current, reserve]
 	reload_label.visible = reloading
 	reload_label.text = "REFILLING HOPPER..." if reloading else ""
+
+
+func show_pickup_acquired(pickup_type: String, duration_seconds: float = 0.0) -> void:
+	var normalized := PaintballPickup.normalize_type(pickup_type)
+	var detail := PaintballPickup.detail_text(normalized)
+	_show_notification(
+		PaintballPickup.display_name(normalized),
+		detail.capitalize(),
+		PaintballPickup.color_for(normalized),
+		2.2,
+		NOTICE_SUCCESS
+	)
+	if duration_seconds > 0.0:
+		set_powerup_state(normalized, true, duration_seconds)
+
+
+func set_powerup_state(pickup_type: String, active: bool, remaining_seconds: float = 0.0) -> void:
+	var normalized := PaintballPickup.normalize_type(pickup_type)
+	if normalized == PaintballPickup.TYPE_QUICK_FILL:
+		return
+	if active and remaining_seconds > 0.0:
+		_active_powerups[normalized] = Time.get_ticks_msec() + int(remaining_seconds * 1000.0)
+	else:
+		_active_powerups.erase(normalized)
+	_update_powerup_panel()
+
+
+func clear_powerups() -> void:
+	_active_powerups.clear()
+	boost_panel.visible = false
 
 
 func set_crouch_state(crouching: bool, stand_blocked: bool = false) -> void:
@@ -303,6 +338,7 @@ func show_out_state(respawn_seconds: float, waits_for_round: bool = false) -> vo
 	crouch_status_label.visible = false
 	ammo_panel.visible = false
 	crosshair.visible = false
+	boost_panel.visible = false
 	if waits_for_round:
 		respawn_label.text = "Waiting for the next round"
 	elif respawn_seconds > 0.0:
@@ -323,6 +359,7 @@ func clear_out_state() -> void:
 	ammo_panel.visible = true
 	_spectator_name = ""
 	crosshair.visible = not _results_open
+	_update_powerup_panel()
 	out_stumble_timer.stop()
 	tagged_impact_audio.stop()
 	out_stumble_audio.stop()
@@ -363,6 +400,7 @@ func show_match_results(results: Dictionary, host_controls: bool) -> void:
 	local_menu.visible = false
 	scoreboard.visible = false
 	crosshair.visible = false
+	boost_panel.visible = false
 	results_overlay.visible = true
 	results_title_label.text = str(results.get("title", "ROUND OVER")).to_upper()
 	var is_match_over := results_title_label.text.contains("MATCH OVER")
@@ -400,6 +438,7 @@ func hide_match_results() -> void:
 		_results_tween.kill()
 	results_overlay.visible = false
 	crosshair.visible = not out_overlay.visible
+	_update_powerup_panel()
 	_set_results_buttons_enabled(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -586,6 +625,20 @@ func _update_score_label() -> void:
 	var blue_score := PaintballMatchHUDFormatter.dictionary_score(_team_scores, "Blue")
 	local_score_label.text = "RED %02d - %02d BLUE" % [red_score, blue_score]
 	local_score_label.add_theme_color_override(&"font_color", Color("dceeff"))
+
+
+func _update_powerup_panel() -> void:
+	var now := Time.get_ticks_msec()
+	var rows: Array[String] = []
+	for type_variant in _active_powerups.keys():
+		var pickup_type := str(type_variant)
+		var remaining := maxf(0.0, float(int(_active_powerups[type_variant]) - now) / 1000.0)
+		if remaining <= 0.0:
+			_active_powerups.erase(type_variant)
+			continue
+		rows.append("%s   %.1fs" % [PaintballPickup.display_name(pickup_type), remaining])
+	boost_label.text = "\n".join(rows)
+	boost_panel.visible = not rows.is_empty() and not _results_open and not out_overlay.visible
 
 
 func _rebuild_scoreboard() -> void:

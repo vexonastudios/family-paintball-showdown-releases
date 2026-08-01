@@ -49,6 +49,10 @@ var _sway_time: float = 0.0
 var _presentation_reloading: bool = false
 var _presentation_reload_elapsed: float = 0.0
 var _presentation_reload_duration: float = 1.35
+var _base_hopper_capacity: int = 12
+var _base_fire_interval: float = 0.18
+var _base_reload_duration: float = 1.35
+var _rapid_marker_active: bool = false
 
 @onready var muzzle: Marker3D = $Muzzle
 @onready var paint_puff: MeshInstance3D = $Muzzle/PaintPuff
@@ -56,6 +60,7 @@ var _presentation_reload_duration: float = 1.35
 @onready var reload_timer: Timer = $ReloadTimer
 @onready var action_audio: AudioStreamPlayer = $ActionAudio
 @onready var hopper_lid: MeshInstance3D = $HopperLid
+@onready var hopper: MeshInstance3D = $Hopper
 @onready var trigger: MeshInstance3D = $Trigger
 @onready var right_forearm: MeshInstance3D = $RightForearm
 @onready var left_forearm: MeshInstance3D = $LeftForearm
@@ -65,6 +70,9 @@ func _ready() -> void:
 	_random.randomize()
 	_rest_position = position
 	_rest_rotation = rotation
+	_base_hopper_capacity = hopper_capacity
+	_base_fire_interval = minimum_fire_interval
+	_base_reload_duration = reload_duration
 	ammo_in_hopper = hopper_capacity
 	reserve_ammo = starting_reserve
 	paint_puff.visible = false
@@ -232,6 +240,47 @@ func restart_full_ammo() -> void:
 	_next_allowed_fire_msec = 0
 	emit_ammo_state()
 	reload_finished.emit()
+
+
+func grant_quick_fill(bonus_reserve: int = 12) -> void:
+	## Pickups may refill immediately, but ordinary reloads and ammo ownership
+	## remain unchanged. The modest reserve bonus keeps the station useful in
+	## finite-paint matches without eliminating supply pressure.
+	reload_timer.stop()
+	is_reloading = false
+	set_reload_presentation(false)
+	ammo_in_hopper = hopper_capacity
+	reserve_ammo = mini(reserve_ammo + maxi(0, bonus_reserve), starting_reserve + 24)
+	_next_allowed_fire_msec = 0
+	emit_ammo_state()
+	reload_finished.emit()
+
+
+func set_rapid_marker_active(active: bool) -> void:
+	if _rapid_marker_active == active:
+		return
+	_rapid_marker_active = active
+	hopper_capacity = 20 if active else _base_hopper_capacity
+	minimum_fire_interval = 0.10 if active else _base_fire_interval
+	reload_duration = 0.82 if active else _base_reload_duration
+	if active:
+		ammo_in_hopper = hopper_capacity
+		_next_allowed_fire_msec = 0
+		var rapid_material := StandardMaterial3D.new()
+		rapid_material.albedo_color = Color("ffb84d")
+		rapid_material.emission_enabled = true
+		rapid_material.emission = Color("ff9f36") * 0.72
+		rapid_material.emission_energy_multiplier = 1.1
+		rapid_material.metallic = 0.12
+		rapid_material.roughness = 0.38
+		hopper.material_override = rapid_material
+	else:
+		hopper.material_override = null
+	emit_ammo_state()
+
+
+func is_rapid_marker_active() -> bool:
+	return _rapid_marker_active
 
 
 func emit_ammo_state() -> void:

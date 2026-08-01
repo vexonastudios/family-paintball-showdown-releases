@@ -6,6 +6,7 @@ extends Node3D
 const NETWORK_PLAYER_SCENE: PackedScene = preload("res://scenes/player/network_player.tscn")
 const TAGGED_OUT_TRANSITION_SECONDS := 2.5
 const REDUCED_MOTION_TRANSITION_SECONDS := 0.16
+const PICKUP_COLLECTION_RADIUS := 1.55
 
 var player_nodes: Dictionary = {}
 var local_player: NetworkPaintballPlayer = null
@@ -26,13 +27,18 @@ var _spectator_active: bool = false
 var _spectator_transition_remaining: float = 0.0
 var _local_out_transition_started: bool = false
 var _map_walkthrough: bool = false
+var _match_playing: bool = false
 var _ffa_announced_milestones: Dictionary = {}
+var _pickup_nodes: Array[PaintballPickup] = []
+var _pickup_states: Array[Dictionary] = []
+var _player_powerup_expiry: Dictionary = {}
 
 @onready var map_loader: PaintballMapLoader = $MapLoader
 @onready var authority_projectiles: PaintballProjectilePool = $AuthorityProjectiles
 @onready var cosmetic_projectiles: PaintballProjectilePool = $CosmeticProjectiles
 @onready var splat_pool: PaintSplatPool = $SplatPool
 @onready var players_root: Node3D = $Players
+@onready var pickups_root: Node3D = $Pickups
 @onready var hud: NetworkHUD = $NetworkHUD
 
 
@@ -50,6 +56,7 @@ func _ready() -> void:
 	if arena == null:
 		push_error("The selected paintball arena could not be created.")
 		return
+	_spawn_gameplay_pickups()
 	if PaintballMatchConfig.normalize_mode(settings.get("mode", PaintballMatchConfig.MODE_TEAM)) == PaintballMatchConfig.MODE_COLOR_CONTROL:
 		_objective_presenter = PaintballColorControlPresenter.new()
 		_objective_presenter.name = "ColorControlObjectives"
@@ -92,6 +99,7 @@ func _process(delta: float) -> void:
 	_update_spectator(delta)
 	if _returning_to_lobby or not multiplayer.is_server() or match_rules == null or not _match_is_ready():
 		return
+	_server_tick_pickups()
 	if not _map_walkthrough:
 		match_rules.tick(delta, _server_player_positions())
 	if _snapshots.should_broadcast(delta):
@@ -123,6 +131,241 @@ func _spawn_roster(roster: Dictionary) -> void:
 	# newly added remote body can never leave the viewport on the spectator rig.
 	if is_instance_valid(local_player) and not _spectator_active:
 		local_player.camera.make_current()
+
+
+func _spawn_gameplay_pickups() -> void:
+	_pickup_nodes.clear()
+	_pickup_states.clear()
+	for specification_variant in arena.get_gameplay_pickups():
+		if not specification_variant is Dictionary:
+			continue
+		var specification := specification_variant as Dictionary
+		var pickup := PaintballPickup.new()
+		pickup.configure(specification)
+		pickups_root.add_child(pickup)
+		_pickup_nodes.append(pickup)
+		_pickup_states.append({
+			"available": true,
+			"respawn_at_msec": 0,
+			"type": pickup.pickup_type,
+			"respawn_seconds": pickup.respawn_seconds,
+		})
+
+
+func _server_tick_pickups() -> void:
+	var now := Time.get_ticks_msec()
+	_server_expire_powerups(now)
+	if not _map_walkthrough and not _match_playing:
+		return
+	for pickup_index in _pickup_states.size():
+		var state := _pickup_states[pickup_index]
+		if not bool(state.get("available", false)):
+			if now >= int(state.get("respawn_at_msec", 0)):
+				state["available"] = true
+				state["respawn_at_msec"] = 0
+				_pickup_states[pickup_index] = state
+				_set_pickup_available_local(pickup_index, true, 0.0)
+				for recipient_id in _admitted_remote_peer_ids():
+					_receive_pickup_available.rpc_id(recipient_id, pickup_index)
+			else:
+				continue
+		var pickup := _pickup_nodes[pickup_index]
+		for player_variant in player_nodes.values():
+			var player := player_variant as NetworkPaintballPlayer
+			if not _player_can_collect_pickup(player, pickup.pickup_type):
+				continue
+			if player.global_position.distance_squared_to(pickup.global_position) \
+					> PICKUP_COLLECTION_RADIUS * PICKUP_COLLECTION_RADIUS:
+				continue
+			_server_collect_pickup(pickup_index, player)
+			break
+
+
+func _player_can_collect_pickup(player: NetworkPaintballPlayer, pickup_type: String) -> bool:
+	if player == null or player.is_out or not player.network_active or not player.competition_enabled:
+		return false
+	match PaintballPickup.normalize_type(pickup_type):
+		PaintballPickup.TYPE_QUICK_FILL:
+			return player.marker.ammo_in_hopper < player.marker.hopper_capacity \
+				or player.marker.reserve_ammo < player.marker.starting_reserve
+		PaintballPickup.TYPE_SPEED_BURST:
+			return not player.speed_burst_active
+		PaintballPickup.TYPE_RAPID_MARKER:
+			return not player.rapid_marker_active
+	return false
+
+
+func _server_collect_pickup(pickup_index: int, player: NetworkPaintballPlayer) -> void:
+	if not multiplayer.is_server() or pickup_index < 0 or pickup_index >= _pickup_states.size():
+		return
+	var state := _pickup_states[pickup_index]
+	if not bool(state.get("available", false)):
+		return
+	var pickup_type := str(state.get("type", PaintballPickup.TYPE_QUICK_FILL))
+	var duration := PaintballPickup.effect_duration(pickup_type)
+	var respawn_seconds := float(state.get("respawn_seconds", 22.0))
+	state["available"] = false
+	state["respawn_at_msec"] = Time.get_ticks_msec() + int(respawn_seconds * 1000.0)
+	_pickup_states[pickup_index] = state
+	_apply_server_pickup(player, pickup_type, duration)
+	_receive_pickup_collected(pickup_index, pickup_type, player.peer_id, duration, respawn_seconds)
+	for recipient_id in _admitted_remote_peer_ids():
+		_receive_pickup_collected.rpc_id(
+			recipient_id,
+			pickup_index,
+			pickup_type,
+			player.peer_id,
+			duration,
+			respawn_seconds
+		)
+
+
+func _apply_server_pickup(player: NetworkPaintballPlayer, pickup_type: String, duration: float) -> void:
+	match PaintballPickup.normalize_type(pickup_type):
+		PaintballPickup.TYPE_QUICK_FILL:
+			player.marker.grant_quick_fill(12)
+		PaintballPickup.TYPE_SPEED_BURST, PaintballPickup.TYPE_RAPID_MARKER:
+			var effects := _player_powerup_expiry.get(player.peer_id, {}) as Dictionary
+			effects[pickup_type] = Time.get_ticks_msec() + int(duration * 1000.0)
+			_player_powerup_expiry[player.peer_id] = effects
+			player.set_pickup_effect(pickup_type, true)
+
+
+func _server_expire_powerups(now_msec: int) -> void:
+	for peer_variant in _player_powerup_expiry.keys():
+		var peer_id := int(peer_variant)
+		var effects := _player_powerup_expiry[peer_variant] as Dictionary
+		for type_variant in effects.keys():
+			if now_msec < int(effects[type_variant]):
+				continue
+			var pickup_type := str(type_variant)
+			effects.erase(type_variant)
+			var player := player_nodes.get(peer_id) as NetworkPaintballPlayer
+			if player != null:
+				player.set_pickup_effect(pickup_type, false)
+			_send_powerup_state(peer_id, pickup_type, false, 0.0)
+		if effects.is_empty():
+			_player_powerup_expiry.erase(peer_variant)
+		else:
+			_player_powerup_expiry[peer_variant] = effects
+
+
+func _clear_player_powerups(peer_id: int, notify_owner: bool = true) -> void:
+	var player := player_nodes.get(peer_id) as NetworkPaintballPlayer
+	if player != null:
+		player.clear_pickup_effects()
+	var effects := _player_powerup_expiry.get(peer_id, {}) as Dictionary
+	_player_powerup_expiry.erase(peer_id)
+	if not notify_owner:
+		return
+	for pickup_type in [PaintballPickup.TYPE_SPEED_BURST, PaintballPickup.TYPE_RAPID_MARKER]:
+		if effects.has(pickup_type) or (player != null and peer_id == multiplayer.get_unique_id()):
+			_send_powerup_state(peer_id, pickup_type, false, 0.0)
+
+
+func _clear_all_powerups(notify_owners: bool = true) -> void:
+	for peer_variant in player_nodes.keys():
+		_clear_player_powerups(int(peer_variant), notify_owners)
+	_player_powerup_expiry.clear()
+
+
+func _reset_all_pickups() -> void:
+	for pickup_index in _pickup_states.size():
+		var state := _pickup_states[pickup_index]
+		state["available"] = true
+		state["respawn_at_msec"] = 0
+		_pickup_states[pickup_index] = state
+		_set_pickup_available_local(pickup_index, true, 0.0)
+
+
+func _set_pickup_available_local(pickup_index: int, available: bool, remaining_seconds: float) -> void:
+	if pickup_index < 0 or pickup_index >= _pickup_nodes.size():
+		return
+	_pickup_nodes[pickup_index].set_available(available, remaining_seconds)
+
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _receive_pickup_collected(
+		pickup_index: int,
+		pickup_type: String,
+		collector_peer_id: int,
+		duration: float,
+		respawn_seconds: float
+	) -> void:
+	_set_pickup_available_local(pickup_index, false, respawn_seconds)
+	if pickup_index >= 0 and pickup_index < _pickup_nodes.size():
+		_pickup_nodes[pickup_index].play_collected()
+	if local_player == null or local_player.peer_id != collector_peer_id:
+		return
+	if duration > 0.0:
+		local_player.set_pickup_effect(pickup_type, true)
+	hud.show_pickup_acquired(pickup_type, duration)
+
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _receive_pickup_available(pickup_index: int) -> void:
+	_set_pickup_available_local(pickup_index, true, 0.0)
+
+
+func _send_powerup_state(peer_id: int, pickup_type: String, active: bool, remaining_seconds: float) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		_receive_powerup_state(peer_id, pickup_type, active, remaining_seconds)
+	elif _admitted_remote_peer_ids().has(peer_id):
+		_receive_powerup_state.rpc_id(peer_id, peer_id, pickup_type, active, remaining_seconds)
+
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _receive_powerup_state(peer_id: int, pickup_type: String, active: bool, remaining_seconds: float) -> void:
+	if local_player == null or local_player.peer_id != peer_id:
+		return
+	local_player.set_pickup_effect(pickup_type, active)
+	hud.set_powerup_state(pickup_type, active, remaining_seconds)
+
+
+func _server_pickup_snapshot() -> Array[Dictionary]:
+	var snapshot: Array[Dictionary] = []
+	var now := Time.get_ticks_msec()
+	for state in _pickup_states:
+		var available := bool(state.get("available", false))
+		snapshot.append({
+			"available": available,
+			"remaining": 0.0 if available else maxf(0.0, float(int(state.get("respawn_at_msec", 0)) - now) / 1000.0),
+		})
+	return snapshot
+
+
+func _server_powerup_snapshot(peer_id: int) -> Dictionary:
+	var result: Dictionary = {}
+	var effects := _player_powerup_expiry.get(peer_id, {}) as Dictionary
+	var now := Time.get_ticks_msec()
+	for type_variant in effects.keys():
+		var remaining := maxf(0.0, float(int(effects[type_variant]) - now) / 1000.0)
+		if remaining > 0.0:
+			result[str(type_variant)] = remaining
+	return result
+
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _receive_pickup_snapshot(pickup_snapshot: Array, powerup_snapshot: Dictionary) -> void:
+	for pickup_index in mini(pickup_snapshot.size(), _pickup_nodes.size()):
+		var state_variant: Variant = pickup_snapshot[pickup_index]
+		if not state_variant is Dictionary:
+			continue
+		var state := state_variant as Dictionary
+		_set_pickup_available_local(
+			pickup_index,
+			bool(state.get("available", false)),
+			float(state.get("remaining", 0.0))
+		)
+	if local_player == null:
+		return
+	local_player.clear_pickup_effects()
+	hud.clear_powerups()
+	for type_variant in powerup_snapshot.keys():
+		var pickup_type := str(type_variant)
+		var remaining := float(powerup_snapshot[type_variant])
+		local_player.set_pickup_effect(pickup_type, true)
+		hud.set_powerup_state(pickup_type, true, remaining)
 
 
 func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -> void:
@@ -398,6 +641,11 @@ func _server_request_initial_state() -> void:
 		)
 	if match_rules != null:
 		_receive_match_snapshot_reliable.rpc_id(sender_id, _snapshots.next_sequence(), match_rules.get_snapshot())
+	_receive_pickup_snapshot.rpc_id(
+		sender_id,
+		_server_pickup_snapshot(),
+		_server_powerup_snapshot(sender_id)
+	)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
@@ -495,6 +743,10 @@ func _receive_round_reset() -> void:
 	authority_projectiles.recycle_all()
 	cosmetic_projectiles.recycle_all()
 	splat_pool.clear_all()
+	_reset_all_pickups()
+	if local_player != null:
+		local_player.clear_pickup_effects()
+	hud.clear_powerups()
 	hud.hide_match_results()
 
 
@@ -644,11 +896,13 @@ func _on_rules_phase_changed(_previous_phase: int, current_phase: int) -> void:
 	var competition_active := current_phase in [
 		PaintballMatchRules.Phase.PLAYING,
 	]
+	_match_playing = competition_active
 	for player_value in player_nodes.values():
 		var player := player_value as NetworkPaintballPlayer
 		player.set_competitive_state(player.is_out, player.spawn_protected, competition_active)
 	if current_phase in [PaintballMatchRules.Phase.ROUND_OVER, PaintballMatchRules.Phase.MATCH_OVER]:
 		authority_projectiles.recycle_all()
+		_clear_all_powerups()
 	_broadcast_match_snapshot(true)
 
 
@@ -656,6 +910,8 @@ func _on_rules_round_started(_round_number: int) -> void:
 	_ffa_announced_milestones.clear()
 	authority_projectiles.recycle_all()
 	splat_pool.clear_all()
+	_clear_all_powerups(false)
+	_reset_all_pickups()
 	for peer_id_variant in player_nodes.keys():
 		var peer_id := int(peer_id_variant)
 		_server_respawn_player(peer_id, match_rules.is_player_invulnerable(peer_id))
@@ -670,6 +926,7 @@ func _on_rules_player_marked_out(peer_id: int, respawn_seconds: float) -> void:
 		# No pre-Out projectile may become score-eligible again after this player
 		# respawns. Retire every authority ball owned by the newly Out shooter.
 		authority_projectiles.recycle_for_shooter(tagged_player)
+	_clear_player_powerups(peer_id)
 	_apply_player_out_local(peer_id, respawn_seconds)
 	for recipient_id in _admitted_remote_peer_ids():
 		_receive_player_out.rpc_id(recipient_id, peer_id, respawn_seconds)
@@ -759,6 +1016,7 @@ func _apply_player_out_local(peer_id: int, respawn_seconds: float) -> void:
 	if player != null:
 		player.set_competitive_state(true, false, true)
 	if local_player != null and local_player.peer_id == peer_id:
+		hud.clear_powerups()
 		hud.show_out_state(respawn_seconds)
 		hud.set_spawn_protection(false)
 		_start_local_out_transition()
@@ -990,7 +1248,7 @@ func get_bot_objective_target(bot_player: NetworkPaintballPlayer) -> Dictionary:
 	var snapshot := match_rules.get_snapshot()
 	var settings := snapshot.get("settings", {}) as Dictionary
 	if int(settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL)) != PaintballMatchRules.GameMode.COLOR_CONTROL:
-		return {}
+		return _best_available_pickup_for_bot(bot_player)
 	var team := PaintballMatchRules.Team.RED if bot_player.team_name == PaintballMatchRules.TEAM_RED_NAME else PaintballMatchRules.Team.BLUE
 	var best: Dictionary = {}
 	var best_score := INF
@@ -1011,6 +1269,28 @@ func get_bot_objective_target(bot_player: NetworkPaintballPlayer) -> Dictionary:
 		if score < best_score:
 			best_score = score
 			best = {"valid": true, "position": position_variant as Vector3, "zone_id": str(zone.get("id", ""))}
+	return best
+
+
+func _best_available_pickup_for_bot(bot_player: NetworkPaintballPlayer) -> Dictionary:
+	var best: Dictionary = {}
+	var best_distance := 35.0 * 35.0
+	for pickup_index in mini(_pickup_states.size(), _pickup_nodes.size()):
+		var state := _pickup_states[pickup_index]
+		var pickup := _pickup_nodes[pickup_index]
+		if not bool(state.get("available", false)) \
+				or not _player_can_collect_pickup(bot_player, pickup.pickup_type):
+			continue
+		var distance := bot_player.global_position.distance_squared_to(pickup.global_position)
+		var stable_bias := float(posmod(bot_player.peer_id * 19 + pickup_index * 7, 11)) * 0.3
+		if distance + stable_bias >= best_distance:
+			continue
+		best_distance = distance + stable_bias
+		best = {
+			"valid": true,
+			"position": pickup.global_position,
+			"pickup_id": pickup.pickup_id,
+		}
 	return best
 
 
