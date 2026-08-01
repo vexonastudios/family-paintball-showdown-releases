@@ -305,7 +305,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
-tooltip_text = "Choose any finished arena to explore privately."
+tooltip_text = "Choose the arena for walkthrough or bot practice."
 
 [node name="WalkthroughButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
 unique_name_in_owner = true
@@ -323,7 +323,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "PRACTICE VS 3 BOTS"
 alignment = 0
-tooltip_text = "Start a private Free-for-All against three Easy bots."
+tooltip_text = "Start a private Free-for-All against three Easy bots on the selected arena."
 
 [node name="ManualJoinCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 unique_name_in_owner = true

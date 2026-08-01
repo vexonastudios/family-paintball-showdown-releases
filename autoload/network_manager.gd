@@ -197,9 +197,11 @@ func open_offline_practice() -> void:
 func start_bot_practice(
 		player_name: String,
 		requested_bot_count: int = 3,
-		difficulty: String = PaintballMatchConfig.BOT_DIFFICULTY_EASY
+		difficulty: String = PaintballMatchConfig.BOT_DIFFICULTY_EASY,
+		requested_map: Variant = PaintballMatchConfig.MAP_PRACTICE_ARENA
 	) -> Error:
 	var bot_count := clampi(requested_bot_count, 1, MAX_SUPPORTED_PLAYERS - 1)
+	var map_id := PaintballMatchConfig.normalize_map_id(requested_map)
 	var host_error := host_game(
 		player_name,
 		"Private Bot Practice",
@@ -211,10 +213,7 @@ func start_bot_practice(
 		return host_error
 	var settings_ok := update_match_settings({
 		"mode": PaintballMatchConfig.MODE_FFA,
-		# The one-click practice path must open in the bright, single-level yard.
-		# The warehouse is intentionally denser and its perimeter FFA spawn can
-		# read like an underground corner to somebody learning the controls.
-		"map": PaintballMatchConfig.MAP_PRACTICE_ARENA,
+		"map": map_id,
 		"bot_count": bot_count,
 		"bot_difficulty": difficulty,
 		"time_limit_seconds": 360,

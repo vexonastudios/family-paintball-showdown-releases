@@ -417,6 +417,7 @@ func _refresh_walkthrough_copy() -> void:
 		"Open %s privately with no bots or time limit. Walk, jump, crouch, and explore."
 		% map_name
 	)
+	practice_bots_button.tooltip_text = "Play a private Free-for-All against three Easy bots in %s." % map_name
 
 
 func _selected_walkthrough_map() -> String:
@@ -446,8 +447,10 @@ func _on_walkthrough_pressed() -> void:
 
 func _on_practice_bots_pressed() -> void:
 	var player_name := _persist_player_name()
+	var map_id := _selected_walkthrough_map()
+	var map_name := PaintballMatchConfig.map_display_name(map_id)
 	_set_busy(true)
-	_set_status("Opening the Practice Arena with three Easy bots...")
+	_set_status("Opening %s with three Easy bots..." % map_name)
 	if _network == null or not _network.has_method(&"start_bot_practice"):
 		_set_busy(false)
 		_set_status("Bot practice is unavailable in this build.", true)
@@ -456,7 +459,8 @@ func _on_practice_bots_pressed() -> void:
 		&"start_bot_practice",
 		player_name,
 		3,
-		PaintballMatchConfig.BOT_DIFFICULTY_EASY
+		PaintballMatchConfig.BOT_DIFFICULTY_EASY,
+		map_id
 	))
 	if result != OK:
 		_set_busy(false)

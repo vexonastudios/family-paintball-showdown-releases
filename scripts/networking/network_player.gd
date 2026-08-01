@@ -298,8 +298,10 @@ func receive_paintball_hit(
 
 
 func _collect_local_input() -> void:
-	if not input_enabled or is_out or not competition_enabled \
-			or (Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless"):
+	# Keyboard and controller movement must never depend on Windows granting
+	# relative mouse capture. A click can recapture mouse-look, but losing focus
+	# must not strand a player with every movement vector forced to zero.
+	if not input_enabled or is_out or not competition_enabled:
 		_local_move = Vector2.ZERO
 		_local_sprint = false
 		_local_aiming = false

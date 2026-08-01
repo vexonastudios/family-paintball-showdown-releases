@@ -71,18 +71,26 @@ func _run() -> void:
 		network.call(&"leave_session", false)
 		await process_frame
 
-	var practice_error := int(network.call(
-		&"start_bot_practice",
-		"Coach",
-		3,
-		PaintballMatchConfig.BOT_DIFFICULTY_EASY
-	))
-	_check(practice_error == OK, "One action starts private practice against three bots")
+	var practice_menu := MENU_SCENE.instantiate()
+	root.add_child(practice_menu)
+	await process_frame
+	var practice_map_option := practice_menu.get_node("%WalkthroughMapOption") as OptionButton
+	practice_map_option.select(PaintballMatchConfig.map_ids().find(PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE))
+	practice_menu.call(&"_on_walkthrough_map_selected", practice_map_option.selected)
+	_check(
+		(practice_menu.get_node("%PracticeBotsButton") as Button).tooltip_text.contains("Splashworks Warehouse"),
+		"Main menu makes the selected bot-practice arena explicit"
+	)
+	practice_menu.call(&"_on_practice_bots_pressed")
+	await process_frame
+	_check(int(network.get("state")) == 3, "One menu action starts private practice against three bots")
+	practice_menu.queue_free()
+	await process_frame
 	var practice_server := network.get("server_info") as Dictionary
 	var practice_settings := practice_server.get("match_settings", {}) as Dictionary
 	_check(bool(practice_server.get("local_practice", false)), "Bot practice is marked local-only and never needs LAN discovery")
 	_check(str(practice_settings.get("mode", "")) == PaintballMatchConfig.MODE_FFA, "Bot practice uses an immediately readable Free-for-All")
-	_check(str(practice_settings.get("map", "")) == PaintballMatchConfig.MAP_PRACTICE_ARENA, "One-click bot practice uses the bright single-level training arena")
+	_check(str(practice_settings.get("map", "")) == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE, "Bot practice honors the arena selected on the main menu")
 	_check(int(practice_settings.get("bot_count", 0)) == 3, "Bot practice creates the promised three opponents")
 	_check(bool(practice_settings.get("infinite_paintballs", false)), "Bot practice removes refill-supply pressure")
 	var practice_match := MATCH_SCENE.instantiate() as MultiplayerPractice
@@ -93,14 +101,22 @@ func _run() -> void:
 	_check(practice_player != null, "Bot practice creates the local playable body")
 	if practice_player != null:
 		_check(practice_player.camera.global_position.y > 0.8, "Bot-practice camera starts clearly above the arena floor")
+		for activation_frame in 240:
+			if practice_player.competition_enabled:
+				break
+			await physics_frame
+		_check(practice_player.competition_enabled, "Bot-practice input unlocks when the round begins")
 		var practice_start := practice_player.global_position
-		for movement_step in 8:
-			practice_player.call(&"_simulate_movement", 0.06, Vector2(0.0, -1.0), false, false, false)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Input.action_press(&"move_forward")
+		for movement_step in 30:
+			await physics_frame
+		Input.action_release(&"move_forward")
 		var practice_distance := Vector2(
 			practice_player.global_position.x - practice_start.x,
 			practice_player.global_position.z - practice_start.z
 		).length()
-		_check(practice_distance > 0.35, "Bot-practice spawn has a clear playable route into the arena")
+		_check(practice_distance > 0.35, "Real forward input moves even when relative mouse capture is unavailable")
 	practice_match.queue_free()
 	await process_frame
 	network.call(&"leave_session", false)
