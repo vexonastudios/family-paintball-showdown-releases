@@ -105,6 +105,20 @@ func _run() -> void:
 		)
 		_check(local_scoreboard.contains("<YOU>"), "Scoreboard explicitly marks the player on this PC")
 		_check(local_scoreboard.contains("<YOU> = This PC"), "Scoreboard explains its local-player marker")
+		match_scene.hud.show_match_results({
+			"title": "Match Over",
+			"winner": "Red Team wins the match!",
+			"final_scores": {"Red Team": 12, "Blue Team": 9},
+			"awards": {
+				"most_accurate": "Coach",
+				"most_tags": "Splash Bot",
+				"best_teamwork": "Red Team",
+			},
+		}, true)
+		_check(match_scene.hud.personal_summary_label.text.begins_with("YOUR MATCH"), "Results include a clear local performance summary")
+		_check(match_scene.hud.most_accurate_label.text.contains("YOU"), "Results explicitly recognize the local player in awards")
+		_check(match_scene.hud.winner_label.get_theme_color(&"font_color").is_equal_approx(Color("ff7180")), "Winner reveal uses the winning team's visual identity")
+		match_scene.hud.hide_match_results()
 		match_scene.hud.set_spawn_protection(true, 2.4)
 		_check(
 			match_scene.hud.spawn_protection_panel.visible

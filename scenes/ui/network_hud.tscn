@@ -632,6 +632,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="ResultsPanel" type="PanelContainer" parent="Root/ResultsOverlay/Center"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(960, 590)
 layout_mode = 2
 theme_override_styles/panel = SubResource("Style_panel")
@@ -668,6 +669,28 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.97, 1, 1)
 theme_override_font_sizes/font_size = 23
 text = "RED  30   |   BLUE  24"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PersonalSummaryPanel" type="PanelContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/PersonalSummaryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 9
+
+[node name="PersonalSummaryLabel" type="Label" parent="Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/PersonalSummaryPanel/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "YOUR MATCH  •  6 TAGS  •  42% ACCURACY  •  TAGGED 3 TIMES"
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -822,7 +845,7 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.82, 0.94, 1)
 theme_override_font_sizes/font_size = 18
-text = "Waiting for the host to choose what comes next..."
+text = "HOST IS CHOOSING REMATCH OR LOBBY"
 horizontal_alignment = 1
 
 [node name="FeedbackTimer" type="Timer" parent="."]

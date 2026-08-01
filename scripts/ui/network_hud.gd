@@ -33,6 +33,7 @@ var _notification_priority: int = -1
 var _notification_queue: Array[Dictionary] = []
 var _notification_tween: Tween = null
 var _last_near_miss_msec: int = -1000
+var _results_tween: Tween = null
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
@@ -79,9 +80,12 @@ var _last_near_miss_msec: int = -1000
 @onready var leave_button: Button = $Root/LocalMenu/Center/MenuPanel/Margin/VBox/LeaveButton
 @onready var settings_panel: PaintballSettingsPanel = %SettingsPanel
 @onready var results_overlay: ColorRect = $Root/ResultsOverlay
+@onready var results_panel: PanelContainer = %ResultsPanel
 @onready var results_title_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/ResultsTitleLabel
 @onready var winner_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/WinnerLabel
 @onready var final_scores_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/FinalScoresLabel
+@onready var personal_summary_panel: PanelContainer = %PersonalSummaryPanel
+@onready var personal_summary_label: Label = %PersonalSummaryLabel
 @onready var most_accurate_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostAccurateCard/Margin/VBox/Value
 @onready var most_tags_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/MostTagsCard/Margin/VBox/Value
 @onready var best_teamwork_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/Awards/BestTeamworkCard/Margin/VBox/Value
@@ -350,22 +354,27 @@ func show_match_results(results: Dictionary, host_controls: bool) -> void:
 	var is_match_over := results_title_label.text.contains("MATCH OVER")
 	var winner := str(results.get("winner", "Great round!"))
 	winner_label.text = PaintballMatchHUDFormatter.winner(winner)
-	final_scores_label.text = PaintballMatchHUDFormatter.final_scores(results.get("final_scores", {}))
+	var final_scores: Variant = results.get("final_scores", {})
+	final_scores_label.text = PaintballMatchHUDFormatter.final_scores(final_scores)
+	_style_winner(winner_label.text)
+	_update_personal_result_summary()
 	var awards_variant: Variant = results.get("awards", {})
 	var awards: Dictionary = awards_variant if awards_variant is Dictionary else {}
 	most_accurate_label.text = PaintballMatchHUDFormatter.award_value(awards.get("most_accurate", results.get("most_accurate", "Great aiming all around")))
 	most_tags_label.text = PaintballMatchHUDFormatter.award_value(awards.get("most_tags", results.get("most_tags", "Everyone contributed")))
 	best_teamwork_label.text = PaintballMatchHUDFormatter.award_value(awards.get("best_teamwork", results.get("best_teamwork", "Great teamwork")))
+	_highlight_local_awards()
 	result_host_actions.visible = host_controls
 	rematch_button.visible = is_match_over
 	next_round_button.visible = not is_match_over
 	result_waiting_label.visible = not host_controls
-	result_waiting_label.text = "Waiting for the host to choose what comes next..."
+	result_waiting_label.text = "HOST IS CHOOSING REMATCH OR LOBBY"
 	_set_results_buttons_enabled(host_controls)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if host_controls:
 		(rematch_button if is_match_over else next_round_button).grab_focus()
+	_play_results_reveal(final_scores)
 	menu_open_changed.emit(true)
 
 
@@ -373,6 +382,8 @@ func hide_match_results() -> void:
 	if not _results_open:
 		return
 	_results_open = false
+	if _results_tween != null and _results_tween.is_valid():
+		_results_tween.kill()
 	results_overlay.visible = false
 	crosshair.visible = not out_overlay.visible
 	_set_results_buttons_enabled(true)
@@ -543,6 +554,60 @@ func _set_results_buttons_enabled(enabled: bool) -> void:
 	rematch_button.disabled = not enabled
 	next_round_button.disabled = not enabled
 	return_lobby_button.disabled = not enabled
+
+
+func _update_personal_result_summary() -> void:
+	var local_id := multiplayer.get_unique_id()
+	var stats_variant: Variant = _stats.get(local_id, {})
+	var stats: Dictionary = stats_variant if stats_variant is Dictionary else {}
+	var tags := maxi(0, int(stats.get("tags", 0)))
+	var shots := maxi(0, int(stats.get("shots", 0)))
+	var hits := maxi(0, int(stats.get("hits", 0)))
+	var tagged := maxi(0, int(stats.get("times_tagged", 0)))
+	var accuracy := 0 if shots <= 0 else clampi(int(round(float(hits) / float(shots) * 100.0)), 0, 100)
+	personal_summary_label.text = "YOUR MATCH  •  %d TAGS  •  %d%% ACCURACY  •  TAGGED %d TIMES" % [tags, accuracy, tagged]
+
+
+func _style_winner(winner_text: String) -> void:
+	var normalized := winner_text.to_lower()
+	var winner_color := Color("ffd45e")
+	if normalized.contains("red"):
+		winner_color = Color("ff7180")
+	elif normalized.contains("blue"):
+		winner_color = Color("65c7ff")
+	elif normalized.contains("draw") or normalized.contains("great round"):
+		winner_color = Color("a6eac6")
+	winner_label.add_theme_color_override(&"font_color", winner_color)
+
+
+func _highlight_local_awards() -> void:
+	var local_id := multiplayer.get_unique_id()
+	var profile_variant: Variant = _players.get(local_id, {})
+	var profile: Dictionary = profile_variant if profile_variant is Dictionary else {}
+	var local_name := str(profile.get("name", "")).strip_edges()
+	for label in [most_accurate_label, most_tags_label, best_teamwork_label]:
+		label.remove_theme_color_override(&"font_color")
+		if not local_name.is_empty() and label.text.to_lower().contains(local_name.to_lower()):
+			label.text += "\n★  YOU"
+			label.add_theme_color_override(&"font_color", Color("fff08a"))
+
+
+func _play_results_reveal(final_scores: Variant) -> void:
+	results_panel.modulate = Color.WHITE
+	results_panel.scale = Vector2.ONE
+	results_panel.pivot_offset = results_panel.size * 0.5
+	if DisplayServer.get_name() == "headless":
+		return
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("reduce_motion")):
+		return
+	if _results_tween != null and _results_tween.is_valid():
+		_results_tween.kill()
+	results_panel.modulate = Color(1, 1, 1, 0)
+	results_panel.scale = Vector2(0.97, 0.97)
+	_results_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_results_tween.tween_property(results_panel, "modulate", Color.WHITE, 0.24)
+	_results_tween.tween_property(results_panel, "scale", Vector2.ONE, 0.28)
 
 
 func _on_rematch_pressed() -> void:
