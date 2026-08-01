@@ -24,10 +24,12 @@ func _run() -> void:
 	await process_frame
 	var walkthrough_option := menu.get_node("%WalkthroughMapOption") as OptionButton
 	var walkthrough_button := menu.get_node("%WalkthroughButton") as Button
+	var learn_to_play_button := menu.get_node("%LearnToPlayButton") as Button
 	var connection_help_button := menu.get_node("%ConnectionHelpButton") as Button
 	var connection_help_overlay := menu.get_node("%ConnectionHelpOverlay") as Control
 	_check(walkthrough_option.item_count == PaintballMatchConfig.map_ids().size(), "Main menu lists every walkthrough arena")
 	_check(walkthrough_button.text == "WALK THROUGH MAP", "Main menu exposes a clear walkthrough action")
+	_check(learn_to_play_button.text == "LEARN TO PLAY", "Main menu restores a clear guided-training entry point")
 	_check(connection_help_button.text == "CONNECTION HELP", "Main menu exposes connection help without entering a lobby")
 	menu.call(&"_open_connection_help")
 	var diagnostic_text := str((menu.get_node("%ConnectionDiagnosticsLabel") as Label).text)

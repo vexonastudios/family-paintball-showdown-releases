@@ -209,6 +209,34 @@ theme_override_font_sizes/font_size = 31
 text = "TAGGED!"
 horizontal_alignment = 1
 
+[node name="TutorialPanel" type="PanelContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -285.0
+offset_top = 82.0
+offset_right = 285.0
+offset_bottom = 146.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("Style_instruction")
+
+[node name="Margin" type="MarginContainer" parent="Root/TutorialPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="TutorialText" type="Label" parent="Root/TutorialPanel/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "STEP 1 OF 7  •  MOVE WITH W A S D\nF1 skips guidance — you can keep practicing."
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="InstructionPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchor_left = 0.0

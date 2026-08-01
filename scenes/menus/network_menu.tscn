@@ -251,7 +251,7 @@ theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 9
+theme_override_constants/separation = 5
 
 [node name="Eyebrow" type="Label" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 layout_mode = 2
@@ -271,7 +271,7 @@ theme_override_constants/separation = 8
 
 [node name="HostPageButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "HOST A LAN MATCH"
@@ -280,12 +280,21 @@ tooltip_text = "This computer becomes the host for your home network."
 
 [node name="FindPageButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "FIND A LAN MATCH"
 alignment = 0
 tooltip_text = "Automatically look for games on this home network."
+
+[node name="LearnToPlayButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "LEARN TO PLAY"
+alignment = 0
+tooltip_text = "Learn movement, aiming, refilling, crouching, and tagging in a private practice yard."
 
 [node name="PracticeRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
 layout_mode = 2
@@ -293,14 +302,14 @@ theme_override_constants/separation = 8
 
 [node name="WalkthroughMapOption" type="OptionButton" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Choose any finished arena to explore privately."
 
 [node name="WalkthroughButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "WALK THROUGH MAP"
@@ -309,7 +318,7 @@ tooltip_text = "Open the selected arena privately with no bots or time limit."
 
 [node name="PracticeBotsButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "PRACTICE VS 3 BOTS"

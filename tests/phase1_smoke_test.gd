@@ -43,6 +43,8 @@ func _run() -> void:
 	_check(game.player.camera != null and game.player.camera.current, "First-person camera is current")
 	_check(game.player.marker.muzzle != null, "Marker has a muzzle")
 	_check(game.hud != null, "HUD is present")
+	_check(game.hud.tutorial_panel.visible, "Guided training starts with a visible non-blocking prompt")
+	_check(game.hud.tutorial_text.text.contains("STEP 1 OF 7"), "Guided training begins with movement")
 	_check(AudioServer.get_bus_index(&"Effects") >= 0, "Dedicated Effects audio bus is available")
 	_check(game.player.marker.action_audio.bus == &"Effects", "Marker audio uses the Effects bus")
 	_check(game.projectile_pool.get_pool_size() == 40, "Projectile pool is fixed at 40")

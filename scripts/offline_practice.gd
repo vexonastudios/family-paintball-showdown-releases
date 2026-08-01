@@ -5,6 +5,22 @@ extends Node3D
 
 var tag_count: int = 0
 var shots_fired: int = 0
+var tutorial_active: bool = true
+
+const TUTORIAL_STEPS := [
+	["move", "MOVE WITH W A S D"],
+	["look", "LOOK AROUND WITH THE MOUSE"],
+	["fire", "LAUNCH A PAINTBALL WITH LEFT MOUSE"],
+	["aim", "HOLD RIGHT MOUSE TO AIM"],
+	["crouch", "PRESS C OR CTRL TO CROUCH"],
+	["reload", "PRESS R TO REFILL THE HOPPER"],
+	["tag", "TAG ONE OF THE COLORFUL TARGETS"],
+]
+
+var _tutorial_progress: Dictionary = {}
+var _tutorial_spawn_position := Vector3.ZERO
+var _tutorial_start_yaw: float = 0.0
+var _tutorial_skipped: bool = false
 
 @onready var arena: PracticeArena = $PracticeArena
 @onready var projectile_pool: PaintballProjectilePool = $ProjectilePool
@@ -27,6 +43,25 @@ func _ready() -> void:
 	hud.quit_requested.connect(_return_to_main_menu)
 	player.marker.configure(projectile_pool, player.camera, player, Color("29b6f6"))
 	hud.set_tag_total(tag_count, shots_fired)
+	_start_tutorial()
+
+
+func _process(_delta: float) -> void:
+	if Input.is_key_pressed(KEY_F1) and tutorial_active:
+		tutorial_active = false
+		_tutorial_skipped = true
+		hud.hide_tutorial()
+		return
+	if not tutorial_active:
+		return
+	if player.global_position.distance_to(_tutorial_spawn_position) >= 1.25:
+		_mark_tutorial_action("move")
+	if absf(wrapf(player.rotation.y - _tutorial_start_yaw, -PI, PI)) >= 0.12:
+		_mark_tutorial_action("look")
+	if Input.is_action_pressed(&"aim"):
+		_mark_tutorial_action("aim")
+	if player.is_crouching:
+		_mark_tutorial_action("crouch")
 
 
 func restart_practice() -> void:
@@ -41,6 +76,8 @@ func restart_practice() -> void:
 	player.marker.restart_full_ammo()
 	hud.reset_display()
 	hud.set_ammo(player.marker.ammo_in_hopper, player.marker.reserve_ammo)
+	if not _tutorial_skipped:
+		_start_tutorial()
 
 
 func _on_paintball_impact(
@@ -58,15 +95,18 @@ func _on_paintball_impact(
 		tag_count += 1
 		hud.set_tag_total(tag_count, shots_fired)
 		hud.show_tag(paint_color)
+		_mark_tutorial_action("tag")
 
 
 func _on_marker_fired() -> void:
 	shots_fired += 1
 	hud.record_shot(shots_fired, tag_count)
+	_mark_tutorial_action("fire")
 
 
 func _on_reload_started(duration: float) -> void:
 	hud.set_reloading(true, duration)
+	_mark_tutorial_action("reload")
 
 
 func _on_reload_finished() -> void:
@@ -79,3 +119,28 @@ func _return_to_main_menu() -> void:
 		network.call(&"leave_session", true, "")
 	else:
 		get_tree().change_scene_to_file("res://scenes/menus/network_menu.tscn")
+
+
+func _start_tutorial() -> void:
+	tutorial_active = true
+	_tutorial_progress.clear()
+	_tutorial_spawn_position = player.global_position
+	_tutorial_start_yaw = player.rotation.y
+	_refresh_tutorial_prompt()
+
+
+func _mark_tutorial_action(action: String) -> void:
+	if not tutorial_active or bool(_tutorial_progress.get(action, false)):
+		return
+	_tutorial_progress[action] = true
+	_refresh_tutorial_prompt()
+
+
+func _refresh_tutorial_prompt() -> void:
+	for index in TUTORIAL_STEPS.size():
+		var step: Array = TUTORIAL_STEPS[index]
+		if not bool(_tutorial_progress.get(str(step[0]), false)):
+			hud.show_tutorial_step(index + 1, TUTORIAL_STEPS.size(), str(step[1]))
+			return
+	tutorial_active = false
+	hud.show_tutorial_complete()

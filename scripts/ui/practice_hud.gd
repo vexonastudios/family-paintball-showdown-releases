@@ -17,6 +17,8 @@ var _shots_fired: int = 0
 @onready var crosshair: Control = $Root/Crosshair
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
 @onready var feedback_timer: Timer = $FeedbackTimer
+@onready var tutorial_panel: PanelContainer = %TutorialPanel
+@onready var tutorial_text: Label = %TutorialText
 @onready var stats_overlay: PanelContainer = $Root/StatsOverlay
 @onready var stats_text: Label = $Root/StatsOverlay/Margin/StatsText
 @onready var pause_overlay: ColorRect = $Root/PauseOverlay
@@ -34,6 +36,7 @@ func _ready() -> void:
 	stats_overlay.visible = false
 	pause_overlay.visible = false
 	reload_label.visible = false
+	tutorial_panel.visible = false
 	feedback_timer.timeout.connect(_on_feedback_timer_timeout)
 	resume_button.pressed.connect(_resume_game)
 	restart_button.pressed.connect(_restart_practice)
@@ -60,6 +63,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause") and not event.is_echo():
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
+
+
+func show_tutorial_step(step_number: int, total_steps: int, instruction: String) -> void:
+	tutorial_panel.visible = true
+	tutorial_text.text = "STEP %d OF %d  •  %s\nF1 skips guidance — you can keep practicing." % [
+		step_number,
+		total_steps,
+		instruction,
+	]
+
+
+func show_tutorial_complete() -> void:
+	tutorial_panel.visible = true
+	tutorial_text.text = "TRAINING COMPLETE!  •  YOU'RE READY TO MAKE A SPLASH\nKeep practicing, or press Escape to return and try Practice vs 3 Bots."
+
+
+func hide_tutorial() -> void:
+	tutorial_panel.visible = false
 
 
 func set_ammo(current: int, reserve: int) -> void:

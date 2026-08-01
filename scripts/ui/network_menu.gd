@@ -46,6 +46,7 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var walkthrough_map_option: OptionButton = %WalkthroughMapOption
 @onready var walkthrough_button: Button = %WalkthroughButton
 @onready var practice_bots_button: Button = %PracticeBotsButton
+@onready var learn_to_play_button: Button = %LearnToPlayButton
 @onready var host_page_button: Button = %HostPageButton
 @onready var find_page_button: Button = %FindPageButton
 @onready var ip_edit: LineEdit = %IpEdit
@@ -153,6 +154,7 @@ func _connect_controls() -> void:
 	walkthrough_button.pressed.connect(_on_walkthrough_pressed)
 	walkthrough_map_option.item_selected.connect(_on_walkthrough_map_selected)
 	practice_bots_button.pressed.connect(_on_practice_bots_pressed)
+	learn_to_play_button.pressed.connect(_on_learn_to_play_pressed)
 	host_page_button.pressed.connect(_on_open_host_pressed)
 	find_page_button.pressed.connect(_on_find_pressed)
 	join_ip_button.pressed.connect(_on_join_ip_pressed)
@@ -229,6 +231,12 @@ func _load_saved_values() -> void:
 
 func _on_settings_pressed() -> void:
 	settings_panel.open(settings_button)
+
+
+func _on_learn_to_play_pressed() -> void:
+	if _network != null and _network.has_method(&"leave_session"):
+		_network.call(&"leave_session", false, "")
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func _on_settings_closed() -> void:
