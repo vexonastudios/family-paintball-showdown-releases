@@ -22,7 +22,9 @@ enum SessionState {
 
 const GAME_PORT := 27840
 const MAX_SUPPORTED_PLAYERS := 12
-const NETWORK_PROTOCOL := 3
+const NETWORK_PROTOCOL := 5
+const BUILD_VERSION := "0.6.0-dev"
+const RECONNECT_GRACE_MSEC := 30_000
 const ENET_CHANNELS := 3
 const MENU_SCENE := "res://scenes/menus/network_menu.tscn"
 const NETWORK_PRACTICE_SCENE := "res://scenes/networking/multiplayer_practice.tscn"
@@ -44,6 +46,7 @@ var _pending_address: String = ""
 var _max_total_players: int = MAX_SUPPORTED_PLAYERS
 var _pending_peer_registrations: Dictionary = {}
 var _pending_rejected_peers: Dictionary = {}
+var _reconnect_reservations: Dictionary = {}
 var _match_load_barrier := PaintballMatchLoadBarrier.new()
 var _transport_generation: int = 0
 var _connection_timer: Timer
@@ -79,12 +82,18 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
 
-func host_game(player_name: String, requested_server_name: String, maximum_players: int = 12) -> Error:
+func host_game(
+		player_name: String,
+		requested_server_name: String,
+		maximum_players: int = 12,
+		local_only: bool = false,
+		persist_preferences: bool = true
+	) -> Error:
 	_shutdown_transport()
 	last_error = ""
 	_max_total_players = clampi(maximum_players, 2, MAX_SUPPORTED_PLAYERS)
 	var new_peer := ENetMultiplayerPeer.new()
-	new_peer.set_bind_ip("0.0.0.0")
+	new_peer.set_bind_ip("127.0.0.1" if local_only else "0.0.0.0")
 	# One extra transport slot lets the application return a friendly full-lobby
 	# reason instead of failing silently at the ENet handshake.
 	var create_error := new_peer.create_server(GAME_PORT, MAX_SUPPORTED_PLAYERS, ENET_CHANNELS)
@@ -99,9 +108,9 @@ func host_game(player_name: String, requested_server_name: String, maximum_playe
 	var clean_server_name := requested_server_name.strip_edges().left(32)
 	if clean_server_name.is_empty():
 		clean_server_name = "%s's Paintball Game" % clean_name
-	players = {
-		1: PaintballLobbyRoster.make_profile(clean_name, _local_profile_preferences("29b6f6"), NETWORK_PROTOCOL),
-	}
+	var host_preferences := _local_profile_preferences("29b6f6")
+	host_preferences["ready"] = true
+	players = {1: PaintballLobbyRoster.make_profile(clean_name, host_preferences, NETWORK_PROTOCOL)}
 	network_stats = {
 		1: _empty_stats(),
 	}
@@ -112,23 +121,30 @@ func host_game(player_name: String, requested_server_name: String, maximum_playe
 		"port": GAME_PORT,
 		"max_players": _max_total_players,
 		"mode": PaintballMatchConfig.mode_display_name(initial_settings["mode"]),
-		"map": PaintballMatchConfig.map_display_name(initial_settings.get("map", PaintballMatchConfig.MAP_PRACTICE_ARENA)),
+		"map": PaintballMatchConfig.map_display_name(initial_settings.get("map", PaintballMatchConfig.DEFAULT_MAP)),
 		"match_settings": initial_settings,
 		"protocol": NETWORK_PROTOCOL,
+		"build_version": BUILD_VERSION,
 		"in_match": false,
 		"local_ip": get_primary_local_ipv4(),
 		"session_id": "%s-%d" % [get_primary_local_ipv4(), Time.get_ticks_msec()],
+		"local_practice": local_only,
 	}
+	_sync_bot_roster()
 	_ensure_balanced_teams()
-	_save_host_preferences(clean_name, clean_server_name, _max_total_players)
-	var discovery_error := _lan_discovery.start_broadcast(_build_discovery_payload())
-	if discovery_error == OK:
-		connection_status_changed.emit("Hosting on %s:%d" % [server_info["local_ip"], GAME_PORT])
+	if persist_preferences:
+		_save_host_preferences(clean_name, clean_server_name, _max_total_players)
+	if local_only:
+		connection_status_changed.emit("Starting private practice...")
 	else:
-		connection_status_changed.emit(
-			"Hosting on %s:%d. Automatic LAN search is unavailable, so join using this IP."
-			% [server_info["local_ip"], GAME_PORT]
-		)
+		var discovery_error := _lan_discovery.start_broadcast(_build_discovery_payload())
+		if discovery_error == OK:
+			connection_status_changed.emit("Hosting on %s:%d" % [server_info["local_ip"], GAME_PORT])
+		else:
+			connection_status_changed.emit(
+				"Hosting on %s:%d. Automatic LAN search is unavailable, so join using this IP."
+				% [server_info["local_ip"], GAME_PORT]
+			)
 	_emit_lobby()
 	return OK
 
@@ -142,6 +158,7 @@ func join_game(address: String, player_name: String) -> Error:
 	_pending_profile = {
 		"name": PaintballLobbyRoster.clean_player_name(player_name),
 		"protocol": NETWORK_PROTOCOL,
+		"build_version": BUILD_VERSION,
 	}
 	_pending_profile.merge(_local_profile_preferences(DEFAULT_APPEARANCE_COLOR), true)
 	_pending_address = clean_address
@@ -177,8 +194,86 @@ func open_offline_practice() -> void:
 		get_tree().call_deferred(&"change_scene_to_file", OFFLINE_PRACTICE_SCENE)
 
 
+func start_bot_practice(
+		player_name: String,
+		requested_bot_count: int = 3,
+		difficulty: String = PaintballMatchConfig.BOT_DIFFICULTY_EASY
+	) -> Error:
+	var bot_count := clampi(requested_bot_count, 1, MAX_SUPPORTED_PLAYERS - 1)
+	var host_error := host_game(
+		player_name,
+		"Private Bot Practice",
+		bot_count + 1,
+		true,
+		false
+	)
+	if host_error != OK:
+		return host_error
+	var settings_ok := update_match_settings({
+		"mode": PaintballMatchConfig.MODE_FFA,
+		"map": PaintballMatchConfig.DEFAULT_MAP,
+		"bot_count": bot_count,
+		"bot_difficulty": difficulty,
+		"time_limit_seconds": 360,
+		"score_limit": 15,
+		"respawn_delay": 2.0,
+		"infinite_paintballs": true,
+		"friendly_fire": false,
+		"round_count": 1,
+		"spawn_invulnerability": true,
+		"spawn_invulnerability_seconds": 2.5,
+		"countdown_seconds": 3.0,
+		"family_heights": true,
+	}, false)
+	if not settings_ok or not start_match():
+		_shutdown_transport()
+		return ERR_CANT_CREATE
+	return OK
+
+
+func start_map_walkthrough(player_name: String, requested_map: Variant) -> Error:
+	## Launches the real authoritative arena locally with one human, no bots,
+	## no LAN advertisement, and no ticking match clock. This keeps a map tour
+	## representative of the actual game without turning it into a second map
+	## loading or movement implementation.
+	var map_id := PaintballMatchConfig.normalize_map_id(requested_map)
+	var map_name := PaintballMatchConfig.map_display_name(map_id)
+	var host_error := host_game(
+		player_name,
+		"%s Walkthrough" % map_name,
+		2,
+		true,
+		false
+	)
+	if host_error != OK:
+		return host_error
+	server_info["map_walkthrough"] = true
+	var settings_ok := update_match_settings({
+		"mode": PaintballMatchConfig.MODE_FFA,
+		"map": map_id,
+		"bot_count": 0,
+		"time_limit_seconds": 1800,
+		"score_limit": 100,
+		"respawn_delay": 1.0,
+		"infinite_paintballs": true,
+		"friendly_fire": false,
+		"round_count": 1,
+		"spawn_invulnerability": false,
+		"countdown_seconds": 0.0,
+		"family_heights": true,
+	}, false)
+	if not settings_ok or not start_match():
+		_shutdown_transport()
+		return ERR_CANT_CREATE
+	connection_status_changed.emit("Opening %s for a private walkthrough..." % map_name)
+	return OK
+
+
 func start_match() -> bool:
 	if not multiplayer.is_server() or state != SessionState.LOBBY:
+		return false
+	if not PaintballLobbyRoster.all_humans_ready(players):
+		connection_status_changed.emit("Everyone must choose Ready before the match can start.")
 		return false
 	var match_epoch := int(Time.get_ticks_msec() & 0x7fffffff)
 	_match_load_barrier.reset(match_epoch)
@@ -195,7 +290,7 @@ func start_match() -> bool:
 	return true
 
 
-func update_match_settings(changes: Dictionary) -> bool:
+func update_match_settings(changes: Dictionary, persist_preferences: bool = true) -> bool:
 	## Host-only lobby mutation. Clients receive the sanitized dictionary through
 	## the normal reliable lobby snapshot and never decide match rules locally.
 	if not multiplayer.is_server() or state != SessionState.LOBBY:
@@ -204,13 +299,18 @@ func update_match_settings(changes: Dictionary) -> bool:
 	var merged := current.duplicate(true)
 	merged.merge(changes, true)
 	var sanitized := PaintballMatchConfig.sanitize_lobby_settings(merged)
+	var settings_changed := sanitized != current
 	server_info["match_settings"] = sanitized
 	server_info["mode"] = PaintballMatchConfig.mode_display_name(sanitized["mode"])
 	server_info["map"] = PaintballMatchConfig.map_display_name(sanitized["map"])
+	_sync_bot_roster()
 	_ensure_balanced_teams()
-	var save_data := get_node_or_null("/root/SaveDataManager")
-	if save_data != null and save_data.has_method(&"set_host_match_settings"):
-		save_data.call(&"set_host_match_settings", sanitized)
+	if settings_changed:
+		PaintballLobbyRoster.reset_remote_readiness(players)
+	if persist_preferences:
+		var save_data := get_node_or_null("/root/SaveDataManager")
+		if save_data != null and save_data.has_method(&"set_host_match_settings"):
+			save_data.call(&"set_host_match_settings", sanitized)
 	_broadcast_lobby()
 	return true
 
@@ -223,6 +323,35 @@ func request_team_change(peer_id: int, requested_team: String) -> bool:
 	var settings := server_info.get("match_settings", PaintballMatchConfig.default_lobby_settings()) as Dictionary
 	if not PaintballLobbyRoster.request_team_change(players, peer_id, requested_team, str(settings.get("mode", "team"))):
 		return false
+	PaintballLobbyRoster.reset_remote_readiness(players)
+	_broadcast_lobby()
+	return true
+
+
+func set_local_ready(ready: bool) -> bool:
+	if state != SessionState.LOBBY:
+		return false
+	var local_peer_id := get_local_peer_id()
+	if multiplayer.is_server():
+		if not PaintballLobbyRoster.set_ready(players, local_peer_id, ready):
+			return false
+		_broadcast_lobby()
+		return true
+	_request_ready.rpc_id(1, ready)
+	return true
+
+
+func shuffle_teams() -> bool:
+	if not multiplayer.is_server() or state != SessionState.LOBBY:
+		return false
+	var settings := server_info.get("match_settings", PaintballMatchConfig.default_lobby_settings()) as Dictionary
+	if not PaintballLobbyRoster.shuffle_balanced_teams(
+		players,
+		str(settings.get("mode", PaintballMatchConfig.MODE_TEAM)),
+		int(Time.get_ticks_usec())
+	):
+		return false
+	PaintballLobbyRoster.reset_remote_readiness(players)
 	_broadcast_lobby()
 	return true
 
@@ -250,6 +379,7 @@ func return_to_lobby() -> bool:
 	server_info.erase("match_epoch")
 	_match_load_barrier.reset()
 	match_ready_released = false
+	PaintballLobbyRoster.reset_remote_readiness(players)
 	if is_instance_valid(_match_load_timer):
 		_match_load_timer.stop()
 	for peer_id in get_admitted_remote_peer_ids():
@@ -260,7 +390,10 @@ func return_to_lobby() -> bool:
 
 
 func _process(_delta: float) -> void:
-	if not multiplayer.is_server() or _pending_peer_registrations.is_empty():
+	if not multiplayer.is_server():
+		return
+	_prune_reconnect_reservations()
+	if _pending_peer_registrations.is_empty():
 		return
 	var now := Time.get_ticks_msec()
 	var expired: Array[int] = []
@@ -293,6 +426,14 @@ func stop_lan_search() -> void:
 
 func is_host() -> bool:
 	return state != SessionState.OFFLINE and multiplayer.is_server()
+
+
+func get_network_protocol() -> int:
+	return NETWORK_PROTOCOL
+
+
+func get_build_version() -> String:
+	return BUILD_VERSION
 
 
 func get_local_peer_id() -> int:
@@ -357,27 +498,59 @@ func _request_register(profile: Dictionary) -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	_pending_peer_registrations.erase(sender_id)
 	if int(profile.get("protocol", -1)) != NETWORK_PROTOCOL:
-		_reject_peer(sender_id, "This game uses a different version. Please use the same game build as the host.")
+		_reject_peer(
+			sender_id,
+			"Different game builds cannot play together. Host: %s; this PC: %s."
+			% [BUILD_VERSION, str(profile.get("build_version", "unknown"))]
+		)
 		return
 	if state != SessionState.LOBBY or bool(server_info.get("in_match", false)):
 		_reject_peer(sender_id, "This game has already started. Please wait for the next lobby.")
 		return
+	if players.size() >= _max_total_players:
+		_remove_one_bot()
 	if players.size() >= _max_total_players:
 		_reject_peer(sender_id, "This game is full (%d players)." % _max_total_players)
 		return
 	if players.has(sender_id):
 		_receive_registration.rpc_id(sender_id, players, network_stats, server_info)
 		return
-	var requested_name := PaintballLobbyRoster.clean_player_name(str(profile.get("name", "Player")))
+	var profile_id := PaintballLobbyRoster.sanitize_profile_id(str(profile.get("profile_id", "")))
+	var reservation := _take_reconnect_reservation(profile_id)
+	var requested_name := PaintballLobbyRoster.clean_player_name(str(
+		reservation.get("name", profile.get("name", "Player"))
+	))
 	var unique_name := PaintballLobbyRoster.make_unique_name(players, requested_name)
 	var palette := ["29b6f6", "ff667a", "7ed957", "ffb347", "9b72ff", "f4d35e"]
 	var profile_data := profile.duplicate(true)
 	profile_data["color"] = PaintballLobbyRoster.sanitize_color(str(profile.get("color", palette[players.size() % palette.size()])))
+	profile_data["ready"] = false
+	profile_data["is_bot"] = false
+	profile_data["profile_id"] = profile_id
 	players[sender_id] = PaintballLobbyRoster.make_profile(unique_name, profile_data, NETWORK_PROTOCOL)
-	network_stats[sender_id] = _empty_stats()
+	if not reservation.is_empty():
+		var restored := players[sender_id] as Dictionary
+		restored["team"] = PaintballLobbyRoster.sanitize_team(str(reservation.get("team", "")))
+		restored["preferred_team"] = PaintballLobbyRoster.sanitize_preferred_team(str(
+			reservation.get("preferred_team", PaintballLobbyRoster.TEAM_AUTO)
+		))
+		players[sender_id] = restored
+		network_stats[sender_id] = (reservation.get("stats", _empty_stats()) as Dictionary).duplicate(true)
+	else:
+		network_stats[sender_id] = _empty_stats()
+	_sync_bot_roster()
 	_ensure_balanced_teams()
 	_receive_registration.rpc_id(sender_id, players, network_stats, server_info)
 	_broadcast_lobby()
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _request_ready(ready: bool) -> void:
+	if not multiplayer.is_server() or state != SessionState.LOBBY:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if PaintballLobbyRoster.set_ready(players, sender_id, ready):
+		_broadcast_lobby()
 
 
 @rpc("authority", "call_remote", "reliable", 0)
@@ -490,9 +663,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_pending_rejected_peers.erase(peer_id)
 	_match_load_barrier.remove(peer_id)
 	if players.has(peer_id):
+		if state == SessionState.LOBBY:
+			_store_reconnect_reservation(peer_id)
 		players.erase(peer_id)
 		network_stats.erase(peer_id)
 		if state == SessionState.LOBBY:
+			_sync_bot_roster()
 			_ensure_balanced_teams()
 		player_left.emit(peer_id)
 		_broadcast_lobby()
@@ -591,6 +767,7 @@ func _shutdown_transport() -> void:
 	_pending_address = ""
 	_pending_peer_registrations.clear()
 	_pending_rejected_peers.clear()
+	_reconnect_reservations.clear()
 	_match_load_barrier.reset()
 	match_ready_released = false
 
@@ -633,10 +810,13 @@ func _build_discovery_payload() -> Dictionary:
 		"host_name": str(server_info.get("host_name", "Host")),
 		"port": GAME_PORT,
 		"player_count": players.size(),
+		"human_count": PaintballLobbyRoster.human_count(players),
+		"bot_count": PaintballLobbyRoster.bot_count(players),
 		"max_players": _max_total_players,
 		"mode": str(server_info.get("mode", "LAN Practice")),
-		"map": str(server_info.get("map", "Practice Arena")),
+		"map": str(server_info.get("map", PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE_DISPLAY)),
 		"protocol": NETWORK_PROTOCOL,
+		"build_version": BUILD_VERSION,
 		"in_match": bool(server_info.get("in_match", false)),
 		"session_id": str(server_info.get("session_id", "")),
 	}
@@ -684,6 +864,7 @@ func _local_profile_preferences(fallback_color: String) -> Dictionary:
 		"helmet_style": 0,
 		"height_cm": PaintballFamilyProfile.DEFAULT_HEIGHT_CM,
 		"portrait_png": PackedByteArray(),
+		"profile_id": "",
 	}
 	var save_data := get_node_or_null("/root/SaveDataManager")
 	if save_data == null:
@@ -693,11 +874,89 @@ func _local_profile_preferences(fallback_color: String) -> Dictionary:
 	result["shirt_style"] = int(save_data.get("shirt_style"))
 	result["helmet_style"] = int(save_data.get("helmet_style"))
 	result["height_cm"] = PaintballFamilyProfile.sanitize_height_cm(save_data.get("player_height_cm"))
+	result["profile_id"] = PaintballLobbyRoster.sanitize_profile_id(str(save_data.get("profile_id")))
 	if save_data.has_method(&"get_portrait_bytes"):
 		result["portrait_png"] = PaintballFamilyProfile.sanitize_portrait_bytes(
 			save_data.call(&"get_portrait_bytes")
 		)
 	return result
+
+
+func _sync_bot_roster() -> void:
+	if not multiplayer.is_server() or state != SessionState.LOBBY:
+		return
+	var settings := server_info.get("match_settings", PaintballMatchConfig.default_lobby_settings()) as Dictionary
+	var requested := clampi(int(settings.get("bot_count", 0)), 0, MAX_SUPPORTED_PLAYERS - 1)
+	var difficulty := PaintballMatchConfig.normalize_bot_difficulty(
+		settings.get("bot_difficulty", PaintballMatchConfig.BOT_DIFFICULTY_NORMAL)
+	)
+	var allowed := mini(requested, maxi(0, _max_total_players - PaintballLobbyRoster.human_count(players)))
+	var bot_ids: Array[int] = []
+	for raw_peer_id in players.keys():
+		var peer_id := int(raw_peer_id)
+		if PaintballLobbyRoster.is_bot_profile(players[raw_peer_id] as Dictionary):
+			bot_ids.append(peer_id)
+	bot_ids.sort()
+	while bot_ids.size() > allowed:
+		var remove_id: int = int(bot_ids.pop_back())
+		players.erase(remove_id)
+		network_stats.erase(remove_id)
+	for index in allowed:
+		var bot_id := PaintballLobbyRoster.BOT_PEER_ID_START + index
+		if not players.has(bot_id):
+			players[bot_id] = PaintballLobbyRoster.make_bot_profile(index, difficulty, NETWORK_PROTOCOL)
+			network_stats[bot_id] = _empty_stats()
+		else:
+			var profile := players[bot_id] as Dictionary
+			profile["bot_difficulty"] = difficulty
+			profile["ready"] = true
+			players[bot_id] = profile
+
+
+func _remove_one_bot() -> bool:
+	var bot_ids: Array[int] = []
+	for raw_peer_id in players.keys():
+		if PaintballLobbyRoster.is_bot_profile(players[raw_peer_id] as Dictionary):
+			bot_ids.append(int(raw_peer_id))
+	if bot_ids.is_empty():
+		return false
+	bot_ids.sort()
+	var peer_id: int = int(bot_ids.back())
+	players.erase(peer_id)
+	network_stats.erase(peer_id)
+	return true
+
+
+func _store_reconnect_reservation(peer_id: int) -> void:
+	var profile := players.get(peer_id, {}) as Dictionary
+	var profile_id := PaintballLobbyRoster.sanitize_profile_id(str(profile.get("profile_id", "")))
+	if profile_id.is_empty() or PaintballLobbyRoster.is_bot_profile(profile):
+		return
+	var reservation := profile.duplicate(true)
+	reservation["stats"] = (network_stats.get(peer_id, _empty_stats()) as Dictionary).duplicate(true)
+	reservation["expires_msec"] = Time.get_ticks_msec() + RECONNECT_GRACE_MSEC
+	_reconnect_reservations[profile_id] = reservation
+
+
+func _take_reconnect_reservation(profile_id: String) -> Dictionary:
+	_prune_reconnect_reservations()
+	if profile_id.is_empty() or not _reconnect_reservations.has(profile_id):
+		return {}
+	var result := (_reconnect_reservations[profile_id] as Dictionary).duplicate(true)
+	_reconnect_reservations.erase(profile_id)
+	return result
+
+
+func _prune_reconnect_reservations() -> void:
+	var now := Time.get_ticks_msec()
+	var expired: Array[String] = []
+	for raw_profile_id in _reconnect_reservations.keys():
+		var profile_id := str(raw_profile_id)
+		var reservation := _reconnect_reservations[raw_profile_id] as Dictionary
+		if now >= int(reservation.get("expires_msec", 0)):
+			expired.append(profile_id)
+	for profile_id in expired:
+		_reconnect_reservations.erase(profile_id)
 
 
 func _save_player_name(name_value: String) -> void:

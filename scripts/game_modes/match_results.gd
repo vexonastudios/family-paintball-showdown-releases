@@ -3,6 +3,7 @@ extends RefCounted
 ## Pure winner, scoreboard, and positive-award calculations for match rules.
 
 const TEAM_MODE := 0
+const FREE_FOR_ALL_MODE := 1
 const TEAM_RED := 1
 const TEAM_BLUE := 2
 const TEAM_RED_NAME := "Red"
@@ -10,7 +11,7 @@ const TEAM_BLUE_NAME := "Blue"
 
 
 static func round_winner_ids(settings: Dictionary, team_scores: Dictionary, players: Dictionary) -> Array:
-	if int(settings["mode"]) == TEAM_MODE:
+	if _uses_teams(settings):
 		var red := int(team_scores[TEAM_RED_NAME])
 		var blue := int(team_scores[TEAM_BLUE_NAME])
 		if red == blue:
@@ -32,7 +33,7 @@ static func round_winner_ids(settings: Dictionary, team_scores: Dictionary, play
 static func round_winner_text(settings: Dictionary, players: Dictionary, winners: Array) -> String:
 	if winners.is_empty():
 		return "Round Draw - great playing!"
-	if int(settings["mode"]) == TEAM_MODE:
+	if _uses_teams(settings):
 		return "%s Team wins the round!" % str(winners[0])
 	if winners.size() > 1:
 		return "Round Draw - shared top score!"
@@ -45,7 +46,7 @@ static func match_winner_text(
 		team_round_wins: Dictionary,
 		team_match_scores: Dictionary
 	) -> String:
-	if int(settings["mode"]) == TEAM_MODE:
+	if _uses_teams(settings):
 		var red_wins := int(team_round_wins[TEAM_RED_NAME])
 		var blue_wins := int(team_round_wins[TEAM_BLUE_NAME])
 		if red_wins == blue_wins:
@@ -75,7 +76,7 @@ static func match_winner_text(
 
 
 static func scoreboard(settings: Dictionary, players: Dictionary, team_scores: Dictionary, match_total: bool) -> Dictionary:
-	if int(settings["mode"]) == TEAM_MODE:
+	if _uses_teams(settings):
 		return {
 			"Red Team": int(team_scores[TEAM_RED_NAME]),
 			"Blue Team": int(team_scores[TEAM_BLUE_NAME]),
@@ -112,7 +113,7 @@ static func awards(settings: Dictionary, players: Dictionary) -> Dictionary:
 			elif absf(accuracy - best_accuracy) <= 0.0001:
 				accurate_names.append(player_name)
 	var teamwork := "Every player brought great energy"
-	if int(settings["mode"]) == TEAM_MODE:
+	if _uses_teams(settings):
 		var red_contributors := _team_contributors(players, TEAM_RED)
 		var blue_contributors := _team_contributors(players, TEAM_BLUE)
 		if red_contributors > blue_contributors:
@@ -135,3 +136,7 @@ static func _team_contributors(players: Dictionary, team: int) -> int:
 		if int(state["team"]) == team and int(state["tags"]) > 0:
 			result += 1
 	return result
+
+
+static func _uses_teams(settings: Dictionary) -> bool:
+	return int(settings.get("mode", TEAM_MODE)) != FREE_FOR_ALL_MODE

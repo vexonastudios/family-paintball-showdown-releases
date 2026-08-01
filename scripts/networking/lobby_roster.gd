@@ -10,6 +10,8 @@ const TEAM_RED_COLOR := "ff667a"
 const TEAM_BLUE_COLOR := "29b6f6"
 const DEFAULT_APPEARANCE_COLOR := "7ed957"
 const MAX_NAME_LENGTH := 18
+const BOT_PEER_ID_START := 1000
+const MAX_PROFILE_ID_LENGTH := 64
 
 
 static func make_profile(clean_name: String, preferences: Dictionary, protocol: int) -> Dictionary:
@@ -28,13 +30,32 @@ static func make_profile(clean_name: String, preferences: Dictionary, protocol: 
 		),
 		"portrait_png": portrait,
 		"portrait_id": PaintballFamilyProfile.portrait_id(portrait),
-		"ready": true,
+		"ready": bool(preferences.get("ready", false)),
+		"is_bot": bool(preferences.get("is_bot", false)),
+		"bot_difficulty": PaintballMatchConfig.normalize_bot_difficulty(
+			preferences.get("bot_difficulty", PaintballMatchConfig.BOT_DIFFICULTY_NORMAL)
+		),
+		"profile_id": sanitize_profile_id(str(preferences.get("profile_id", ""))),
 		"protocol": protocol,
 	}
 
 
+static func make_bot_profile(bot_index: int, difficulty: String, protocol: int) -> Dictionary:
+	var palette := ["ff667a", "29b6f6", "7ed957", "ffb347", "9b72ff", "f4d35e"]
+	return make_profile("Paint Pal %d" % (bot_index + 1), {
+		"color": palette[posmod(bot_index, palette.size())],
+		"height_cm": 150 + posmod(bot_index * 7, 31),
+		"shirt_style": posmod(bot_index, 6),
+		"helmet_style": posmod(bot_index + 2, 6),
+		"ready": true,
+		"is_bot": true,
+		"bot_difficulty": difficulty,
+		"profile_id": "bot-%d" % bot_index,
+	}, protocol)
+
+
 static func request_team_change(players: Dictionary, peer_id: int, requested_team: String, mode: String) -> bool:
-	if not players.has(peer_id) or PaintballMatchConfig.normalize_mode(mode) != PaintballMatchConfig.MODE_TEAM:
+	if not players.has(peer_id) or not PaintballMatchConfig.is_team_mode(mode):
 		return false
 	var profile := players[peer_id] as Dictionary
 	if requested_team.strip_edges().to_lower() == "auto":
@@ -71,7 +92,7 @@ static func request_team_change(players: Dictionary, peer_id: int, requested_tea
 
 
 static func ensure_balanced_teams(players: Dictionary, mode: String) -> void:
-	if PaintballMatchConfig.normalize_mode(mode) == PaintballMatchConfig.MODE_FFA:
+	if not PaintballMatchConfig.is_team_mode(mode):
 		for raw_peer_id in players.keys():
 			var solo_profile := players[raw_peer_id] as Dictionary
 			solo_profile["team"] = TEAM_SOLO
@@ -123,8 +144,87 @@ static func ensure_balanced_teams(players: Dictionary, mode: String) -> void:
 	apply_team_visuals(players, mode)
 
 
+static func shuffle_balanced_teams(players: Dictionary, mode: String, seed: int) -> bool:
+	if not PaintballMatchConfig.is_team_mode(mode) or players.size() < 2:
+		return false
+	var ids: Array = players.keys()
+	ids.sort()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for index in range(ids.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var held: Variant = ids[index]
+		ids[index] = ids[swap_index]
+		ids[swap_index] = held
+	for index in ids.size():
+		var profile := players[ids[index]] as Dictionary
+		profile["team"] = TEAM_RED if index % 2 == 0 else TEAM_BLUE
+		profile["preferred_team"] = TEAM_AUTO
+		players[ids[index]] = profile
+	apply_team_visuals(players, mode)
+	return true
+
+
+static func is_bot_profile(profile: Dictionary) -> bool:
+	return bool(profile.get("is_bot", false))
+
+
+static func is_bot_peer_id(peer_id: int) -> bool:
+	return peer_id >= BOT_PEER_ID_START
+
+
+static func human_count(players: Dictionary) -> int:
+	var result := 0
+	for profile_variant in players.values():
+		if not is_bot_profile(profile_variant as Dictionary):
+			result += 1
+	return result
+
+
+static func bot_count(players: Dictionary) -> int:
+	return players.size() - human_count(players)
+
+
+static func all_humans_ready(players: Dictionary) -> bool:
+	if players.is_empty():
+		return false
+	for profile_variant in players.values():
+		var profile := profile_variant as Dictionary
+		if not is_bot_profile(profile) and not bool(profile.get("ready", false)):
+			return false
+	return true
+
+
+static func ready_human_count(players: Dictionary) -> int:
+	var result := 0
+	for profile_variant in players.values():
+		var profile := profile_variant as Dictionary
+		if not is_bot_profile(profile) and bool(profile.get("ready", false)):
+			result += 1
+	return result
+
+
+static func set_ready(players: Dictionary, peer_id: int, ready: bool) -> bool:
+	if not players.has(peer_id):
+		return false
+	var profile := players[peer_id] as Dictionary
+	if is_bot_profile(profile):
+		return false
+	profile["ready"] = ready
+	players[peer_id] = profile
+	return true
+
+
+static func reset_remote_readiness(players: Dictionary) -> void:
+	for raw_peer_id in players.keys():
+		var peer_id := int(raw_peer_id)
+		var profile := players[raw_peer_id] as Dictionary
+		profile["ready"] = true if is_bot_profile(profile) or peer_id == 1 else false
+		players[raw_peer_id] = profile
+
+
 static func apply_team_visuals(players: Dictionary, mode: String) -> void:
-	var team_mode := PaintballMatchConfig.normalize_mode(mode) == PaintballMatchConfig.MODE_TEAM
+	var team_mode := PaintballMatchConfig.is_team_mode(mode)
 	for raw_peer_id in players.keys():
 		var profile := players[raw_peer_id] as Dictionary
 		var team := str(profile.get("team", TEAM_SOLO))
@@ -170,6 +270,14 @@ static func sanitize_color(value: String) -> String:
 	if clean.length() == 6 and clean.is_valid_hex_number():
 		return clean.to_lower()
 	return DEFAULT_APPEARANCE_COLOR
+
+
+static func sanitize_profile_id(value: String) -> String:
+	var clean := ""
+	for character in value.strip_edges().left(MAX_PROFILE_ID_LENGTH):
+		if character.to_lower() in "0123456789abcdef-":
+			clean += character.to_lower()
+	return clean
 
 
 static func clean_player_name(value: String) -> String:

@@ -6,6 +6,7 @@ const MODEL_ROOTS := [
 	"res://assets/models/kenney/nature",
 	"res://assets/models/kenney/factory",
 	"res://assets/models/kenney/characters",
+	"res://assets/models/quaternius/toon_shooter",
 ]
 
 var _failures: Array[String] = []
@@ -34,7 +35,7 @@ func _run() -> void:
 
 func _collect_models(folder: String, output: Array[String]) -> void:
 	for file_name in DirAccess.get_files_at(folder):
-		if file_name.get_extension().to_lower() == "glb":
+		if file_name.get_extension().to_lower() in ["glb", "gltf"]:
 			output.append(folder.path_join(file_name))
 	for directory_name in DirAccess.get_directories_at(folder):
 		_collect_models(folder.path_join(directory_name), output)

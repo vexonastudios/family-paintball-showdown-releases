@@ -15,6 +15,7 @@ const MIN_FIRE_REQUEST_INTERVAL_MSEC := 80
 const VISUAL_FLAG_SPRINTING := 1
 const VISUAL_FLAG_AIMING := 2
 const VISUAL_FLAG_RELOADING := 4
+const TAGGED_CAMERA_STUMBLE := Vector3(0.12, -0.58, 0.1)
 
 var peer_id: int = 1
 var display_name: String = "Player"
@@ -25,6 +26,7 @@ var network_active: bool = false
 var is_out: bool = false
 var spawn_protected: bool = false
 var competition_enabled: bool = true
+var is_bot_controlled: bool = false
 
 var _is_local_player: bool = false
 var _network_age: float = 0.0
@@ -37,6 +39,7 @@ var _last_input_packet_msec: int = 0
 var _last_fire_request_msec: int = 0
 var _last_snapshot_msec: int = 0
 var _connection_warning_active: bool = false
+var _tagged_out_camera_tween: Tween = null
 
 var _local_move: Vector2 = Vector2.ZERO
 var _local_sprint: bool = false
@@ -79,7 +82,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _is_local_player or not input_enabled:
+	if not _is_local_player or not input_enabled or is_out:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		apply_look_delta((event as InputEventMouseMotion).relative)
@@ -121,7 +124,7 @@ func _physics_process(delta: float) -> void:
 				server_try_fire()
 			if input_enabled and Input.is_action_just_pressed(&"reload"):
 				server_try_reload()
-		elif Time.get_ticks_msec() - _last_server_input_msec > INPUT_TIMEOUT_MSEC:
+		elif not is_bot_controlled and Time.get_ticks_msec() - _last_server_input_msec > INPUT_TIMEOUT_MSEC:
 			_server_move = Vector2.ZERO
 			_server_sprint = false
 			_server_aiming = false
@@ -166,6 +169,26 @@ func set_input_enabled(enabled: bool) -> void:
 		_local_crouching = false
 
 
+func server_apply_bot_input(
+		move_input: Vector2,
+		sprinting: bool,
+		aiming: bool,
+		crouching: bool,
+		requested_yaw: float,
+		requested_pitch: float
+	) -> bool:
+	if not multiplayer.is_server() or not is_bot_controlled or not move_input.is_finite() \
+			or not _view_is_finite(requested_yaw, requested_pitch):
+		return false
+	_last_server_input_msec = Time.get_ticks_msec()
+	_server_move = move_input.limit_length(1.0)
+	_server_crouching = crouching
+	_server_sprint = sprinting and _server_move.y < 0.0 and not crouching
+	_server_aiming = aiming
+	_apply_validated_view(requested_yaw, requested_pitch)
+	return true
+
+
 func set_network_active(active: bool) -> void:
 	network_active = active
 	_last_server_input_msec = Time.get_ticks_msec()
@@ -195,6 +218,7 @@ func set_competitive_state(out: bool, protected: bool, enabled: bool = true) -> 
 
 
 func apply_authoritative_respawn(new_transform: Transform3D, protected: bool) -> void:
+	reset_local_tagged_out_presentation()
 	global_transform = new_transform
 	spawn_transform = new_transform
 	velocity = Vector3.ZERO
@@ -206,11 +230,47 @@ func apply_authoritative_respawn(new_transform: Transform3D, protected: bool) ->
 	_local_crouching = false
 	_server_crouching = false
 	is_crouching = false
+	_stand_blocked = false
 	_current_body_height = _standing_height
 	_apply_body_height()
+	crouch_state_changed.emit(false, false)
 	set_competitive_state(false, protected, true)
 	if multiplayer.is_server():
 		marker.restart_full_ammo()
+
+
+func play_local_tagged_out_presentation() -> void:
+	if not _is_local_player or not is_instance_valid(camera):
+		return
+	reset_local_tagged_out_presentation()
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("reduce_motion")):
+		return
+	_tagged_out_camera_tween = create_tween()
+	_tagged_out_camera_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tagged_out_camera_tween.tween_property(camera, "position", Vector3(0.04, -0.1, 0.02), 0.09)
+	_tagged_out_camera_tween.parallel().tween_property(
+		camera,
+		"rotation",
+		Vector3(deg_to_rad(3.0), 0.0, deg_to_rad(-2.5)),
+		0.09
+	)
+	_tagged_out_camera_tween.tween_property(camera, "position", TAGGED_CAMERA_STUMBLE, 0.34)
+	_tagged_out_camera_tween.parallel().tween_property(
+		camera,
+		"rotation",
+		Vector3(deg_to_rad(11.0), 0.0, deg_to_rad(8.0)),
+		0.34
+	)
+
+
+func reset_local_tagged_out_presentation() -> void:
+	if _tagged_out_camera_tween != null and _tagged_out_camera_tween.is_valid():
+		_tagged_out_camera_tween.kill()
+	_tagged_out_camera_tween = null
+	if is_instance_valid(camera):
+		camera.position = Vector3.ZERO
+		camera.rotation = Vector3.ZERO
 
 
 func server_try_fire() -> bool:
@@ -455,16 +515,50 @@ func _configure_avatar() -> void:
 
 
 func _create_name_label() -> void:
+	var render_layer := 2 if _is_local_player else 1
+	var has_portrait := not portrait_png.is_empty()
+	var plate_width := clampf(0.46 + float(display_name.length()) * 0.047 + (0.2 if has_portrait else 0.0), 0.72, 1.22)
+	var plate := MeshInstance3D.new()
+	plate.name = "IdentityPlate"
+	var plate_mesh := QuadMesh.new()
+	plate_mesh.size = Vector2(plate_width, 0.19)
+	plate.mesh = plate_mesh
+	plate.position = Vector3(0.0, 2.07, 0.025)
+	plate.material_override = _identity_plate_material(Color(0.025, 0.055, 0.09, 0.84), -2)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plate.layers = render_layer
+	_configure_identity_range(plate)
+	plate.visible = not _is_local_player
+	avatar.add_child(plate)
+	avatar.register_identity_node(plate)
+
+	var accent := MeshInstance3D.new()
+	accent.name = "IdentityTeamAccent"
+	var accent_mesh := QuadMesh.new()
+	accent_mesh.size = Vector2(0.035, 0.155)
+	accent.mesh = accent_mesh
+	accent.position = Vector3(-plate_width * 0.5 + 0.026, 2.07, 0.018)
+	accent.material_override = _identity_plate_material(player_color.lightened(0.18), -1)
+	accent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	accent.layers = render_layer
+	_configure_identity_range(accent)
+	accent.visible = not _is_local_player
+	avatar.add_child(accent)
+	avatar.register_identity_node(accent)
+
 	var label := Label3D.new()
 	label.name = "PlayerNameLabel"
-	label.text = "%s  [%s]" % [display_name, team_name.to_upper()] if team_name in ["Red", "Blue"] else display_name
-	label.position = Vector3(0.0, 2.05, 0.0)
-	label.font_size = 30
-	label.outline_size = 8
-	label.pixel_size = 0.007
+	label.text = display_name
+	label.position = Vector3(0.07 if has_portrait else 0.0, 2.07, 0.0)
+	label.font_size = 26
+	label.outline_size = 5
+	label.pixel_size = 0.0034
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = false
-	label.modulate = player_color.lightened(0.28)
+	label.modulate = Color("f3f8ff")
+	label.outline_modulate = Color(0.015, 0.035, 0.06, 0.96)
+	label.layers = render_layer
+	_configure_identity_range(label)
 	label.visible = not _is_local_player
 	avatar.add_child(label)
 	avatar.register_identity_node(label)
@@ -478,11 +572,31 @@ func _create_portrait_badges() -> void:
 	var portrait := Sprite3D.new()
 	portrait.name = "FamilyPortrait"
 	portrait.texture = texture
-	portrait.position = Vector3(-0.43, 2.28, 0.0)
-	portrait.pixel_size = 0.0048
+	var plate_width := clampf(0.46 + float(display_name.length()) * 0.047 + 0.2, 0.72, 1.22)
+	portrait.position = Vector3(-plate_width * 0.5 + 0.13, 2.07, -0.012)
+	portrait.pixel_size = 0.00175
 	portrait.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	portrait.no_depth_test = false
 	portrait.layers = render_layer
+	portrait.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_configure_identity_range(portrait)
 	portrait.visible = not _is_local_player
 	avatar.add_child(portrait)
 	avatar.register_identity_node(portrait)
+
+
+func _identity_plate_material(color: Color, priority: int) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = priority
+	return material
+
+
+func _configure_identity_range(geometry: GeometryInstance3D) -> void:
+	geometry.visibility_range_end = 34.0
+	geometry.visibility_range_end_margin = 6.0
+	geometry.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF

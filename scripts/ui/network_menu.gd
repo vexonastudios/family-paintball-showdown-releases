@@ -10,11 +10,11 @@ enum Page {
 	LOBBY,
 }
 
-const OFFLINE_PRACTICE_SCENE := "res://scenes/main.tscn"
 const DEFAULT_GAME_PORT := 27840
 const MAX_NAME_LENGTH := 18
 const MODE_TEAM := PaintballMatchConfig.MODE_TEAM_DISPLAY
 const MODE_FFA := PaintballMatchConfig.MODE_FFA_DISPLAY
+const MODE_COLOR_CONTROL := PaintballMatchConfig.MODE_COLOR_CONTROL_DISPLAY
 const TEAM_AUTO := PaintballLobbyRoster.TEAM_AUTO
 const TEAM_RED := PaintballLobbyRoster.TEAM_RED
 const TEAM_BLUE := PaintballLobbyRoster.TEAM_BLUE
@@ -34,7 +34,7 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var portrait_preview: TextureRect = %PortraitPreview
 @onready var choose_portrait_button: Button = %ChoosePortraitButton
 @onready var clear_portrait_button: Button = %ClearPortraitButton
-@onready var height_spin: SpinBox = %HeightSpin
+@onready var height_option: OptionButton = %HeightOption
 @onready var portrait_file_dialog: FileDialog = %PortraitFileDialog
 
 @onready var pages: Control = %Pages
@@ -43,7 +43,9 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var find_page: Control = %FindPage
 @onready var lobby_page: Control = %LobbyPage
 
-@onready var offline_button: Button = %OfflineButton
+@onready var walkthrough_map_option: OptionButton = %WalkthroughMapOption
+@onready var walkthrough_button: Button = %WalkthroughButton
+@onready var practice_bots_button: Button = %PracticeBotsButton
 @onready var host_page_button: Button = %HostPageButton
 @onready var find_page_button: Button = %FindPageButton
 @onready var ip_edit: LineEdit = %IpEdit
@@ -67,15 +69,18 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var lobby_role_label: Label = %LobbyRoleLabel
 @onready var lobby_details_label: Label = %LobbyDetailsLabel
 @onready var lobby_count_label: Label = %LobbyCountLabel
+@onready var ready_status_label: Label = %ReadyStatusLabel
 @onready var lobby_list: ItemList = %LobbyList
 @onready var team_move_row: HBoxContainer = %TeamMoveRow
 @onready var selected_player_label: Label = %SelectedPlayerLabel
 @onready var move_auto_button: Button = %MoveAutoButton
 @onready var move_red_button: Button = %MoveRedButton
 @onready var move_blue_button: Button = %MoveBlueButton
+@onready var shuffle_teams_button: Button = %ShuffleTeamsButton
 @onready var match_settings_panel: PaintballMatchSettingsPanel = %MatchSettingsPanel
 @onready var lobby_hint_label: Label = %LobbyHintLabel
 @onready var start_match_button: Button = %StartMatchButton
+@onready var ready_button: Button = %ReadyButton
 @onready var leave_lobby_button: Button = %LeaveLobbyButton
 
 @onready var status_panel: PanelContainer = %StatusPanel
@@ -89,6 +94,7 @@ var _page: Page = Page.MAIN
 var _lan_servers: Array = []
 var _busy: bool = false
 var _selected_lobby_peer_id: int = 0
+var _local_ready: bool = false
 var _page_tween: Tween = null
 
 
@@ -134,7 +140,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _connect_controls() -> void:
-	offline_button.pressed.connect(_on_offline_pressed)
+	walkthrough_button.pressed.connect(_on_walkthrough_pressed)
+	walkthrough_map_option.item_selected.connect(_on_walkthrough_map_selected)
+	practice_bots_button.pressed.connect(_on_practice_bots_pressed)
 	host_page_button.pressed.connect(_on_open_host_pressed)
 	find_page_button.pressed.connect(_on_find_pressed)
 	join_ip_button.pressed.connect(_on_join_ip_pressed)
@@ -146,7 +154,7 @@ func _connect_controls() -> void:
 	player_name_edit.focus_exited.connect(_persist_player_name)
 	choose_portrait_button.pressed.connect(_on_choose_portrait_pressed)
 	clear_portrait_button.pressed.connect(_on_clear_portrait_pressed)
-	height_spin.value_changed.connect(_on_height_changed)
+	height_option.item_selected.connect(_on_height_selected)
 	portrait_file_dialog.file_selected.connect(_on_portrait_file_selected)
 
 	host_now_button.pressed.connect(_on_host_now_pressed)
@@ -165,6 +173,8 @@ func _connect_controls() -> void:
 	move_auto_button.pressed.connect(_request_selected_team.bind(TEAM_AUTO))
 	move_red_button.pressed.connect(_request_selected_team.bind(TEAM_RED))
 	move_blue_button.pressed.connect(_request_selected_team.bind(TEAM_BLUE))
+	shuffle_teams_button.pressed.connect(_on_shuffle_teams_pressed)
+	ready_button.pressed.connect(_on_ready_pressed)
 	match_settings_panel.settings_requested.connect(_send_match_settings)
 	match_settings_panel.mode_changed.connect(_on_match_mode_changed)
 
@@ -193,11 +203,15 @@ func _load_saved_values() -> void:
 	ip_edit.text = _read_string(_save_data, &"last_server_ip", "127.0.0.1")
 	server_name_edit.text = _read_string(_save_data, &"host_server_name", "Family Paintball Game")
 	max_players_spin.value = float(clampi(_read_int(_save_data, &"host_max_players", 12), 2, 12))
-	height_spin.value = float(PaintballFamilyProfile.sanitize_height_cm(
-		_read_int(_save_data, &"player_height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM)
+	_populate_height_options()
+	_select_height_cm(_read_int(
+		_save_data,
+		&"player_height_cm",
+		PaintballFamilyProfile.DEFAULT_HEIGHT_CM
 	))
 	_refresh_portrait_preview()
 	_refresh_local_stats()
+	_populate_walkthrough_maps()
 
 
 func _on_settings_pressed() -> void:
@@ -315,13 +329,77 @@ func _focus_lobby_page() -> void:
 		leave_lobby_button.grab_focus()
 
 
-func _on_offline_pressed() -> void:
-	_persist_player_name()
-	_set_status("Opening offline practice...")
-	if _network != null and _network.has_method(&"open_offline_practice"):
-		_network.call(&"open_offline_practice")
-	else:
-		get_tree().change_scene_to_file(OFFLINE_PRACTICE_SCENE)
+func _populate_walkthrough_maps() -> void:
+	walkthrough_map_option.clear()
+	var preferred_map := PaintballMatchConfig.DEFAULT_MAP
+	if _save_data != null and _save_data.has_method(&"get_host_match_settings"):
+		var saved_settings := _save_data.call(&"get_host_match_settings") as Dictionary
+		preferred_map = PaintballMatchConfig.normalize_map_id(
+			saved_settings.get("map", preferred_map)
+		)
+	for map_id in PaintballMatchConfig.map_ids():
+		walkthrough_map_option.add_item(PaintballMatchConfig.map_display_name(map_id))
+		var item_index := walkthrough_map_option.item_count - 1
+		walkthrough_map_option.set_item_metadata(item_index, map_id)
+		if map_id == preferred_map:
+			walkthrough_map_option.select(item_index)
+	_refresh_walkthrough_copy()
+
+
+func _on_walkthrough_map_selected(_index: int) -> void:
+	_refresh_walkthrough_copy()
+
+
+func _refresh_walkthrough_copy() -> void:
+	var map_name := PaintballMatchConfig.map_display_name(_selected_walkthrough_map())
+	walkthrough_button.tooltip_text = (
+		"Open %s privately with no bots or time limit. Walk, jump, crouch, and explore."
+		% map_name
+	)
+
+
+func _selected_walkthrough_map() -> String:
+	var selected := walkthrough_map_option.selected
+	if selected < 0 or selected >= walkthrough_map_option.item_count:
+		return PaintballMatchConfig.DEFAULT_MAP
+	return PaintballMatchConfig.normalize_map_id(
+		walkthrough_map_option.get_item_metadata(selected)
+	)
+
+
+func _on_walkthrough_pressed() -> void:
+	var player_name := _persist_player_name()
+	var map_id := _selected_walkthrough_map()
+	var map_name := PaintballMatchConfig.map_display_name(map_id)
+	_set_busy(true)
+	_set_status("Opening %s for a private walkthrough..." % map_name)
+	if _network == null or not _network.has_method(&"start_map_walkthrough"):
+		_set_busy(false)
+		_set_status("Map walkthroughs are unavailable in this build.", true)
+		return
+	var result := int(_network.call(&"start_map_walkthrough", player_name, map_id))
+	if result != OK:
+		_set_busy(false)
+		_set_status("Could not open %s: %s" % [map_name, error_string(result)], true)
+
+
+func _on_practice_bots_pressed() -> void:
+	var player_name := _persist_player_name()
+	_set_busy(true)
+	_set_status("Opening private practice with three Easy bots...")
+	if _network == null or not _network.has_method(&"start_bot_practice"):
+		_set_busy(false)
+		_set_status("Bot practice is unavailable in this build.", true)
+		return
+	var result := int(_network.call(
+		&"start_bot_practice",
+		player_name,
+		3,
+		PaintballMatchConfig.BOT_DIFFICULTY_EASY
+	))
+	if result != OK:
+		_set_busy(false)
+		_set_status("Could not start private bot practice: %s" % error_string(result), true)
 
 
 func _on_open_host_pressed() -> void:
@@ -425,9 +503,28 @@ func _on_clear_portrait_pressed() -> void:
 	_set_status("Family portrait removed from this PC.")
 
 
-func _on_height_changed(value: float) -> void:
+func _populate_height_options() -> void:
+	height_option.clear()
+	for total_inches in range(
+		PaintballFamilyProfile.min_height_inches(),
+		PaintballFamilyProfile.max_height_inches() + 1
+	):
+		var height_cm := PaintballFamilyProfile.height_inches_to_cm(total_inches)
+		height_option.add_item(PaintballFamilyProfile.format_height(height_cm))
+		height_option.set_item_metadata(height_option.item_count - 1, height_cm)
+
+
+func _select_height_cm(value: Variant) -> void:
+	var target_inches := PaintballFamilyProfile.height_cm_to_inches(value)
+	var index := target_inches - PaintballFamilyProfile.min_height_inches()
+	height_option.select(clampi(index, 0, height_option.item_count - 1))
+
+
+func _on_height_selected(index: int) -> void:
+	if index < 0 or index >= height_option.item_count:
+		return
 	if _save_data != null and _save_data.has_method(&"set_player_height_cm"):
-		_save_data.call(&"set_player_height_cm", int(round(value)), true)
+		_save_data.call(&"set_player_height_cm", int(height_option.get_item_metadata(index)), true)
 		profile_saved_label.text = "Saved on this PC"
 
 
@@ -540,7 +637,7 @@ func _send_match_settings(settings: Dictionary) -> bool:
 
 
 func _on_match_mode_changed(display_name: String) -> void:
-	team_move_row.visible = _is_local_host() and display_name == MODE_TEAM
+	team_move_row.visible = _is_local_host() and display_name != MODE_FFA
 
 
 func _on_lobby_player_selected(index: int) -> void:
@@ -558,7 +655,7 @@ func _on_lobby_player_selected(index: int) -> void:
 
 
 func _request_selected_team(team_name: String) -> void:
-	if not _is_local_host() or match_settings_panel.current_mode != MODE_TEAM:
+	if not _is_local_host() or match_settings_panel.current_mode == MODE_FFA:
 		return
 	if _selected_lobby_peer_id <= 0:
 		_set_status("Select a player in the roster first.", true)
@@ -577,6 +674,25 @@ func _set_team_move_buttons_enabled(enabled: bool) -> void:
 	move_auto_button.disabled = not enabled
 	move_red_button.disabled = not enabled
 	move_blue_button.disabled = not enabled
+
+
+func _on_shuffle_teams_pressed() -> void:
+	if not _is_local_host() or _network == null or not _network.has_method(&"shuffle_teams"):
+		return
+	if bool(_network.call(&"shuffle_teams")):
+		_set_status("Teams shuffled and balanced. Players should confirm Ready again.")
+	else:
+		_set_status("Teams can only be shuffled in Team Paintball with at least two players.", true)
+
+
+func _on_ready_pressed() -> void:
+	if _network == null or not _network.has_method(&"set_local_ready"):
+		_set_status("Ready status is unavailable in this build.", true)
+		return
+	ready_button.disabled = true
+	if not bool(_network.call(&"set_local_ready", not _local_ready)):
+		ready_button.disabled = false
+		_set_status("Ready status can only change while everyone is in the lobby.", true)
 
 
 func _on_start_match_pressed() -> void:
@@ -669,18 +785,24 @@ func _render_server_list() -> void:
 			continue
 		var entry := entry_variant as Dictionary
 		var in_match := bool(entry.get("in_match", false))
-		var state_text := "ROUND IN PROGRESS" if in_match else "LOBBY OPEN"
-		var row_text := "%s   |   %d/%d players   |   Host: %s   |   %s" % [
+		var local_protocol := int(_network.call(&"get_network_protocol")) \
+			if _network != null and _network.has_method(&"get_network_protocol") else 4
+		var compatible := int(entry.get("protocol", -1)) == local_protocol
+		var state_text := "UPDATE NEEDED" if not compatible else ("ROUND IN PROGRESS" if in_match else "LOBBY OPEN")
+		var bot_count := maxi(0, int(entry.get("bot_count", 0)))
+		var bot_text := " + %d bots" % bot_count if bot_count > 0 else ""
+		var row_text := "%s   |   %d/%d players%s   |   Host: %s   |   %s" % [
 			str(entry.get("server_name", "LAN Game")),
 			int(entry.get("player_count", 0)),
 			int(entry.get("max_players", 12)),
+			bot_text,
 			str(entry.get("host_name", "Host")),
 			state_text,
 		]
 		var index := server_list.add_item(row_text)
 		server_list.set_item_metadata(index, entry.duplicate(true))
-		server_list.set_item_disabled(index, in_match)
-		server_list.set_item_custom_fg_color(index, COLOR_MUTED if in_match else COLOR_TEXT)
+		server_list.set_item_disabled(index, in_match or not compatible)
+		server_list.set_item_custom_fg_color(index, COLOR_MUTED if in_match or not compatible else COLOR_TEXT)
 
 
 func _render_lobby_from_manager() -> void:
@@ -702,8 +824,9 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 	var host_ip := str(server_data.get("local_ip", "127.0.0.1"))
 	var port := int(server_data.get("port", DEFAULT_GAME_PORT))
 	var max_players := int(server_data.get("max_players", 12))
+	var build_version := str(server_data.get("build_version", "unknown"))
 	var mode := PaintballMatchConfig.mode_display_name(_read_game_mode(server_data))
-	var raw_map_name := str(server_data.get("map", "practice_arena"))
+	var raw_map_name := str(server_data.get("map", PaintballMatchConfig.DEFAULT_MAP))
 	var match_settings_variant: Variant = server_data.get("match_settings", {})
 	if match_settings_variant is Dictionary:
 		raw_map_name = str((match_settings_variant as Dictionary).get("map", raw_map_name))
@@ -716,15 +839,28 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 	lobby_title_label.text = server_name
 	lobby_role_label.text = "YOU ARE THE HOST" if host else "CONNECTED PLAYER"
 	lobby_role_label.add_theme_color_override(&"font_color", COLOR_YELLOW if host else COLOR_GREEN)
-	lobby_details_label.text = "Host: %s   |   Host address: %s:%d   |   This PC: %s\nMode: %s   |   Map: %s" % [
+	lobby_details_label.text = "Host: %s   |   Host address: %s:%d   |   This PC: %s   |   Build: %s\nMode: %s   |   Map: %s" % [
 		host_name,
 		host_ip,
 		port,
 		this_pc_ip,
+		build_version,
 		mode,
 		map_name,
 	]
-	lobby_count_label.text = "PLAYERS  %d / %d" % [players_data.size(), max_players]
+	var human_count := PaintballLobbyRoster.human_count(players_data)
+	var bot_count := PaintballLobbyRoster.bot_count(players_data)
+	var ready_count := PaintballLobbyRoster.ready_human_count(players_data)
+	lobby_count_label.text = "PLAYERS %d/%d%s" % [
+		players_data.size(),
+		max_players,
+		("  •  %d BOTS" % bot_count) if bot_count > 0 else "",
+	]
+	ready_status_label.text = "READY %d/%d" % [ready_count, human_count]
+	ready_status_label.add_theme_color_override(
+		&"font_color",
+		COLOR_GREEN if ready_count == human_count else COLOR_YELLOW
+	)
 	lobby_list.clear()
 	_selected_lobby_peer_id = 0
 	var peer_ids: Array = players_data.keys()
@@ -739,15 +875,18 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 			"team",
 			profile.get("preferred_team", profile.get("team_preference", TEAM_AUTO))
 		)))
-		var host_marker := "HOST  " if peer_id == 1 else "      "
-		var ready_text := "READY" if bool(profile.get("ready", true)) else "GETTING READY"
-		var row := "%s%-13s   [%-4s]   %3d cm   |   Tags %2d   |   Tagged %2d   |   %s" % [
+		var is_bot := PaintballLobbyRoster.is_bot_profile(profile)
+		var host_marker := "HOST  " if peer_id == 1 else ("BOT   " if is_bot else "      ")
+		var ready_text := "READY" if bool(profile.get("ready", false)) else "GETTING READY"
+		var height_text := PaintballFamilyProfile.format_height(
+			profile.get("height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM)
+		)
+		var row := "%s%-12s  [%-4s]  %5s   |   Tags %2d   |   %s" % [
 			host_marker,
 			str(profile.get("name", "Player")),
 			team_name,
-			PaintballFamilyProfile.sanitize_height_cm(profile.get("height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM)),
+			height_text,
 			int(player_stats.get("tags", 0)),
-			int(player_stats.get("times_tagged", 0)),
 			ready_text,
 		]
 		var index := lobby_list.add_item(row)
@@ -764,15 +903,25 @@ func _render_lobby(players_data: Dictionary, stats_data: Dictionary, server_data
 			player_color = Color("65c7ff")
 		lobby_list.set_item_custom_fg_color(index, player_color.lightened(0.18))
 	match_settings_panel.apply_server_settings(server_data, host, map_name)
-	team_move_row.visible = host and match_settings_panel.current_mode == MODE_TEAM
+	team_move_row.visible = host and match_settings_panel.current_mode != MODE_FFA
+	shuffle_teams_button.disabled = not host or players_data.size() < 2
 	selected_player_label.text = "Select a player to move"
 	_set_team_move_buttons_enabled(false)
+	var local_peer_id := int(_network.call(&"get_local_peer_id")) if _network != null else 1
+	var local_profile := players_data.get(local_peer_id, {}) as Dictionary
+	_local_ready = bool(local_profile.get("ready", false))
+	ready_button.disabled = _busy
+	ready_button.text = "READY - SET" if _local_ready else "I'M READY"
+	ready_button.tooltip_text = "Choose again to mark yourself as getting ready." if _local_ready else "Tell the host you are ready to start."
 	start_match_button.visible = host
-	start_match_button.disabled = not host or _busy
+	var all_ready := PaintballLobbyRoster.all_humans_ready(players_data)
+	start_match_button.disabled = not host or _busy or not all_ready
+	start_match_button.text = "START MATCH" if all_ready else "WAITING FOR %d" % (human_count - ready_count)
 	lobby_hint_label.text = (
-		"Everyone is here? Start Match opens the selected arena for all players."
+		("Everyone is ready. Start Match opens the selected arena for all players."
+		if all_ready else "Waiting for %d player%s to choose Ready." % [human_count - ready_count, "" if human_count - ready_count == 1 else "s"])
 		if host
-		else "Waiting for the host to start. You can stay on this screen."
+		else ("Ready confirmed. Waiting for the host to start." if _local_ready else "Choose I'M READY when your controls and profile are set.")
 	)
 
 
@@ -805,7 +954,9 @@ func _has_active_lobby() -> bool:
 
 func _set_busy(active: bool) -> void:
 	_busy = active
-	offline_button.disabled = active
+	walkthrough_map_option.disabled = active
+	walkthrough_button.disabled = active
+	practice_bots_button.disabled = active
 	host_page_button.disabled = active
 	find_page_button.disabled = active
 	join_ip_button.disabled = active
@@ -813,6 +964,8 @@ func _set_busy(active: bool) -> void:
 	refresh_button.disabled = active
 	if active:
 		join_selected_button.disabled = true
+	ready_button.disabled = active
+	shuffle_teams_button.disabled = active or not _is_local_host()
 	start_match_button.disabled = active or not start_match_button.visible
 	match_settings_panel.set_host_enabled(not active and _is_local_host())
 

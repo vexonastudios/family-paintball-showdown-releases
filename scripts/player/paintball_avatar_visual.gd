@@ -4,18 +4,43 @@ extends Node3D
 ## The rig is cosmetic: collision, movement, and networking remain on the parent.
 
 const CHARACTER_VARIANTS: Array[PackedScene] = [
-	preload("res://assets/models/kenney/characters/character-male-a.glb"),
-	preload("res://assets/models/kenney/characters/character-female-a.glb"),
+	preload("res://assets/models/quaternius/toon_shooter/character_soldier.gltf"),
+	preload("res://assets/models/quaternius/toon_shooter/character_enemy.gltf"),
+	preload("res://assets/models/quaternius/toon_shooter/character_hazmat.gltf"),
 ]
 const MODEL_CORRECTION_SCALES: Array[Vector3] = [
 	# Normalize both source silhouettes to roughly 0.73 × 1.67 × 0.58 metres.
-	Vector3(0.95, 2.48, 1.70),
-	Vector3(0.66, 2.14, 1.16),
+	Vector3.ONE * 0.82,
+	Vector3.ONE * 0.82,
+	Vector3.ONE * 0.82,
 ]
 const LOCOMOTION_STATES: Array[StringName] = [
 	&"idle", &"walk", &"sprint", &"crouch", &"jump", &"fall",
 ]
-const UPPER_BODY_BONES: Array[String] = ["torso", "arm-left", "arm-right", "head"]
+const LOCOMOTION_CLIPS := {
+	&"idle": &"Idle",
+	&"walk": &"Walk",
+	&"sprint": &"Run_Gun",
+	&"crouch": &"Duck",
+	&"jump": &"Jump",
+	&"fall": &"Jump_Idle",
+}
+const LOOPING_CLIPS: Array[StringName] = [
+	&"Idle", &"Idle_Shoot", &"Walk", &"Walk_Shoot", &"Run", &"Run_Gun", &"Run_Shoot", &"Duck",
+]
+const UPPER_BODY_BONES: Array[String] = [
+	"Torso", "Neck", "Head", "Head_2",
+	"Shoulder.L", "UpperArm.L", "LowerArm.L",
+	"Shoulder.R", "UpperArm.R", "LowerArm.R",
+]
+const IMPORTED_EQUIPMENT: Array[String] = [
+	"AK", "GrenadeLauncher", "Knife_1", "Knife_2", "Pistol", "Revolver",
+	"Revolver_Small", "RocketLauncher", "ShortCannon", "Shotgun", "Shovel",
+	"SMG", "Sniper", "Sniper_2",
+]
+const TEAM_MATERIAL_NAMES: Array[String] = [
+	"Character_Main", "Pants", "Enemy_Red", "Hazmat_Main",
+]
 
 var _model_root: Node3D
 var _skeleton: Skeleton3D
@@ -30,18 +55,18 @@ var _is_out: bool = false
 var _death_hide_remaining: float = 0.0
 var _last_reloading: bool = false
 var _team_color: Color = Color("29b6f6")
-var _gear_scale_compensation: Vector3 = Vector3.ONE
 var _portrait_texture: Texture2D
-var _helmet_socket: BoneAttachment3D
-var _torso_socket: BoneAttachment3D
-var _marker_socket: BoneAttachment3D
+var _marker_socket: Node3D
 var _floating_identity_nodes: Array[Node3D] = []
+var _identity_suppressed: bool = false
 var _movement_audio: AudioStreamPlayer3D
 var _action_audio: AudioStreamPlayer3D
 var _motion_speed: float = 0.0
 var _motion_grounded: bool = true
 var _motion_crouching: bool = false
 var _motion_sprinting: bool = false
+var _motion_vertical_speed: float = 0.0
+var _motion_initialized: bool = false
 var _step_elapsed: float = 0.0
 var _step_random := RandomNumberGenerator.new()
 
@@ -60,7 +85,6 @@ func _ready() -> void:
 	_action_audio.max_distance = 22.0
 	_action_audio.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	add_child(_action_audio)
-	_rebuild_model(0)
 
 
 func _process(delta: float) -> void:
@@ -100,8 +124,15 @@ func update_presentation(
 	) -> void:
 	if _is_out or _animation_tree == null or _locomotion == null:
 		return
+	if _motion_initialized:
+		if _motion_grounded and not grounded and vertical_speed > 0.5:
+			_play_movement_cue(FriendlyAudio.jump_takeoff(), -5.0, 0.98, 1.03)
+		elif not _motion_grounded and grounded and _motion_vertical_speed < -1.2:
+			_play_movement_cue(FriendlyAudio.landing(), -3.5, 0.96, 1.02)
+	_motion_initialized = true
 	_motion_speed = horizontal_speed
 	_motion_grounded = grounded
+	_motion_vertical_speed = vertical_speed
 	_motion_crouching = crouching
 	_motion_sprinting = sprinting
 	var requested_state: StringName
@@ -143,11 +174,11 @@ func set_out(out: bool) -> void:
 		return
 	if out:
 		_model_root.visible = true
-		_death_hide_remaining = 0.9
+		_death_hide_remaining = 1.15
 		if _animation_tree != null:
 			_animation_tree.active = false
-		if _animation_player != null and _animation_player.has_animation(&"die"):
-			_animation_player.play(&"die", 0.08)
+		if _animation_player != null and _animation_player.has_animation(&"Death"):
+			_animation_player.play(&"Death", 0.08)
 	else:
 		_death_hide_remaining = 0.0
 		_model_root.visible = true
@@ -161,7 +192,12 @@ func set_out(out: bool) -> void:
 func register_identity_node(node: Node3D) -> void:
 	if not _floating_identity_nodes.has(node):
 		_floating_identity_nodes.append(node)
-	node.visible = not _is_local_player and not _is_out
+	node.visible = not _is_local_player and not _is_out and not _identity_suppressed
+
+
+func set_spectator_focus(focused: bool) -> void:
+	_identity_suppressed = focused
+	_set_identity_visible(not _is_out)
 
 
 func get_animation_names() -> PackedStringArray:
@@ -169,8 +205,14 @@ func get_animation_names() -> PackedStringArray:
 
 
 func get_model_mesh_count() -> int:
-	return _model_root.find_children("*", "MeshInstance3D", true, false).size() \
-		if is_instance_valid(_model_root) else 0
+	if not is_instance_valid(_model_root):
+		return 0
+	var mesh_count := 0
+	for mesh_variant in _model_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mesh_variant as MeshInstance3D
+		if mesh_instance.visible and mesh_instance.mesh != null:
+			mesh_count += 1
+	return mesh_count
 
 
 func get_triangle_count() -> int:
@@ -179,7 +221,7 @@ func get_triangle_count() -> int:
 	var triangle_count := 0
 	for mesh_variant in _model_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := mesh_variant as MeshInstance3D
-		if mesh_instance.mesh != null:
+		if mesh_instance.visible and mesh_instance.mesh != null:
 			triangle_count += int(mesh_instance.mesh.get_faces().size() / 3)
 	return triangle_count
 
@@ -195,7 +237,7 @@ func get_visual_bounds() -> AABB:
 	var found := false
 	for mesh_variant in _model_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := mesh_variant as MeshInstance3D
-		if mesh_instance.mesh == null:
+		if not mesh_instance.visible or mesh_instance.mesh == null:
 			continue
 		var relative_transform: Transform3D = global_transform.affine_inverse() * mesh_instance.global_transform
 		var mesh_bounds: AABB = relative_transform * mesh_instance.get_aabb()
@@ -227,19 +269,16 @@ func stop_audio_for_tests() -> void:
 
 func _rebuild_model(style_index: int) -> void:
 	if is_instance_valid(_model_root):
+		remove_child(_model_root)
 		_model_root.queue_free()
 	if is_instance_valid(_animation_tree):
+		remove_child(_animation_tree)
 		_animation_tree.queue_free()
 	_model_root = CHARACTER_VARIANTS[style_index].instantiate() as Node3D
 	_model_root.name = "AnimatedCharacter"
 	_model_root.scale = MODEL_CORRECTION_SCALES[style_index]
-	var style_scale := MODEL_CORRECTION_SCALES[style_index]
-	var reference_scale := MODEL_CORRECTION_SCALES[0]
-	_gear_scale_compensation = Vector3(
-		reference_scale.x / style_scale.x,
-		reference_scale.y / style_scale.y,
-		reference_scale.z / style_scale.z
-	)
+	# Source characters face +Z. Gameplay forward is -Z.
+	_model_root.rotation.y = PI
 	add_child(_model_root)
 	_style_index = style_index
 	_skeleton = _model_root.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -247,6 +286,9 @@ func _rebuild_model(style_index: int) -> void:
 	if _skeleton == null or _animation_player == null:
 		push_error("Paintball character is missing its imported skeleton or animations.")
 		return
+	for clip_name in LOOPING_CLIPS:
+		if _animation_player.has_animation(clip_name):
+			_animation_player.get_animation(clip_name).loop_mode = Animation.LOOP_LINEAR
 	_build_animation_tree()
 	_build_paintball_gear()
 	_refresh_cosmetics()
@@ -267,7 +309,7 @@ func _build_animation_tree() -> void:
 	for state_index in LOCOMOTION_STATES.size():
 		var state_name := LOCOMOTION_STATES[state_index]
 		var state_animation := AnimationNodeAnimation.new()
-		state_animation.animation = state_name
+		state_animation.animation = LOCOMOTION_CLIPS[state_name]
 		state_machine.add_node(state_name, state_animation, Vector2(float(state_index) * 180.0, 0.0))
 	for from_state in LOCOMOTION_STATES:
 		for to_state in LOCOMOTION_STATES:
@@ -280,7 +322,7 @@ func _build_animation_tree() -> void:
 	blend_tree.add_node(&"locomotion", state_machine, Vector2(0.0, 120.0))
 
 	var aim_animation := AnimationNodeAnimation.new()
-	aim_animation.animation = &"holding-both"
+	aim_animation.animation = &"Idle_Shoot"
 	var aim_blend := AnimationNodeBlend2.new()
 	_configure_upper_body_filter(aim_blend)
 	blend_tree.add_node(&"aim_pose", aim_animation, Vector2(0.0, 300.0))
@@ -289,7 +331,7 @@ func _build_animation_tree() -> void:
 	blend_tree.connect_node(&"aim_blend", 1, &"aim_pose")
 
 	var fire_animation := AnimationNodeAnimation.new()
-	fire_animation.animation = &"holding-both-shoot"
+	fire_animation.animation = &"Idle_Shoot"
 	var fire_one_shot := AnimationNodeOneShot.new()
 	fire_one_shot.fadein_time = 0.025
 	fire_one_shot.fadeout_time = 0.11
@@ -300,7 +342,7 @@ func _build_animation_tree() -> void:
 	blend_tree.connect_node(&"fire", 1, &"fire_pose")
 
 	var reload_animation := AnimationNodeAnimation.new()
-	reload_animation.animation = &"pick-up"
+	reload_animation.animation = &"Idle"
 	var reload_one_shot := AnimationNodeOneShot.new()
 	reload_one_shot.fadein_time = 0.08
 	reload_one_shot.fadeout_time = 0.12
@@ -322,88 +364,107 @@ func _configure_upper_body_filter(animation_node: AnimationNode) -> void:
 	animation_node.filter_enabled = true
 	var model_node_name := str(_skeleton.get_parent().name)
 	for bone_name in UPPER_BODY_BONES:
+		if _skeleton.find_bone(bone_name) < 0:
+			continue
 		animation_node.set_filter_path(
-			NodePath("%s/Skeleton3D:%s" % [model_node_name, bone_name]),
+			NodePath("%s/%s:%s" % [model_node_name, _skeleton.name, bone_name]),
 			true
 		)
 
 
 func _build_paintball_gear() -> void:
-	_helmet_socket = _make_bone_socket("HelmetSocket", &"head")
-	_torso_socket = _make_bone_socket("JerseySocket", &"torso")
-	# The Mini Character rig has rigid one-bone arms and no hand socket. Mounting
-	# the marker at the torso keeps it aligned while the filtered holding pose
-	# brings both arms around it, without per-frame IK or extra network state.
-	_marker_socket = _make_bone_socket("MarkerSocket", &"torso")
+	# The source pack includes an equipment library on the right-hand socket. None
+	# of it is rendered: the Shotgun transform is retained only as a proven hand
+	# alignment point for this compact recreational paintball marker.
+	_marker_socket = null
+	for equipment_name in IMPORTED_EQUIPMENT:
+		var equipment := _model_root.find_child(equipment_name, true, false) as MeshInstance3D
+		if equipment == null:
+			continue
+		equipment.visible = false
+		if equipment_name == "Shotgun":
+			var marker_anchor := Node3D.new()
+			marker_anchor.name = "MarkerHandAnchor"
+			marker_anchor.transform = equipment.transform
+			equipment.get_parent().add_child(marker_anchor)
+			_marker_socket = marker_anchor
+	if _marker_socket == null:
+		_marker_socket = _make_bone_socket("MarkerSocket", &"Index1.R")
 
-	var pad_material := _material(Color("16243a"), 0.72, 0.08)
-	var visor_material := _material(Color(0.25, 0.76, 0.96, 0.68), 0.22, 0.18)
-	visor_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var marker_rig := Node3D.new()
+	marker_rig.name = "PaintballMarkerRig"
+	marker_rig.scale = Vector3.ONE * 0.68
+	_marker_socket.add_child(marker_rig)
 	var marker_material := _material(Color("26374f"), 0.62, 0.12)
-	var accent_material := _material(_team_color.lightened(0.12), 0.6, 0.0)
-
-	var helmet_mesh := SphereMesh.new()
-	helmet_mesh.radius = 0.19
-	helmet_mesh.height = 0.29
-	helmet_mesh.radial_segments = 10
-	helmet_mesh.rings = 6
-	_add_mesh(_helmet_socket, "SafetyHelmet", helmet_mesh, pad_material, Vector3(0.0, 0.085, 0.025), Vector3.ZERO, Vector3(1.0, 0.62, 0.88))
-	var visor_mesh := BoxMesh.new()
-	visor_mesh.size = Vector3(0.27, 0.047, 0.04)
-	_add_mesh(_helmet_socket, "MaskVisor", visor_mesh, visor_material, Vector3(0.0, 0.065, -0.174), Vector3(-0.06, 0.0, 0.0))
-	var jaw_mesh := BoxMesh.new()
-	jaw_mesh.size = Vector3(0.26, 0.055, 0.065)
-	_add_mesh(_helmet_socket, "MaskGuard", jaw_mesh, pad_material, Vector3(0.0, -0.01, -0.165), Vector3(0.1, 0.0, 0.0))
-
-	var vest_mesh := BoxMesh.new()
-	vest_mesh.size = Vector3(0.29, 0.105, 0.026)
-	_add_mesh(_torso_socket, "TeamJersey", vest_mesh, accent_material, Vector3(0.0, 0.105, -0.132))
-	var back_plate_mesh := BoxMesh.new()
-	back_plate_mesh.size = Vector3(0.29, 0.105, 0.026)
-	_add_mesh(_torso_socket, "TeamBackPlate", back_plate_mesh, accent_material, Vector3(0.0, 0.105, 0.132))
-	var chest_mesh := BoxMesh.new()
-	chest_mesh.size = Vector3(0.10, 0.034, 0.02)
-	_add_mesh(_torso_socket, "ChestPad", chest_mesh, pad_material, Vector3(0.0, 0.075, -0.148))
+	var accent_material := _material(_team_color.lightened(0.08), 0.58, 0.02)
+	var tank_material := _material(Color("53677c"), 0.42, 0.34)
 
 	var marker_body := BoxMesh.new()
-	marker_body.size = Vector3(0.105, 0.06, 0.23)
-	_add_mesh(_marker_socket, "RecreationalMarker", marker_body, marker_material, Vector3(0.105, 0.17, -0.245), Vector3(-0.08, 0.0, 0.0), Vector3(1.0, 0.72, 0.9))
+	marker_body.size = Vector3(0.92, 0.25, 0.28)
+	_add_mesh(marker_rig, "RecreationalMarker", marker_body, marker_material, Vector3(-0.36, 0.0, 0.0))
+	var accent_rail := BoxMesh.new()
+	accent_rail.size = Vector3(0.58, 0.07, 0.3)
+	_add_mesh(marker_rig, "TeamAccentRail", accent_rail, accent_material, Vector3(-0.34, 0.15, 0.0))
 	var barrel_mesh := CylinderMesh.new()
-	barrel_mesh.top_radius = 0.022
-	barrel_mesh.bottom_radius = 0.029
-	barrel_mesh.height = 0.25
+	barrel_mesh.top_radius = 0.055
+	barrel_mesh.bottom_radius = 0.07
+	barrel_mesh.height = 0.78
 	barrel_mesh.radial_segments = 8
-	_add_mesh(_marker_socket, "MarkerBarrel", barrel_mesh, marker_material, Vector3(0.105, 0.18, -0.43), Vector3(PI * 0.5, 0.0, 0.0), Vector3(1.0, 0.88, 1.0))
+	_add_mesh(marker_rig, "MarkerBarrel", barrel_mesh, marker_material, Vector3(-1.0, 0.015, 0.0), Vector3(0.0, 0.0, PI * 0.5))
 	var hopper_mesh := SphereMesh.new()
-	hopper_mesh.radius = 0.072
-	hopper_mesh.height = 0.105
+	hopper_mesh.radius = 0.2
+	hopper_mesh.height = 0.29
 	hopper_mesh.radial_segments = 8
 	hopper_mesh.rings = 4
-	_add_mesh(_marker_socket, "PaintHopper", hopper_mesh, accent_material, Vector3(0.105, 0.235, -0.225), Vector3.ZERO, Vector3(1.0, 0.58, 0.82))
+	_add_mesh(marker_rig, "PaintHopper", hopper_mesh, accent_material, Vector3(-0.32, 0.34, 0.0), Vector3.ZERO, Vector3(1.0, 0.72, 0.9))
+	var feed_mesh := CylinderMesh.new()
+	feed_mesh.top_radius = 0.055
+	feed_mesh.bottom_radius = 0.065
+	feed_mesh.height = 0.18
+	feed_mesh.radial_segments = 8
+	_add_mesh(marker_rig, "FeedNeck", feed_mesh, tank_material, Vector3(-0.32, 0.19, 0.0))
+	var grip_mesh := BoxMesh.new()
+	grip_mesh.size = Vector3(0.18, 0.42, 0.2)
+	_add_mesh(marker_rig, "MarkerGrip", grip_mesh, marker_material, Vector3(0.0, -0.24, 0.0), Vector3(0.0, 0.0, -0.14))
+	var tank_mesh := CylinderMesh.new()
+	tank_mesh.top_radius = 0.105
+	tank_mesh.bottom_radius = 0.13
+	tank_mesh.height = 0.52
+	tank_mesh.radial_segments = 10
+	_add_mesh(marker_rig, "AirTank", tank_mesh, tank_material, Vector3(0.28, -0.03, 0.0), Vector3(0.0, 0.0, PI * 0.5))
+	var foregrip_mesh := BoxMesh.new()
+	foregrip_mesh.size = Vector3(0.16, 0.32, 0.18)
+	_add_mesh(marker_rig, "MarkerForegrip", foregrip_mesh, marker_material, Vector3(-0.62, -0.22, 0.0), Vector3(0.0, 0.0, 0.1))
 
 
 func _refresh_cosmetics() -> void:
 	if not is_instance_valid(_model_root):
 		return
-	for team_mesh_name in ["TeamJersey", "TeamBackPlate", "PaintHopper"]:
+	for mesh_variant in _model_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mesh_variant as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var customized_mesh := mesh_instance.mesh.duplicate() as Mesh
+		var mesh_changed := false
+		for surface_index in customized_mesh.get_surface_count():
+			var source_material := customized_mesh.surface_get_material(surface_index) as StandardMaterial3D
+			if source_material == null or source_material.resource_name not in TEAM_MATERIAL_NAMES:
+				continue
+			var team_material := source_material.duplicate() as StandardMaterial3D
+			team_material.albedo_color = (
+				_team_color.darkened(0.26)
+				if source_material.resource_name == "Pants"
+				else _team_color.darkened(0.08)
+			)
+			team_material.roughness = 0.68
+			customized_mesh.surface_set_material(surface_index, team_material)
+			mesh_changed = true
+		if mesh_changed:
+			mesh_instance.mesh = customized_mesh
+	for team_mesh_name in ["TeamAccentRail", "PaintHopper"]:
 		var team_mesh := _model_root.find_child(team_mesh_name, true, false) as MeshInstance3D
 		if team_mesh != null:
-			team_mesh.material_override = _material(_team_color.lightened(0.12), 0.6, 0.0)
-	if is_instance_valid(_torso_socket):
-		var old_badge := _torso_socket.get_node_or_null("PortraitBadge")
-		if old_badge != null:
-			_torso_socket.remove_child(old_badge)
-			old_badge.queue_free()
-		if _portrait_texture != null:
-			var badge := Sprite3D.new()
-			badge.name = "PortraitBadge"
-			badge.texture = _portrait_texture
-			badge.position = Vector3(0.0, 0.1, -0.143) * _gear_scale_compensation
-			badge.rotation.y = PI
-			badge.pixel_size = 0.00135
-			badge.scale = _gear_scale_compensation
-			badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_torso_socket.add_child(badge)
+			team_mesh.material_override = _material(_team_color.lightened(0.08), 0.58, 0.02)
 
 
 func _make_bone_socket(socket_name: String, bone_name: StringName) -> BoneAttachment3D:
@@ -427,9 +488,9 @@ func _add_mesh(
 	instance.name = mesh_name
 	instance.mesh = mesh
 	instance.material_override = material
-	instance.position = mesh_position * _gear_scale_compensation
+	instance.position = mesh_position
 	instance.rotation = mesh_rotation
-	instance.scale = mesh_scale * _gear_scale_compensation
+	instance.scale = mesh_scale
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	parent.add_child(instance)
 	return instance
@@ -453,19 +514,37 @@ func _apply_render_layer(node: Node) -> void:
 func _set_identity_visible(visible_now: bool) -> void:
 	for identity_node in _floating_identity_nodes:
 		if is_instance_valid(identity_node):
-			identity_node.visible = visible_now and not _is_local_player
+			identity_node.visible = visible_now and not _is_local_player and not _identity_suppressed
 
 
 func _update_footsteps(delta: float) -> void:
 	if _is_out or not _motion_grounded or _motion_speed < 0.75:
 		_step_elapsed = 0.0
 		return
-	var interval := 0.31 if _motion_sprinting else (0.56 if _motion_crouching else 0.43)
+	var interval := 0.34 if _motion_sprinting else (0.64 if _motion_crouching else 0.50)
 	_step_elapsed += delta
 	if _step_elapsed < interval:
 		return
 	_step_elapsed = fmod(_step_elapsed, interval)
-	_movement_audio.stream = FriendlyAudio.soft_step()
-	_movement_audio.volume_db = -14.0 if _motion_crouching else (-8.5 if _motion_sprinting else -11.0)
-	_movement_audio.pitch_scale = _step_random.randf_range(0.9, 1.1)
+	_movement_audio.stream = (
+		FriendlyAudio.crouching_step()
+		if _motion_crouching
+		else (FriendlyAudio.sprinting_step() if _motion_sprinting else FriendlyAudio.walking_step())
+	)
+	# Local footsteps sit directly at the listener, so restrained levels prevent
+	# the repeated cue from dominating marker, impact, and teammate audio.
+	_movement_audio.volume_db = -16.0 if _motion_crouching else (-9.0 if _motion_sprinting else -12.0)
+	_movement_audio.pitch_scale = _step_random.randf_range(0.98, 1.02)
+	_movement_audio.play()
+
+
+func _play_movement_cue(
+		stream: AudioStream,
+		volume_db: float,
+		minimum_pitch: float,
+		maximum_pitch: float
+	) -> void:
+	_movement_audio.stream = stream
+	_movement_audio.volume_db = volume_db
+	_movement_audio.pitch_scale = _step_random.randf_range(minimum_pitch, maximum_pitch)
 	_movement_audio.play()

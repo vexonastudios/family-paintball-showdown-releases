@@ -15,12 +15,14 @@ signal tag_accepted(result: Dictionary)
 signal player_marked_out(peer_id: int, respawn_seconds: float)
 signal player_respawned(peer_id: int)
 signal score_changed(snapshot: Dictionary)
+signal objective_event(event: Dictionary)
 signal round_ended(result: Dictionary)
 signal match_ended(result: Dictionary)
 
 enum GameMode {
 	TEAM_PAINTBALL,
 	FREE_FOR_ALL,
+	COLOR_CONTROL,
 }
 
 enum Team {
@@ -53,6 +55,8 @@ var _team_match_scores: Dictionary = {TEAM_RED_NAME: 0, TEAM_BLUE_NAME: 0}
 var _team_round_wins: Dictionary = {TEAM_RED_NAME: 0, TEAM_BLUE_NAME: 0}
 var _last_round_result: Dictionary = {}
 var _match_result: Dictionary = {}
+var _color_control := PaintballColorControlRules.new()
+var _overtime: bool = false
 
 
 func _init(raw_settings: Dictionary = {}) -> void:
@@ -61,23 +65,31 @@ func _init(raw_settings: Dictionary = {}) -> void:
 
 func configure(raw_settings: Dictionary) -> Dictionary:
 	var mode := _mode_from_variant(raw_settings.get("mode", GameMode.TEAM_PAINTBALL))
+	var default_score := 15 if mode == GameMode.FREE_FOR_ALL else (100 if mode == GameMode.COLOR_CONTROL else 30)
 	_settings = {
 		"mode": mode,
-		"mode_name": "ffa" if mode == GameMode.FREE_FOR_ALL else "team",
+		"mode_name": _mode_name(mode),
 		"time_limit_seconds": _safe_float(raw_settings.get("time_limit_seconds", 480.0), 480.0, 10.0, 1800.0),
-		"score_limit": _safe_int(raw_settings.get("score_limit", 15 if mode == GameMode.FREE_FOR_ALL else 30), 15 if mode == GameMode.FREE_FOR_ALL else 30, 1, 100),
+		"score_limit": _safe_int(raw_settings.get("score_limit", default_score), default_score, 1, 100),
 		"respawn_delay_seconds": _safe_float(raw_settings.get("respawn_delay_seconds", raw_settings.get("respawn_delay", 3.0)), 3.0, 0.25, 15.0),
 		"infinite_paintballs": _safe_bool(raw_settings.get("infinite_paintballs", false), false),
-		"friendly_fire": _safe_bool(raw_settings.get("friendly_fire", false), false) if mode == GameMode.TEAM_PAINTBALL else false,
+		"friendly_fire": _safe_bool(raw_settings.get("friendly_fire", false), false) if mode != GameMode.FREE_FOR_ALL else false,
 		"round_count": _safe_int(raw_settings.get("round_count", 1), 1, 1, 9),
 		"spawn_invulnerability_enabled": _safe_bool(raw_settings.get("spawn_invulnerability_enabled", raw_settings.get("spawn_invulnerability", true)), true),
 		"spawn_invulnerability_seconds": _safe_float(raw_settings.get("spawn_invulnerability_seconds", 2.0), 2.0, 0.0, 5.0),
 		"countdown_seconds": _safe_float(raw_settings.get("countdown_seconds", 3.0), 3.0, 0.0, 10.0),
 		"round_over_seconds": _safe_float(raw_settings.get("round_over_seconds", 8.0), 8.0, 0.0, 30.0),
-		"map": _safe_map_id(raw_settings.get("map", "practice_arena")),
+		"map": _safe_map_id(raw_settings.get("map", PaintballMatchConfig.DEFAULT_MAP)),
 	}
 	settings_changed.emit(get_settings())
 	return get_settings()
+
+
+func configure_color_control_zones(definitions: Array) -> Array[Dictionary]:
+	if int(_settings.get("mode", GameMode.TEAM_PAINTBALL)) != GameMode.COLOR_CONTROL:
+		_color_control.configure([])
+		return []
+	return _color_control.configure(definitions)
 
 
 func sync_roster(roster: Dictionary) -> void:
@@ -131,7 +143,7 @@ func host_move_player(peer_id: int, requested_team: int) -> bool:
 	if _phase != Phase.IDLE or not _players.has(peer_id):
 		return false
 	var clean_team := _team_from_variant(requested_team)
-	if clean_team not in [Team.RED, Team.BLUE] or int(_settings["mode"]) != GameMode.TEAM_PAINTBALL:
+	if clean_team not in [Team.RED, Team.BLUE] or not _uses_teams():
 		return false
 	var state := _players[peer_id] as Dictionary
 	var previous := int(state["team"])
@@ -220,7 +232,7 @@ func start_match() -> bool:
 	return true
 
 
-func tick(delta: float) -> void:
+func tick(delta: float, player_positions: Dictionary = {}) -> void:
 	if is_nan(delta) or is_inf(delta) or delta <= 0.0:
 		return
 	var safe_delta := minf(delta, 10.0)
@@ -234,7 +246,12 @@ func tick(delta: float) -> void:
 		Phase.PLAYING:
 			_round_seconds_remaining = maxf(0.0, _round_seconds_remaining - safe_delta)
 			_update_player_deadlines()
-			if _round_seconds_remaining <= 0.0:
+			if _is_color_control():
+				_update_color_control(safe_delta, player_positions)
+				if _phase != Phase.PLAYING:
+					return
+				_overtime = _round_seconds_remaining <= 0.0 and _color_control.is_contested()
+			if _round_seconds_remaining <= 0.0 and not _overtime:
 				_end_round("Time Up")
 		Phase.ROUND_OVER:
 			_phase_seconds_remaining = maxf(0.0, _phase_seconds_remaining - safe_delta)
@@ -280,7 +297,7 @@ func try_accept_tag(shooter_peer_id: int, tagged_peer_id: int) -> Dictionary:
 	if is_player_invulnerable(tagged_peer_id):
 		rejected["reason"] = "Spawn protection"
 		return rejected
-	var same_team := int(_settings["mode"]) == GameMode.TEAM_PAINTBALL \
+	var same_team := _uses_teams() \
 		and int(shooter["team"]) == int(tagged["team"])
 	if same_team and not bool(_settings["friendly_fire"]):
 		rejected["reason"] = "Friendly paint only"
@@ -360,6 +377,8 @@ func get_snapshot() -> Dictionary:
 		"team_scores": _team_scores.duplicate(true),
 		"team_match_scores": _team_match_scores.duplicate(true),
 		"team_round_wins": _team_round_wins.duplicate(true),
+		"objectives": _color_control.get_snapshot() if _is_color_control() else [],
+		"overtime": _overtime,
 		"round_seconds_remaining": _round_seconds_remaining,
 		"phase_seconds_remaining": _phase_seconds_remaining,
 		"last_round_result": _last_round_result.duplicate(true),
@@ -432,6 +451,8 @@ func _reset_match_totals() -> void:
 	_team_round_wins = {TEAM_RED_NAME: 0, TEAM_BLUE_NAME: 0}
 	_last_round_result.clear()
 	_match_result.clear()
+	_overtime = false
+	_color_control.reset()
 	for raw_id in _players.keys():
 		var state := _players[raw_id] as Dictionary
 		for key in ["score", "tags", "times_tagged", "shots", "hits", "round_wins"]:
@@ -444,6 +465,8 @@ func _reset_match_totals() -> void:
 
 func _prepare_round() -> void:
 	_team_scores = {TEAM_RED_NAME: 0, TEAM_BLUE_NAME: 0}
+	_overtime = false
+	_color_control.reset()
 	_round_seconds_remaining = float(_settings["time_limit_seconds"])
 	for raw_id in _players.keys():
 		var state := _players[raw_id] as Dictionary
@@ -486,7 +509,9 @@ func _update_player_deadlines() -> void:
 
 func _score_limit_reached(scoring_peer_id: int) -> bool:
 	var limit := int(_settings["score_limit"])
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
+	if int(_settings["mode"]) == GameMode.COLOR_CONTROL:
+		return false
+	if _uses_teams():
 		var team_name := _team_name(int((_players[scoring_peer_id] as Dictionary)["team"]))
 		return int(_team_scores.get(team_name, 0)) >= limit
 	return int((_players[scoring_peer_id] as Dictionary)["round_score"]) >= limit
@@ -497,7 +522,7 @@ func _end_round(reason: String) -> void:
 		return
 	var winners := _round_winner_ids()
 	var winner_text := _winner_text_for_round(winners)
-	if int(_settings["mode"]) == GameMode.TEAM_PAINTBALL:
+	if _uses_teams():
 		if winners.size() == 1:
 			var winning_team := str(winners[0])
 			_team_round_wins[winning_team] = int(_team_round_wins.get(winning_team, 0)) + 1
@@ -625,9 +650,65 @@ func _team_name(team: int) -> String:
 
 func _mode_from_variant(value: Variant) -> int:
 	if value is int or value is float:
-		return GameMode.FREE_FOR_ALL if int(value) == GameMode.FREE_FOR_ALL else GameMode.TEAM_PAINTBALL
+		var numeric := int(value)
+		return numeric if numeric in [GameMode.TEAM_PAINTBALL, GameMode.FREE_FOR_ALL, GameMode.COLOR_CONTROL] else GameMode.TEAM_PAINTBALL
 	var lowered := str(value).strip_edges().to_lower()
-	return GameMode.FREE_FOR_ALL if lowered in ["ffa", "free_for_all", "free-for-all"] else GameMode.TEAM_PAINTBALL
+	if lowered in ["ffa", "free_for_all", "free-for-all"]:
+		return GameMode.FREE_FOR_ALL
+	if lowered in ["color_control", "color control", "control"]:
+		return GameMode.COLOR_CONTROL
+	return GameMode.TEAM_PAINTBALL
+
+
+func _mode_name(mode: int) -> String:
+	if mode == GameMode.FREE_FOR_ALL:
+		return PaintballMatchConfig.MODE_FFA
+	if mode == GameMode.COLOR_CONTROL:
+		return PaintballMatchConfig.MODE_COLOR_CONTROL
+	return PaintballMatchConfig.MODE_TEAM
+
+
+func _uses_teams() -> bool:
+	return int(_settings.get("mode", GameMode.TEAM_PAINTBALL)) != GameMode.FREE_FOR_ALL
+
+
+func _is_color_control() -> bool:
+	return int(_settings.get("mode", GameMode.TEAM_PAINTBALL)) == GameMode.COLOR_CONTROL
+
+
+func _update_color_control(delta: float, player_positions: Dictionary) -> void:
+	if not _color_control.is_configured():
+		return
+	var participants: Dictionary = {}
+	for raw_peer_id in _players.keys():
+		var peer_id := int(raw_peer_id)
+		var state := _players[peer_id] as Dictionary
+		var raw_position: Variant = player_positions.get(peer_id, Vector3.INF)
+		if not raw_position is Vector3 or not (raw_position as Vector3).is_finite():
+			continue
+		participants[peer_id] = {
+			"position": raw_position as Vector3,
+			"team": int(state.get("team", Team.NONE)),
+			"active": not bool(state.get("is_out", false)),
+		}
+	var events := _color_control.tick(delta, participants)
+	var score_changed_this_tick := false
+	for event in events:
+		if str(event.get("type", "")) == "points":
+			var red_points := int(event.get("red_points", 0))
+			var blue_points := int(event.get("blue_points", 0))
+			_team_scores[TEAM_RED_NAME] = int(_team_scores[TEAM_RED_NAME]) + red_points
+			_team_scores[TEAM_BLUE_NAME] = int(_team_scores[TEAM_BLUE_NAME]) + blue_points
+			_team_match_scores[TEAM_RED_NAME] = int(_team_match_scores[TEAM_RED_NAME]) + red_points
+			_team_match_scores[TEAM_BLUE_NAME] = int(_team_match_scores[TEAM_BLUE_NAME]) + blue_points
+			score_changed_this_tick = score_changed_this_tick or red_points > 0 or blue_points > 0
+		else:
+			objective_event.emit(event.duplicate(true))
+	if score_changed_this_tick:
+		score_changed.emit(get_snapshot())
+		var limit := int(_settings["score_limit"])
+		if int(_team_scores[TEAM_RED_NAME]) >= limit or int(_team_scores[TEAM_BLUE_NAME]) >= limit:
+			_end_round("Control Limit")
 
 
 func _phase_name(value: Phase) -> String:

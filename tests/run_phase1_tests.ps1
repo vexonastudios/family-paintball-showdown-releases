@@ -60,10 +60,28 @@ if ($LASTEXITCODE -ne 0) {
     throw "Settings and accessibility test failed with exit code $LASTEXITCODE."
 }
 
-Write-Host "Validating curated CC0 audio, fixed impact pooling, and UI cues..."
+Write-Host "Validating production audio, fixed impact pooling, and UI cues..."
 & $GodotPath --headless --path $projectPath --script res://tests/audio_presentation_test.gd
 if ($LASTEXITCODE -ne 0) {
     throw "Final presentation-audio test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating family lobby readiness, presets, and server-owned bots..."
+& $GodotPath --headless --path $projectPath --script res://tests/phase5_family_bots_test.gd -- --profile=phase5-family-bots
+if ($LASTEXITCODE -ne 0) {
+    throw "Phase 5 family/bot test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating private bot practice and teammate spectating..."
+& $GodotPath --headless --path $projectPath --script res://tests/engagement_features_test.gd -- --profile=engagement-features
+if ($LASTEXITCODE -ne 0) {
+    throw "Engagement feature test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating server-owned Color Control objectives and presentation..."
+& $GodotPath --headless --path $projectPath --script res://tests/phase6_color_control_test.gd -- --profile=phase6-color-control
+if ($LASTEXITCODE -ne 0) {
+    throw "Phase 6 Color Control test failed with exit code $LASTEXITCODE."
 }
 
 Write-Host "Booting the configured main scene..."

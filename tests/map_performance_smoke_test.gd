@@ -31,6 +31,7 @@ func _run() -> void:
 		_check(triangle_count <= MAX_TRIANGLES, "%s stays under the triangle budget (%d)" % [map_id, triangle_count])
 		_check(arena.find_children("*", "Light3D", true, false).is_empty(), "%s adds no per-map lights" % map_id)
 		_check(arena.find_children("*", "GPUParticles3D", true, false).is_empty(), "%s adds no runtime GPU particles" % map_id)
+		_check(_model_cover_collisions_fit(arena), "%s imported cover collisions stay inside visible props" % map_id)
 		_check_spawn_contract(arena, map_id)
 		print("  BUDGET: %-20s meshes=%3d bodies=%2d triangles=%5d" % [map_id, mesh_count, body_count, triangle_count])
 	if _failures.is_empty():
@@ -46,6 +47,10 @@ func _check_spawn_contract(arena: PaintballArena, map_id: String) -> void:
 	var red_spawn := arena.get_match_spawn_transform(PaintballLobbyRoster.TEAM_RED, 0, PaintballMatchConfig.MODE_TEAM)
 	var blue_spawn := arena.get_match_spawn_transform(PaintballLobbyRoster.TEAM_BLUE, 0, PaintballMatchConfig.MODE_TEAM)
 	_check(red_spawn.origin.z > 0.0 and blue_spawn.origin.z < 0.0, "%s separates team spawn sides" % map_id)
+	_check(arena.arena_half_width * 2.0 >= 72.0, "%s provides at least 72 metres of family-scale width" % map_id)
+	_check(arena.arena_half_depth * 2.0 >= 56.0, "%s provides at least 56 metres of family-scale depth" % map_id)
+	_check(red_spawn.origin.distance_to(blue_spawn.origin) >= 48.0, "%s gives opposing teams at least 48 metres of orientation space" % map_id)
+	_check(_spawn_faces_center(red_spawn) and _spawn_faces_center(blue_spawn), "%s team spawns face into the arena" % map_id)
 	var unique_positions: Dictionary = {}
 	for index in 12:
 		var spawn := arena.get_match_spawn_transform(PaintballLobbyRoster.TEAM_AUTO, index, PaintballMatchConfig.MODE_FFA)
@@ -53,7 +58,26 @@ func _check_spawn_contract(arena: PaintballArena, map_id: String) -> void:
 		unique_positions[key] = true
 		_check(absf(spawn.origin.x) < arena.arena_half_width, "%s FFA spawn %d stays inside X bounds" % [map_id, index])
 		_check(absf(spawn.origin.z) < arena.arena_half_depth, "%s FFA spawn %d stays inside Z bounds" % [map_id, index])
+		_check(_spawn_faces_center(spawn), "%s FFA spawn %d faces into the arena" % [map_id, index])
 	_check(unique_positions.size() == 12, "%s supplies 12 unique FFA spawns" % map_id)
+
+
+func _spawn_faces_center(spawn: Transform3D) -> bool:
+	var to_center := Vector3(-spawn.origin.x, 0.0, -spawn.origin.z).normalized()
+	var forward := -spawn.basis.z.normalized()
+	return forward.dot(to_center) > 0.97
+
+
+func _model_cover_collisions_fit(arena: PaintballArena) -> bool:
+	for child in arena.find_children("*", "StaticBody3D", true, false):
+		var body := child as StaticBody3D
+		if not body.has_meta(&"visible_cover_bounds"):
+			continue
+		var visual := body.get_meta(&"visible_cover_bounds") as AABB
+		var fitted := body.get_meta(&"fitted_collision_size") as Vector3
+		if fitted.x > visual.size.x + 0.01 or fitted.y > visual.size.y + 0.01 or fitted.z > visual.size.z + 0.01:
+			return false
+	return true
 
 
 func _count_triangles(arena: Node) -> int:

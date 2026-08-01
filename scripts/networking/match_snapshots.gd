@@ -65,6 +65,8 @@ func build_compact(rules: PaintballMatchRules) -> Dictionary:
 			"round_count": int(full_settings.get("round_count", 1)),
 		},
 		"team_scores": (full.get("team_scores", {}) as Dictionary).duplicate(true),
+		"objectives": (full.get("objectives", []) as Array).duplicate(true),
+		"overtime": bool(full.get("overtime", false)),
 		"round_seconds_remaining": float(full.get("round_seconds_remaining", 0.0)),
 		"phase_seconds_remaining": float(full.get("phase_seconds_remaining", 0.0)),
 		"player_states": compact_players,
@@ -89,9 +91,12 @@ func apply(
 		hud.set_match_timer(float(snapshot.get("phase_seconds_remaining", 0.0)))
 	else:
 		hud.set_match_timer(float(snapshot.get("round_seconds_remaining", 0.0)))
-	var mode_name := PaintballMatchConfig.MODE_FFA \
-		if int(settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL)) == PaintballMatchRules.GameMode.FREE_FOR_ALL \
-		else PaintballMatchConfig.MODE_TEAM
+	var numeric_mode := int(settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL))
+	var mode_name := PaintballMatchConfig.MODE_TEAM
+	if numeric_mode == PaintballMatchRules.GameMode.FREE_FOR_ALL:
+		mode_name = PaintballMatchConfig.MODE_FFA
+	elif numeric_mode == PaintballMatchRules.GameMode.COLOR_CONTROL:
+		mode_name = PaintballMatchConfig.MODE_COLOR_CONTROL
 	var team_scores_variant: Variant = snapshot.get("team_scores", {})
 	var team_scores: Dictionary = team_scores_variant if team_scores_variant is Dictionary else {}
 	var states_variant: Variant = snapshot.get("players", {})
@@ -110,6 +115,12 @@ func apply(
 			}
 	var local_state := states.get(local_peer_id, {}) as Dictionary
 	hud.set_match_scores(mode_name, team_scores, int(local_state.get("round_score", local_state.get("score", 0))))
+	var objectives_variant: Variant = snapshot.get("objectives", [])
+	hud.set_color_control_state(
+		mode_name,
+		objectives_variant as Array if objectives_variant is Array else [],
+		bool(snapshot.get("overtime", false))
+	)
 	var competition_enabled := phase == PaintballMatchRules.Phase.PLAYING
 	for raw_peer_id in states.keys():
 		var player := player_nodes.get(int(raw_peer_id)) as NetworkPaintballPlayer

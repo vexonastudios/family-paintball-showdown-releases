@@ -1,0 +1,173 @@
+extends SceneTree
+## Focused checks for private bot practice and local teammate spectating.
+
+const MATCH_SCENE: PackedScene = preload("res://scenes/networking/multiplayer_practice.tscn")
+const MENU_SCENE: PackedScene = preload("res://scenes/menus/network_menu.tscn")
+
+var _failures: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred(&"_run")
+
+
+func _run() -> void:
+	print("[Engagement] Starting map-walkthrough, bot-practice, and teammate-spectator checks")
+	var network := root.get_node_or_null("NetworkManager")
+	_check(network != null, "NetworkManager is available")
+	if network == null:
+		_finish()
+		return
+	network.set("automatic_scene_changes", false)
+	var menu := MENU_SCENE.instantiate()
+	root.add_child(menu)
+	await process_frame
+	var walkthrough_option := menu.get_node("%WalkthroughMapOption") as OptionButton
+	var walkthrough_button := menu.get_node("%WalkthroughButton") as Button
+	_check(walkthrough_option.item_count == PaintballMatchConfig.map_ids().size(), "Main menu lists every walkthrough arena")
+	_check(walkthrough_button.text == "WALK THROUGH MAP", "Main menu exposes a clear walkthrough action")
+	for map_index in walkthrough_option.item_count:
+		walkthrough_option.select(map_index)
+		_check(
+			str(menu.call(&"_selected_walkthrough_map")) == PaintballMatchConfig.map_ids()[map_index],
+			"Main-menu map choice %d resolves to the authoritative map ID" % (map_index + 1)
+		)
+	menu.queue_free()
+	await process_frame
+
+	for map_id in PaintballMatchConfig.map_ids():
+		var walkthrough_error := int(network.call(&"start_map_walkthrough", "Explorer", map_id))
+		var walkthrough_server := network.get("server_info") as Dictionary
+		var walkthrough_settings := walkthrough_server.get("match_settings", {}) as Dictionary
+		var map_name := PaintballMatchConfig.map_display_name(map_id)
+		_check(walkthrough_error == OK, "%s launches directly from the main-menu walkthrough path" % map_name)
+		_check(bool(walkthrough_server.get("map_walkthrough", false)), "%s is marked as a walkthrough" % map_name)
+		_check(bool(walkthrough_server.get("local_practice", false)), "%s stays private to this PC" % map_name)
+		_check(str(walkthrough_settings.get("map", "")) == map_id, "%s uses the requested real arena" % map_name)
+		_check(int(walkthrough_settings.get("bot_count", -1)) == 0, "%s creates no bots" % map_name)
+		_check(float(walkthrough_settings.get("countdown_seconds", -1.0)) == 0.0, "%s opens without a start countdown" % map_name)
+		network.call(&"leave_session", false)
+		await process_frame
+
+	var practice_error := int(network.call(
+		&"start_bot_practice",
+		"Coach",
+		3,
+		PaintballMatchConfig.BOT_DIFFICULTY_EASY
+	))
+	_check(practice_error == OK, "One action starts private practice against three bots")
+	var practice_server := network.get("server_info") as Dictionary
+	var practice_settings := practice_server.get("match_settings", {}) as Dictionary
+	_check(bool(practice_server.get("local_practice", false)), "Bot practice is marked local-only and never needs LAN discovery")
+	_check(str(practice_settings.get("mode", "")) == PaintballMatchConfig.MODE_FFA, "Bot practice uses an immediately readable Free-for-All")
+	_check(int(practice_settings.get("bot_count", 0)) == 3, "Bot practice creates the promised three opponents")
+	_check(bool(practice_settings.get("infinite_paintballs", false)), "Bot practice removes refill-supply pressure")
+	network.call(&"leave_session", false)
+	await process_frame
+
+	_check(int(network.call(&"host_game", "Coach", "Spectator Test", 4, true, false)) == OK, "Private team fixture starts")
+	_check(bool(network.call(&"update_match_settings", {
+		"mode": PaintballMatchConfig.MODE_TEAM,
+		"map": PaintballMatchConfig.MAP_PRACTICE_ARENA,
+		"bot_count": 3,
+		"bot_difficulty": PaintballMatchConfig.BOT_DIFFICULTY_EASY,
+		"countdown_seconds": 0.0,
+		"spawn_invulnerability": false,
+	}, false)), "Private team fixture fills empty seats with bots")
+	_check(bool(network.call(&"start_match")), "Private team fixture enters the match")
+	var match_scene := MATCH_SCENE.instantiate() as MultiplayerPractice
+	root.add_child(match_scene)
+	for frame in 8:
+		await physics_frame
+	var local_player := match_scene.local_player
+	_check(local_player != null, "Local player exists for spectator handoff")
+	if local_player != null:
+		var standing_eye_height := local_player.get_current_eye_height()
+		Input.action_press(&"crouch")
+		await physics_frame
+		Input.action_release(&"crouch")
+		await physics_frame
+		_check(local_player.is_crouching, "First C press crouches the real network player")
+		_check(match_scene.hud.crouch_status_label.visible, "Crouch HUD clearly says that the player is crouched")
+		Input.action_press(&"crouch")
+		await physics_frame
+		Input.action_release(&"crouch")
+		for frame in 8:
+			await physics_frame
+		_check(not local_player.is_crouching, "Second C press stands the real network player")
+		_check(local_player.get_current_eye_height() > standing_eye_height - 0.08, "Standing restores the first-person eye height")
+		_check(not match_scene.hud.crouch_status_label.visible, "Standing removes the crouch HUD state")
+		var opposing_peer_id := 0
+		for player_variant in match_scene.player_nodes.values():
+			var candidate := player_variant as NetworkPaintballPlayer
+			if candidate != null and candidate.team_name != local_player.team_name:
+				opposing_peer_id = candidate.peer_id
+				break
+		var tag_result := match_scene.match_rules.try_accept_tag(opposing_peer_id, local_player.peer_id)
+		_check(bool(tag_result.get("accepted", false)), "Server authority marks the local player Out")
+		_check(not match_scene.is_spectating(), "A brief local tagged-out presentation happens before spectating")
+		match_scene.hud.show_tagged_feedback(Color("32c8ff"))
+		_check(match_scene.hud.tagged_impact_audio.playing, "The tagged child immediately hears a close paint-and-gear impact")
+		await process_frame
+		await process_frame
+		_check(local_player.camera.position.y < 0.0, "The local camera communicates a harmless stumble instead of cutting instantly")
+		await create_timer(0.13).timeout
+		_check(match_scene.hud.out_stumble_audio.playing, "A distinct soft stumble follows the initial paint impact")
+		match_scene.set("_spectator_transition_remaining", 0.0)
+		match_scene.call(&"_update_spectator", 0.01)
+		var first_target := match_scene.get_spectator_target_peer_id()
+		var first_player := match_scene.player_nodes.get(first_target) as NetworkPaintballPlayer
+		_check(match_scene.is_spectating(), "A tagged-out child automatically enters spectator mode")
+		_check(first_player != null and first_player.team_name == local_player.team_name, "Team mode only reveals an active teammate")
+		_check(match_scene.get_node("TeammateSpectatorCamera").get("current"), "The local chase camera becomes the active view")
+		var focused_name_label := first_player.avatar.get_node_or_null("PlayerNameLabel") if first_player != null else null
+		_check(focused_name_label != null and not focused_name_label.visible, "The watched player's world nameplate does not obstruct the chase camera")
+		match_scene.call(&"_cycle_spectator", 1)
+		var next_target := match_scene.get_spectator_target_peer_id()
+		_check(next_target > 0, "A/D teammate cycling always retains a valid view")
+		match_scene.call(&"_server_respawn_player", local_player.peer_id, false)
+		match_scene.call(&"_update_spectator", 0.2)
+		_check(not match_scene.is_spectating() and local_player.camera.current, "Respawn restores the child's own camera cleanly")
+		var settings := root.get_node_or_null("SettingsManager")
+		if settings != null:
+			var previous_reduce_motion := bool(settings.get("reduce_motion"))
+			settings.set("reduce_motion", true)
+			local_player.play_local_tagged_out_presentation()
+			_check(local_player.camera.position.is_zero_approx(), "Reduce Motion removes the camera drop while preserving tagged-out feedback")
+			settings.set("reduce_motion", previous_reduce_motion)
+
+	for player_variant in match_scene.player_nodes.values():
+		var player := player_variant as NetworkPaintballPlayer
+		if player != null:
+			player.marker.action_audio.stop()
+			player.marker.action_audio.stream = null
+			player.avatar.stop_audio_for_tests()
+	match_scene.splat_pool.stop_audio_for_tests()
+	match_scene.hud.stop_tagged_audio_for_tests()
+	var ui_audio := root.get_node_or_null("UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"stop_for_tests")
+	FriendlyAudio.release_cached_streams_for_tests()
+	network.call(&"leave_session", false)
+	match_scene.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(0.15).timeout
+	_finish()
+
+
+func _finish() -> void:
+	if _failures.is_empty():
+		print("[Engagement] All map-walkthrough, bot-practice, and teammate-spectator checks passed")
+		quit(0)
+	else:
+		for failure in _failures:
+			push_error(failure)
+		quit(1)
+
+
+func _check(condition: bool, description: String) -> void:
+	if condition:
+		print("  PASS: ", description)
+	else:
+		_failures.append(description)

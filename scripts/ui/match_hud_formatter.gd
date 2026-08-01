@@ -18,9 +18,12 @@ static func scoreboard(
 		local_peer_id: int,
 		connection_warning: bool
 	) -> String:
-	var title := "TEAM PAINTBALL SCOREBOARD" \
-		if PaintballMatchConfig.normalize_mode(game_mode) == PaintballMatchConfig.MODE_TEAM \
-		else "FREE-FOR-ALL SCOREBOARD"
+	var mode := PaintballMatchConfig.normalize_mode(game_mode)
+	var title := "FREE-FOR-ALL SCOREBOARD"
+	if mode == PaintballMatchConfig.MODE_TEAM:
+		title = "TEAM PAINTBALL SCOREBOARD"
+	elif mode == PaintballMatchConfig.MODE_COLOR_CONTROL:
+		title = "COLOR CONTROL SCOREBOARD"
 	var lines: Array[String] = [
 		title,
 		"",

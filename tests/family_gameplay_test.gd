@@ -12,6 +12,14 @@ func _run() -> void:
 	print("[Family] Starting profile and crouch checks")
 	_check(PaintballFamilyProfile.sanitize_height_cm(20) == 100, "Height input is host-clamped at the lower bound")
 	_check(PaintballFamilyProfile.sanitize_height_cm(300) == 210, "Height input is host-clamped at the upper bound")
+	_check(PaintballFamilyProfile.format_height(100) == "3' 3\"", "Minimum family height is presented in feet and inches")
+	_check(PaintballFamilyProfile.format_height(168) == "5' 6\"", "Typical family height is presented in feet and inches")
+	_check(PaintballFamilyProfile.format_height(210) == "6' 11\"", "Maximum family height is presented in feet and inches")
+	_check(PaintballFamilyProfile.height_inches_to_cm(66) == 168, "Feet-and-inches selection converts to the internal centimeter value")
+	_check(
+		PaintballFamilyProfile.max_height_inches() - PaintballFamilyProfile.min_height_inches() + 1 == 45,
+		"Height selector exposes every valid whole-inch family height"
+	)
 	_check(is_equal_approx(PaintballFamilyProfile.gameplay_height(100, true), 1.50), "Shortest family profile maps to the safe gameplay minimum")
 	_check(is_equal_approx(PaintballFamilyProfile.gameplay_height(210, true), 1.85), "Tallest family profile maps to the safe gameplay maximum")
 	_check(is_equal_approx(PaintballFamilyProfile.gameplay_height(100, false), 1.75), "Normalized mode gives every player the standard height")

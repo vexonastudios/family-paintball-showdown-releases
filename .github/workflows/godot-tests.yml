@@ -1,0 +1,29 @@
+name: Godot checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.6.3
+        shell: pwsh
+        run: |
+          $url = "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_win64.exe.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\godot.zip"
+          Expand-Archive "$env:RUNNER_TEMP\godot.zip" "$env:RUNNER_TEMP\godot"
+      - name: Run local and content checks
+        shell: pwsh
+        run: |
+          $godot = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*console.exe" | Select-Object -ExpandProperty FullName -First 1
+          & .\tests\run_phase1_tests.ps1 -GodotPath $godot
+      - name: Run LAN regression checks
+        shell: pwsh
+        run: |
+          $godot = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*console.exe" | Select-Object -ExpandProperty FullName -First 1
+          & .\tests\run_phase2_tests.ps1 -GodotPath $godot
+          & .\tests\run_phase3_tests.ps1 -GodotPath $godot

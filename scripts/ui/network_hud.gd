@@ -11,6 +11,7 @@ signal return_to_lobby_requested
 
 const MODE_TEAM := "team"
 const MODE_FFA := "ffa"
+const MODE_COLOR_CONTROL := "color_control"
 
 var _menu_open: bool = false
 var _results_open: bool = false
@@ -21,15 +22,23 @@ var _game_mode: String = MODE_TEAM
 var _team_scores: Dictionary = {"Red": 0, "Blue": 0}
 var _personal_score: int = 0
 var _connection_warning_active: bool = false
+var _spectator_name: String = ""
+var _spectator_team_only: bool = true
+var _map_walkthrough: bool = false
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
 @onready var match_timer_label: Label = $Root/TopBar/Margin/HBox/MatchTimerLabel
 @onready var player_count_label: Label = $Root/TopBar/Margin/HBox/PlayerCountLabel
 @onready var local_score_label: Label = $Root/TopBar/Margin/HBox/LocalScoreLabel
+@onready var objective_panel: PanelContainer = $Root/ObjectivePanel
+@onready var objective_title_label: Label = $Root/ObjectivePanel/Margin/VBox/ObjectiveTitleLabel
+@onready var objective_status_label: Label = $Root/ObjectivePanel/Margin/VBox/ObjectiveStatusLabel
 @onready var crosshair: Control = $Root/Crosshair
+@onready var ammo_panel: PanelContainer = $Root/AmmoPanel
 @onready var ammo_label: Label = $Root/AmmoPanel/Margin/VBox/AmmoLabel
 @onready var reload_label: Label = $Root/AmmoPanel/Margin/VBox/ReloadLabel
+@onready var crouch_status_label: Label = $Root/CrouchStatusLabel
 @onready var feedback_label: Label = $Root/FeedbackLabel
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
 @onready var event_feed: Label = $Root/EventPanel/Margin/EventFeed
@@ -39,6 +48,8 @@ var _connection_warning_active: bool = false
 @onready var out_overlay: PanelContainer = $Root/OutOverlay
 @onready var out_title_label: Label = $Root/OutOverlay/Margin/VBox/OutTitleLabel
 @onready var respawn_label: Label = $Root/OutOverlay/Margin/VBox/RespawnLabel
+@onready var spectator_label: Label = $Root/OutOverlay/Margin/VBox/SpectatorLabel
+@onready var spectator_hint_label: Label = $Root/OutOverlay/Margin/VBox/SpectatorHintLabel
 @onready var scoreboard: PanelContainer = $Root/Scoreboard
 @onready var scoreboard_text: Label = $Root/Scoreboard/Margin/ScoreboardText
 @onready var local_menu: ColorRect = $Root/LocalMenu
@@ -59,19 +70,27 @@ var _connection_warning_active: bool = false
 @onready var next_round_button: Button = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions/NextRoundButton
 @onready var return_lobby_button: Button = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions/ReturnLobbyButton
 @onready var feedback_timer: Timer = $FeedbackTimer
+@onready var tagged_impact_audio: AudioStreamPlayer = $TaggedImpactAudio
+@onready var out_stumble_audio: AudioStreamPlayer = $OutStumbleAudio
+@onready var out_stumble_timer: Timer = $OutStumbleTimer
 
 
 func _ready() -> void:
 	feedback_label.visible = false
 	hit_marker.visible = false
 	reload_label.visible = false
+	crouch_status_label.visible = false
 	connection_warning.visible = false
 	spawn_protection_panel.visible = false
 	out_overlay.visible = false
 	scoreboard.visible = false
 	local_menu.visible = false
 	results_overlay.visible = false
+	objective_panel.visible = false
 	feedback_timer.timeout.connect(_clear_feedback)
+	tagged_impact_audio.stream = FriendlyAudio.tagged_impact()
+	out_stumble_audio.stream = FriendlyAudio.out_stumble()
+	out_stumble_timer.timeout.connect(_play_out_stumble)
 	resume_button.pressed.connect(_close_local_menu)
 	settings_button.pressed.connect(_open_settings)
 	leave_button.pressed.connect(leave_requested.emit)
@@ -119,8 +138,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func update_roster(players: Dictionary, stats: Dictionary, server: Dictionary) -> void:
 	_players = players.duplicate(true)
 	_stats = stats.duplicate(true)
-	session_label.text = str(server.get("server_name", "LAN Paintball"))
-	player_count_label.text = "PLAYERS %d/%d" % [players.size(), int(server.get("max_players", 12))]
+	_map_walkthrough = bool(server.get("map_walkthrough", false))
+	if _map_walkthrough:
+		session_label.text = "MAP TOUR  /  %s" % str(server.get("map", PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE_DISPLAY)).to_upper()
+		player_count_label.text = "SOLO EXPLORATION"
+		leave_button.text = "RETURN TO MAIN MENU"
+		if _events.is_empty():
+			add_event("Explore freely  /  WASD move  /  Space jump  /  C crouch  /  Esc menu")
+	else:
+		session_label.text = str(server.get("server_name", "LAN Paintball"))
+		player_count_label.text = "PLAYERS %d/%d" % [players.size(), int(server.get("max_players", 12))]
+		leave_button.text = "LEAVE GAME"
 	_game_mode = PaintballMatchConfig.normalize_mode(_read_server_mode(server))
 	var local_id := multiplayer.get_unique_id()
 	var local_stats_variant: Variant = stats.get(local_id, {})
@@ -149,7 +177,22 @@ func set_ammo(current: int, reserve: int, reloading: bool = false) -> void:
 	reload_label.text = "REFILLING HOPPER..." if reloading else ""
 
 
+func set_crouch_state(crouching: bool, stand_blocked: bool = false) -> void:
+	crouch_status_label.visible = crouching and not _results_open and not out_overlay.visible
+	if not crouching:
+		return
+	crouch_status_label.text = "MOVE CLEAR TO STAND" if stand_blocked else "CROUCHED  /  C TO STAND"
+	crouch_status_label.add_theme_color_override(
+		&"font_color",
+		Color("ffd166") if stand_blocked else Color("a6eac6")
+	)
+
+
 func set_match_timer(seconds_remaining: float) -> void:
+	if _map_walkthrough:
+		match_timer_label.text = "FREE ROAM"
+		match_timer_label.add_theme_color_override(&"font_color", Color("f3f8ff"))
+		return
 	var safe_seconds := maxi(0, int(ceil(seconds_remaining)))
 	var minutes := safe_seconds / 60
 	var seconds := safe_seconds % 60
@@ -171,6 +214,32 @@ func set_team_scores(red_score: int, blue_score: int) -> void:
 	set_match_scores(MODE_TEAM, {"Red": maxi(0, red_score), "Blue": maxi(0, blue_score)}, _personal_score)
 
 
+func set_color_control_state(mode: String, objectives: Array, overtime: bool) -> void:
+	objective_panel.visible = PaintballMatchConfig.normalize_mode(mode) == MODE_COLOR_CONTROL
+	if not objective_panel.visible:
+		return
+	objective_title_label.text = "OVERTIME — ZONE CONTESTED" if overtime else "COLOR CONTROL"
+	objective_title_label.add_theme_color_override(&"font_color", Color("ffd166") if overtime else Color("f5d85b"))
+	var rows: Array[String] = []
+	for objective_variant in objectives:
+		if not objective_variant is Dictionary:
+			continue
+		var objective := objective_variant as Dictionary
+		var owner := int(objective.get("owner_team", PaintballMatchRules.Team.NONE))
+		var capturing := int(objective.get("capturing_team", PaintballMatchRules.Team.NONE))
+		var text := "NEUTRAL"
+		if owner == PaintballMatchRules.Team.RED:
+			text = "RED"
+		elif owner == PaintballMatchRules.Team.BLUE:
+			text = "BLUE"
+		if capturing in [PaintballMatchRules.Team.RED, PaintballMatchRules.Team.BLUE]:
+			text = "%s %d%%" % ["RED" if capturing == PaintballMatchRules.Team.RED else "BLUE", int(round(float(objective.get("capture_progress", 0.0)) * 100.0))]
+		if bool(objective.get("contested", false)):
+			text = "CONTESTED"
+		rows.append("%s: %s" % [str(objective.get("name", "Zone")), text])
+	objective_status_label.text = "   •   ".join(rows)
+
+
 func set_personal_score(score: int) -> void:
 	_game_mode = MODE_FFA
 	_personal_score = maxi(0, score)
@@ -178,6 +247,9 @@ func set_personal_score(score: int) -> void:
 
 
 func set_round(current_round: int, total_rounds: int) -> void:
+	if _map_walkthrough:
+		round_label.text = "WALKTHROUGH"
+		return
 	var safe_total := maxi(1, total_rounds)
 	var safe_current := clampi(current_round, 1, safe_total)
 	round_label.text = "ROUND %d/%d" % [safe_current, safe_total]
@@ -185,7 +257,8 @@ func set_round(current_round: int, total_rounds: int) -> void:
 
 func show_out_state(respawn_seconds: float, waits_for_round: bool = false) -> void:
 	out_overlay.visible = true
-	out_title_label.text = "OUT"
+	crouch_status_label.visible = false
+	ammo_panel.visible = false
 	crosshair.visible = false
 	if waits_for_round:
 		respawn_label.text = "Waiting for the next round"
@@ -193,11 +266,38 @@ func show_out_state(respawn_seconds: float, waits_for_round: bool = false) -> vo
 		respawn_label.text = "Respawning in %d" % maxi(1, int(ceil(respawn_seconds)))
 	else:
 		respawn_label.text = "Respawning..."
+	_refresh_spectator_copy()
+
+
+func show_spectator_target(player_name: String, team_only: bool = true) -> void:
+	_spectator_name = player_name.strip_edges()
+	_spectator_team_only = team_only
+	_refresh_spectator_copy()
 
 
 func clear_out_state() -> void:
 	out_overlay.visible = false
+	ammo_panel.visible = true
+	_spectator_name = ""
 	crosshair.visible = not _results_open
+	out_stumble_timer.stop()
+	tagged_impact_audio.stop()
+	out_stumble_audio.stop()
+
+
+func _refresh_spectator_copy() -> void:
+	if not is_instance_valid(spectator_label):
+		return
+	var has_target := not _spectator_name.is_empty()
+	out_title_label.text = (
+		"WATCHING TEAMMATE"
+		if has_target and _spectator_team_only
+		else ("WATCHING PLAYER" if has_target else "TAGGED OUT")
+	)
+	spectator_label.visible = true
+	spectator_hint_label.visible = true
+	spectator_label.text = _spectator_name.to_upper() if has_target else "TEAMMATES ARE RESPAWNING"
+	spectator_hint_label.text = "A / D  SWITCH PLAYER" if has_target else "YOU'LL REJOIN SOON"
 
 
 func set_spawn_protection(active: bool, seconds_remaining: float = -1.0) -> void:
@@ -275,6 +375,22 @@ func show_tagged_feedback(paint_color: Color) -> void:
 	feedback_label.visible = true
 	hit_marker.visible = false
 	feedback_timer.start()
+	tagged_impact_audio.pitch_scale = randf_range(0.97, 1.03)
+	tagged_impact_audio.play()
+	out_stumble_timer.start()
+
+
+func stop_tagged_audio_for_tests() -> void:
+	out_stumble_timer.stop()
+	tagged_impact_audio.stop()
+	out_stumble_audio.stop()
+	tagged_impact_audio.stream = null
+	out_stumble_audio.stream = null
+
+
+func _play_out_stumble() -> void:
+	out_stumble_audio.pitch_scale = randf_range(0.98, 1.02)
+	out_stumble_audio.play()
 
 
 func add_event(message: String) -> void:
@@ -292,6 +408,10 @@ func set_connection_warning(active: bool) -> void:
 
 
 func _update_score_label() -> void:
+	if _map_walkthrough:
+		local_score_label.text = "ESC  /  MENU"
+		local_score_label.add_theme_color_override(&"font_color", Color("a6eac6"))
+		return
 	if _game_mode == MODE_FFA:
 		local_score_label.text = "YOUR SCORE %02d" % _personal_score
 		local_score_label.add_theme_color_override(&"font_color", Color("f5d85b"))
@@ -388,6 +508,8 @@ func _apply_accessibility() -> void:
 	ammo_label.add_theme_font_size_override(&"font_size", 37 if large_text else 30)
 	match_timer_label.add_theme_font_size_override(&"font_size", 30 if large_text else 25)
 	local_score_label.add_theme_font_size_override(&"font_size", 22 if large_text else 18)
+	objective_title_label.add_theme_font_size_override(&"font_size", 18 if large_text else 15)
+	objective_status_label.add_theme_font_size_override(&"font_size", 17 if large_text else 14)
 	feedback_label.add_theme_font_size_override(&"font_size", 48 if large_text else 42)
 
 

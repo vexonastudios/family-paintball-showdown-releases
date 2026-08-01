@@ -11,6 +11,7 @@ const DEFAULT_MASTER_VOLUME := 0.85
 const DEFAULT_EFFECTS_VOLUME := 0.9
 const DEFAULT_WINDOW_MODE := "windowed"
 const DEFAULT_RESOLUTION_INDEX := 0
+const CONTROLS_SCHEMA_VERSION := 1
 
 const RESOLUTION_PRESETS := [
 	Vector2i(1280, 720),
@@ -38,7 +39,7 @@ const ACTION_LABELS := {
 var settings_path: String = SETTINGS_PATH
 var mouse_sensitivity: float = DEFAULT_MOUSE_SENSITIVITY
 var invert_y: bool = false
-var toggle_crouch: bool = false
+var toggle_crouch: bool = true
 var master_volume: float = DEFAULT_MASTER_VOLUME
 var effects_volume: float = DEFAULT_EFFECTS_VOLUME
 var graphics_quality: int = PaintballGraphicsProfile.BALANCED
@@ -63,7 +64,12 @@ func load_settings() -> void:
 		return
 	mouse_sensitivity = clampf(float(config.get_value("controls", "mouse_sensitivity", mouse_sensitivity)), 0.0005, 0.008)
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
-	toggle_crouch = bool(config.get_value("controls", "toggle_crouch", toggle_crouch))
+	# Crouch originally shipped as hold-only. Migrate those installations once so
+	# a tap of C stays crouched and a second tap reliably stands the player up.
+	var controls_schema := int(config.get_value("meta", "controls_schema_version", 0))
+	toggle_crouch = true if controls_schema < CONTROLS_SCHEMA_VERSION else bool(
+		config.get_value("controls", "toggle_crouch", toggle_crouch)
+	)
 	master_volume = clampf(float(config.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
 	effects_volume = clampf(float(config.get_value("audio", "effects_volume", effects_volume)), 0.0, 1.0)
 	var saved_quality := int(config.get_value("graphics", "quality", graphics_quality))
@@ -82,6 +88,7 @@ func load_settings() -> void:
 
 func save_settings() -> Error:
 	var config := ConfigFile.new()
+	config.set_value("meta", "controls_schema_version", CONTROLS_SCHEMA_VERSION)
 	config.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("controls", "toggle_crouch", toggle_crouch)
@@ -211,7 +218,7 @@ func rebind_action(action: StringName, event: InputEvent) -> String:
 func reset_to_defaults() -> void:
 	mouse_sensitivity = DEFAULT_MOUSE_SENSITIVITY
 	invert_y = false
-	toggle_crouch = false
+	toggle_crouch = true
 	master_volume = DEFAULT_MASTER_VOLUME
 	effects_volume = DEFAULT_EFFECTS_VOLUME
 	graphics_quality = PaintballGraphicsProfile.BALANCED

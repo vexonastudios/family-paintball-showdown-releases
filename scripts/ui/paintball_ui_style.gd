@@ -43,7 +43,9 @@ static func apply_network_menu(root: Control) -> void:
 
 	style_button(root.get_node("%HostPageButton") as Button, COLOR_YELLOW, true, true)
 	style_button(root.get_node("%FindPageButton") as Button, COLOR_BLUE, false, false)
-	style_button(root.get_node("%OfflineButton") as Button, COLOR_PURPLE, false, false)
+	style_compact_button(root.get_node("%WalkthroughMapOption") as Button, COLOR_PURPLE)
+	style_button(root.get_node("%WalkthroughButton") as Button, COLOR_PURPLE, false, false)
+	style_button(root.get_node("%PracticeBotsButton") as Button, COLOR_GREEN, false, false)
 	style_button(root.get_node("%JoinIpButton") as Button, COLOR_ORANGE, true, true)
 	style_button(root.get_node("%SettingsButton") as Button, COLOR_GREEN, false, false)
 	style_button(root.get_node("%QuitButton") as Button, Color("7890a8"), false, false)

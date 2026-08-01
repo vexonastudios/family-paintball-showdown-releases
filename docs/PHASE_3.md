@@ -144,7 +144,7 @@ next match configuration.
 - Lobby/gameplay: Godot `ENetMultiplayerPeer`, UDP port **27840**.
 - LAN discovery: bounded UDP request/reply broadcasts on **27841**.
 - Listen server: peer `1`; host is also a playable participant.
-- Network protocol: version `2`; every PC must run the same Phase 3 build.
+- Current network protocol: version `4`; every PC must run the same Phase 5 build.
 - Capacity: 12 total players, including the host.
 - Clients send bounded movement/look intent and fire/reload requests. They never
   send positions, targets, hit claims, scores, respawn requests, or match time.

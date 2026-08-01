@@ -30,15 +30,16 @@ func _capture() -> void:
 		return
 	PaintballGraphicsProfile.apply_scene(world)
 	var camera := Camera3D.new()
+	var warehouse := PaintballMatchConfig.normalize_map_id(map_id) == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE
 	camera.position = (
-		Vector3(8.0, 2.35, arena.arena_half_depth - 7.0)
-		if PaintballMatchConfig.normalize_map_id(map_id) == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE
-		else Vector3(0.0, 8.5, arena.arena_half_depth + 16.0)
+		Vector3(arena.arena_half_width * 0.42, 7.2, arena.arena_half_depth - 13.0)
+		if warehouse
+		else Vector3(0.0, maxf(15.0, arena.arena_half_depth * 0.56), arena.arena_half_depth + 27.0)
 	)
-	camera.fov = 65.0
+	camera.fov = 72.0 if warehouse else 68.0
 	camera.current = true
 	world.add_child(camera)
-	camera.look_at_from_position(camera.position, Vector3(0.0, 2.0, -1.5) if map_id == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE else Vector3(0.0, 1.2, 0.0))
+	camera.look_at_from_position(camera.position, Vector3(0.0, 2.2, -4.0) if warehouse else Vector3(0.0, 1.2, 0.0))
 	for frame in 30:
 		await process_frame
 	var image := root.get_texture().get_image()

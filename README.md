@@ -2,9 +2,9 @@
 
 Paintball Party LAN is a cheerful, family-friendly first-person paintball game
 for Godot 4.x and Windows 10/11. The current runnable build includes the Phase 1
-offline practice yard, Phase 2 home-LAN connection flow, and Phase 3 competitive
-Team Paintball and Free-for-All for up to 12 total players, including the adult's
-listen-server PC.
+offline practice yard, Phase 2 home-LAN connection flow, Phase 3 competitive
+Team Paintball and Free-for-All, and Phase 6 Color Control for up to 12 total
+players, including the adult's listen-server PC.
 
 It needs no internet connection, account, subscription, relay, analytics, Steam,
 Epic, or third-party multiplayer service. It contains colorful paint feedback
@@ -16,13 +16,22 @@ instead of blood or injuries and uses wording such as **Tagged** and **Out**.
 > protection, rounds, results, rematches, local profiles, and disconnect recovery
 > are implemented. Four selectable low-poly arenas, including a multilevel indoor
 > warehouse, crouching, local family portraits, safe real-height scaling, and saved
-> graphics profiles are now implemented. Phase 4A adds animated low-poly paintball
-> rangers, team safety gear, spatial footsteps, and responsive first-person marker
-> motion. Phase 4B adds a saved display/audio/control/accessibility hub, safe key
+> graphics profiles are now implemented. Phase 4A adds three cohesive animated
+> low-poly paintball rangers, team uniforms, compact identity plates, spatial
+> footsteps, and responsive first-person marker motion. Phase 4B adds a saved
+> display/audio/control/accessibility hub, safe key
 > rebinding, toggle crouch, HUD comfort options, and a Very Low graphics tier.
-> Phase 4C replaces placeholder tones with a tiny curated CC0 gameplay/UI sound
-> set and bounded spatial impact audio. Intro playback, hardware acceptance, and
-> packaging remain.
+> Phase 4C replaces placeholder tones with a tiny purpose-built gameplay/UI sound
+> set, CC0 fallbacks, and bounded spatial impact audio. Intro playback, hardware acceptance, and
+> packaging remain. Phase 5 adds real lobby Ready states, four quick family
+> presets, balanced team shuffle, clear build compatibility, server-owned Easy /
+> Normal / Challenging bots, and shared tactical waypoint navigation on all four
+> arenas. Bots fill normal host-inclusive player slots and reuse the existing
+> authoritative movement, ammo, projectile, tag, and match-rule pipeline. Phase 6
+> adds three-zone Color Control, contested overtime, world/HUD objective feedback,
+> objective-aware bots, and server-owned capture/scoring on every arena. Private
+> one-click practice against three bots and teammate spectating while tagged out
+> keep solo practice and family matches active and engaging.
 
 ## Requirements
 
@@ -60,12 +69,25 @@ first screen.
 6. If no game appears, enter the IPv4 address shown in the host lobby under
    **Join by IP**.
 7. Before joining, each player may choose a locally stored portrait and enter
-   their real height. In the lobby, the adult chooses Team Paintball or
-   Free-for-All, adjusts the
+   their real height. In the lobby, the adult chooses Team Paintball,
+   Color Control, or Free-for-All, adjusts the
    map, time, score, respawn, paint, round, friendly-fire, and spawn-protection
    settings, chooses normalized or Family Heights, and optionally moves players
    between Red and Blue.
-8. After all names appear, the adult chooses **Start Match**.
+8. Each person chooses **I'm Ready**. Bots are always ready. Match-setting or
+   team changes ask remote players to confirm again.
+9. When everyone is ready, the adult chooses **Start Match**.
+
+The host may choose zero to eleven bots, up to the selected total lobby capacity.
+Real people take priority over bot seats. **Quick Family Match**, **Young
+Players**, **Competitive**, and **Tournament Night** presets configure a safe
+rule bundle while preserving the selected mode, map, and bot roster.
+
+In **Color Control**, stand inside Alpha, Bravo, or Charlie for six uncontested
+seconds to claim it. Each uncontested owned zone awards one team point per
+second. Opposing players contest and pause capture and scoring; a contested zone at zero time triggers
+overtime until the contest is resolved. Tags still mark players Out and record
+personal statistics, but only objective control changes the team score.
 
 Two children may request the same name. The host assigns a readable temporary
 suffix such as `Alex 2`; it does not overwrite the name remembered on that
@@ -130,6 +152,8 @@ arena budgets, art sources, and map-authoring rules.
 - LAN discovery: small UDP request/reply packets on **27841**.
 - Host/listen server: peer `1`, also a playable participant.
 - Capacity: 12 total players, meaning the host plus up to 11 clients.
+- Network/build protocol: `5`; discovery labels incompatible builds **Update
+  Needed** and registration explains both build versions.
 - Topology: clients communicate with the host; server relay is disabled.
 - Object decoding is disabled for multiplayer RPC data.
 
@@ -143,6 +167,13 @@ positions, targets, hit claims, scores, respawn requests, time, or ammo.
 Lobby, scene-change, snapshot, and gameplay RPCs are addressed only to peer IDs
 that are both in the authoritative roster and still connected, so a pending or
 rejected late joiner never receives match-scene traffic.
+
+Bots use reserved server-only roster IDs and never receive RPC traffic. Each bot
+owns one rate-limited decision node, while all bots share one collision-validated
+tactical waypoint graph. Bot decisions feed the same bounded authoritative input
+fields used by human clients; bots cannot submit positions, targets, hits, ammo,
+or scores. Difficulty changes reaction time and aim error rather than visibility
+or rule authority.
 
 Match loading has a ready barrier so a faster PC does not start sending player
 RPCs before slower PCs have created the arena. Missing clients time out cleanly.
@@ -186,16 +217,19 @@ and 96-splat pools.
 - Primitive low-poly geometry and simple collision shapes.
 - Static warehouse architecture with four ramps, open railings, and no per-map
   realtime lights.
-- Animated characters use about 1,264 triangles and 11 meshes each, including
-  paintball gear; an 11-player family group is about 13,900 character triangles.
+- Animated characters use 5,034â€“6,268 triangles and 10â€“12 rendered meshes each,
+  including paintball gear; an 11-player family group remains below 69,000
+  character triangles.
 - Character animation is evaluated locally from compact state flags; no bone or
   skin transforms are replicated.
 - No post-processing, screen-space effects, dynamic shadows, or GPU particles.
 - Fixed projectile and splat pools with temporary effects.
-- Small procedural, family-friendly paint, reload, UI, and spatial footstep tones
-  on the Effects bus.
+- Curated 44.1 kHz mono paint, movement, tagged-out, reload, UI, and spatial
+  footstep cues on the Effects bus, with the documented CC0 set as fallback.
 - Client input at 30 Hz and authoritative snapshots at 15 Hz.
 - Compact authoritative match-state snapshots at 5 Hz.
+- One shared bot waypoint graph per arena; bot decisions are staggered and run
+  at approximately 3.3, 5.5, or 8.3 decisions per second by difficulty.
 
 Automated tests prove bounded resources and network rules, not frame rate on
 every PC. Test on the intended integrated Intel/AMD machines before claiming a
@@ -243,15 +277,26 @@ roster and zeroed starting statistics on all 12 peers, and confirms that a 13th
 participant receives the readable `This game is full (12 players).` rejection
 without disturbing the admitted family session.
 
-The Phase 1 wrapper also runs the Phase 4A presentation checks: both imported
-character variants, required animation clips, palette texture, normalized
-silhouettes, per-player mesh/triangle ceilings, aim/fire/reload layers,
+The Phase 1 wrapper also runs the Phase 5 family/bot integration test. It covers
+all four presets, Ready gating, balanced shuffle, bot-aware load barriers,
+navigation graph generation on every map, a four-player host-plus-three-bot
+match, authoritative bot movement, bounded decision cadence, and clean shutdown.
+
+The wrapper also runs the Phase 6 objective test. It covers capture timing,
+takeovers, contested overtime, objective-only scoring, every map's three-zone
+contract, elevated warehouse objectives, bounded world/HUD presentation, bot
+attack/defend destinations, a real host-plus-three-bot Color Control match, and
+clean transport shutdown.
+
+The Phase 1 wrapper also runs the Phase 4A presentation checks: all three imported
+character variants, required animation clips, uniform team materials, hidden
+source weapons, bounded identity plates, per-player mesh/triangle ceilings, aim/fire/reload layers,
 first-person movement, spatial footsteps, and the short Out animation. It also
 runs the Phase 4B settings checks for persistence, conflict-safe rebinding,
 toggle crouch, all three settings tabs, reset behavior, and offline/LAN pause
-semantics. The Phase 4C audio check validates all 17 licensed resources, decoded
-lengths, deterministic variations, fixed spatial pooling, UI registration, and
-the sub-100-KiB source budget.
+semantics. The Phase 4C audio check validates all 21 production resources,
+decoded lengths, deterministic variations, fixed spatial pooling, tactile UI
+registration, tagged-out feedback, and the sub-224-KiB source budget.
 
 In a current same-PC validation, the stopped host/client positions differed by
 less than **0.1 cm**, both peers recorded the same tag totals, and both observed
@@ -316,6 +361,21 @@ New-NetFirewallRule -DisplayName "Paintball Party LAN - Discovery UDP 27841" -Di
 No router port forwarding is needed or recommended.
 
 ## Windows export
+
+The repository includes a Windows x86_64 export preset and a reproducible
+packaging script. Install export templates matching the Godot editor version,
+then run:
+
+```powershell
+.\tools\package_windows_release.ps1
+```
+
+The command runs the local/content suite, exports one portable executable with
+its PCK embedded, adds `START_HERE.txt`, and creates a versioned ZIP plus a
+SHA-256 checksum under `builds/`. Use `-SkipTests` only when the same revision
+has already passed. Supply a custom editor with `-GodotPath` when needed.
+
+For a manual editor export instead:
 
 1. Open **Editor > Manage Export Templates** and install templates matching the
    editor version.

@@ -117,6 +117,44 @@ text = "RED 00 - 00 BLUE"
 horizontal_alignment = 2
 vertical_alignment = 1
 
+[node name="ObjectivePanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -320.0
+offset_top = 76.0
+offset_right = 320.0
+offset_bottom = 140.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_feed")
+
+[node name="Margin" type="MarginContainer" parent="Root/ObjectivePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 7
+
+[node name="VBox" type="VBoxContainer" parent="Root/ObjectivePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="ObjectiveTitleLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.85, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "COLOR CONTROL"
+horizontal_alignment = 1
+
+[node name="ObjectiveStatusLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Left Lane: NEUTRAL   •   Center: NEUTRAL   •   Right Lane: NEUTRAL"
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
 [node name="Crosshair" type="Control" parent="Root"]
 layout_mode = 1
 anchor_left = 0.5
@@ -191,8 +229,8 @@ mouse_filter = 2
 [node name="FeedbackLabel" type="Label" parent="Root"]
 layout_mode = 1
 anchor_right = 1.0
-offset_top = 145.0
-offset_bottom = 200.0
+offset_top = 228.0
+offset_bottom = 283.0
 theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 0.95)
 theme_override_constants/outline_size = 9
 theme_override_font_sizes/font_size = 30
@@ -202,9 +240,9 @@ horizontal_alignment = 1
 [node name="EventPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 24.0
-offset_top = 84.0
+offset_top = 250.0
 offset_right = 430.0
-offset_bottom = 222.0
+offset_bottom = 388.0
 theme_override_styles/panel = SubResource("Style_feed")
 
 [node name="Margin" type="MarginContainer" parent="Root/EventPanel"]
@@ -224,8 +262,8 @@ vertical_alignment = 2
 [node name="ConnectionWarning" type="Label" parent="Root"]
 layout_mode = 1
 anchor_right = 1.0
-offset_top = 78.0
-offset_bottom = 116.0
+offset_top = 146.0
+offset_bottom = 180.0
 theme_override_colors/font_color = Color(1, 0.76, 0.3, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 1)
 theme_override_constants/outline_size = 6
@@ -238,9 +276,9 @@ layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -150.0
-offset_top = 82.0
+offset_top = 184.0
 offset_right = 150.0
-offset_bottom = 124.0
+offset_bottom = 226.0
 grow_horizontal = 2
 theme_override_styles/panel = SubResource("Style_feed")
 
@@ -262,41 +300,52 @@ vertical_alignment = 1
 [node name="OutOverlay" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -86.0
-offset_right = 220.0
-offset_bottom = 86.0
+offset_left = -260.0
+offset_top = 82.0
+offset_right = 260.0
+offset_bottom = 222.0
 grow_horizontal = 2
-grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Style_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/OutOverlay"]
 layout_mode = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 18
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 12
 
 [node name="VBox" type="VBoxContainer" parent="Root/OutOverlay/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="OutTitleLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
-theme_override_font_sizes/font_size = 42
-text = "OUT"
+theme_override_font_sizes/font_size = 21
+text = "TAGGED OUT"
+horizontal_alignment = 1
+
+[node name="SpectatorLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "TEAMMATE"
 horizontal_alignment = 1
 
 [node name="RespawnLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.95, 1, 1)
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 17
 text = "Respawning in 3"
+horizontal_alignment = 1
+
+[node name="SpectatorHintLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 13
+text = "A / D  SWITCH PLAYER"
 horizontal_alignment = 1
 
 [node name="AmmoPanel" type="PanelContainer" parent="Root"]
@@ -341,6 +390,25 @@ theme_override_colors/font_color = Color(0.6, 1, 0.7, 1)
 theme_override_font_sizes/font_size = 14
 text = "REFILLING HOPPER..."
 horizontal_alignment = 2
+
+[node name="CrouchStatusLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -72.0
+offset_right = 190.0
+offset_bottom = -38.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.651, 0.918, 0.776, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 0.96)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 17
+text = "CROUCHED  /  C TO STAND"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Scoreboard" type="PanelContainer" parent="Root"]
 layout_mode = 1
@@ -647,6 +715,18 @@ horizontal_alignment = 1
 
 [node name="FeedbackTimer" type="Timer" parent="."]
 wait_time = 1.15
+one_shot = true
+
+[node name="TaggedImpactAudio" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
+volume_db = -6.0
+
+[node name="OutStumbleAudio" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
+volume_db = 0.0
+
+[node name="OutStumbleTimer" type="Timer" parent="."]
+wait_time = 0.11
 one_shot = true
 
 [node name="SettingsPanel" parent="Root" instance=ExtResource("2_settings_panel")]

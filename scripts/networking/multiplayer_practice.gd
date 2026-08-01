@@ -4,6 +4,8 @@ extends Node3D
 ## time, Out/respawn state, scores, rounds, and results. Clients render snapshots.
 
 const NETWORK_PLAYER_SCENE: PackedScene = preload("res://scenes/player/network_player.tscn")
+const TAGGED_OUT_TRANSITION_SECONDS := 0.5
+const REDUCED_MOTION_TRANSITION_SECONDS := 0.16
 
 var player_nodes: Dictionary = {}
 var local_player: NetworkPaintballPlayer = null
@@ -12,9 +14,18 @@ var arena: PaintballArena = null
 var _server_event_id: int = 0
 var _snapshots := PaintballMatchSnapshots.new()
 var _respawn_cycles: Dictionary = {}
+var _bot_navigation := PaintballBotNavigation.new()
+var _bot_brains: Dictionary = {}
+var _objective_presenter: PaintballColorControlPresenter = null
 var _returning_to_lobby: bool = false
 var _return_lobby_committed: bool = false
 var _return_lobby_acks: Dictionary = {}
+var _spectator_camera: Camera3D = null
+var _spectator_target_peer_id: int = 0
+var _spectator_active: bool = false
+var _spectator_transition_remaining: float = 0.0
+var _local_out_transition_started: bool = false
+var _map_walkthrough: bool = false
 
 @onready var map_loader: PaintballMapLoader = $MapLoader
 @onready var authority_projectiles: PaintballProjectilePool = $AuthorityProjectiles
@@ -30,19 +41,29 @@ func _ready() -> void:
 		push_warning("Multiplayer practice opened without an active LAN match.")
 		return
 	var server_info := network.get("server_info") as Dictionary
+	_map_walkthrough = bool(server_info.get("map_walkthrough", false))
 	var settings_variant: Variant = server_info.get("match_settings", {})
 	var settings: Dictionary = settings_variant if settings_variant is Dictionary else {}
-	var selected_map := str(settings.get("map", server_info.get("map", PaintballMatchConfig.MAP_PRACTICE_ARENA)))
+	var selected_map := str(settings.get("map", server_info.get("map", PaintballMatchConfig.DEFAULT_MAP)))
 	arena = map_loader.load_map(selected_map)
 	if arena == null:
 		push_error("The selected paintball arena could not be created.")
 		return
+	if PaintballMatchConfig.normalize_mode(settings.get("mode", PaintballMatchConfig.MODE_TEAM)) == PaintballMatchConfig.MODE_COLOR_CONTROL:
+		_objective_presenter = PaintballColorControlPresenter.new()
+		_objective_presenter.name = "ColorControlObjectives"
+		add_child(_objective_presenter)
+		_objective_presenter.configure(arena.get_color_control_zones())
 	PaintballGraphicsProfile.apply_scene(self)
+	_create_spectator_camera()
 	if multiplayer.is_server():
+		await get_tree().physics_frame
+		_bot_navigation.rebuild(arena)
 		authority_projectiles.recycle_oldest_when_full = false
 		authority_projectiles.initialize_pool(224)
 		authority_projectiles.paintball_impact.connect(_on_server_paintball_impact)
 		match_rules = PaintballMatchRules.new(settings)
+		match_rules.configure_color_control_zones(arena.get_color_control_zones())
 		match_rules.sync_roster(network.get("players") as Dictionary)
 		_connect_match_rules()
 	else:
@@ -67,11 +88,24 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_spectator(delta)
 	if _returning_to_lobby or not multiplayer.is_server() or match_rules == null or not _match_is_ready():
 		return
-	match_rules.tick(delta)
+	if not _map_walkthrough:
+		match_rules.tick(delta, _server_player_positions())
 	if _snapshots.should_broadcast(delta):
 		_broadcast_match_snapshot(false)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _spectator_active or event.is_echo() or not event.is_pressed():
+		return
+	if event.is_action(&"move_left"):
+		_cycle_spectator(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action(&"move_right"):
+		_cycle_spectator(1)
+		get_viewport().set_input_as_handled()
 
 
 func _spawn_roster(roster: Dictionary) -> void:
@@ -92,6 +126,7 @@ func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -
 	player.display_name = str(profile.get("name", "Player"))
 	player.team_name = str(profile.get("team", "Solo"))
 	player.player_color = Color.from_string(str(profile.get("color", "29b6f6")), Color("29b6f6"))
+	player.is_bot_controlled = PaintballLobbyRoster.is_bot_profile(profile)
 	player.configure_family_profile(
 		profile.get("height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM),
 		_family_heights_enabled(),
@@ -107,6 +142,8 @@ func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -
 	if player_peer_id == multiplayer.get_unique_id():
 		local_player = player
 		player.connection_warning_changed.connect(hud.set_connection_warning)
+		player.crouch_state_changed.connect(hud.set_crouch_state)
+		hud.set_crouch_state(player.is_crouching, false)
 	if multiplayer.is_server():
 		var infinite_paint := match_rules != null and match_rules.uses_infinite_paintballs()
 		player.marker.starting_reserve = 120 if infinite_paint else 48
@@ -117,6 +154,18 @@ func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -
 		player.marker.dry_fired.connect(_on_server_dry_fired.bind(player_peer_id))
 		player.marker.shot_launched.connect(_on_server_shot_launched.bind(player_peer_id))
 		player.marker.configure(authority_projectiles, player.camera, player, player.player_color)
+		if player.is_bot_controlled:
+			var brain := PaintballBotBrain.new()
+			brain.name = "BotBrain%d" % player_peer_id
+			add_child(brain)
+			brain.configure(
+				player,
+				self,
+				_bot_navigation,
+				str(profile.get("bot_difficulty", PaintballMatchConfig.BOT_DIFFICULTY_NORMAL)),
+				player_peer_id * 7919
+			)
+			_bot_brains[player_peer_id] = brain
 
 
 func _spawn_transform_for_index(index: int) -> Transform3D:
@@ -142,11 +191,11 @@ func _spawn_transform_for_profile(player_peer_id: int, profile: Dictionary, fall
 		var candidate := roster[raw_id] as Dictionary
 		if int(raw_id) == player_peer_id:
 			break
-		if mode == "ffa" or str(candidate.get("team", "Solo")) == team:
+		if not PaintballMatchConfig.is_team_mode(mode) or str(candidate.get("team", "Solo")) == team:
 			team_index += 1
 	if not arena.has_method(&"get_match_spawn_transform"):
 		return _spawn_transform_for_index(fallback_index)
-	return arena.get_match_spawn_transform(team, team_index if mode == "team" else fallback_index, mode)
+	return arena.get_match_spawn_transform(team, team_index if PaintballMatchConfig.is_team_mode(mode) else fallback_index, mode)
 
 
 func _family_heights_enabled() -> bool:
@@ -166,6 +215,10 @@ func _on_lobby_updated(roster: Dictionary, stats: Dictionary, server: Dictionary
 		if not roster.has(player_peer_id):
 			var leaving_player := player_nodes[player_peer_id] as NetworkPaintballPlayer
 			player_nodes.erase(player_peer_id)
+			var brain := _bot_brains.get(player_peer_id) as PaintballBotBrain
+			_bot_brains.erase(player_peer_id)
+			if is_instance_valid(brain):
+				brain.queue_free()
 			if is_instance_valid(leaving_player):
 				if multiplayer.is_server():
 					authority_projectiles.recycle_for_shooter(leaving_player)
@@ -283,7 +336,7 @@ func _send_shot_blocked(owner_peer_id: int, message: String) -> void:
 		return
 	if owner_peer_id == 1:
 		hud.show_shot_blocked(message)
-	elif player_nodes.has(owner_peer_id):
+	elif _admitted_remote_peer_ids().has(owner_peer_id):
 		_receive_shot_blocked.rpc_id(owner_peer_id, message)
 
 
@@ -299,7 +352,7 @@ func _send_marker_state(owner_peer_id: int, current: int, reserve: int, reloadin
 		return
 	if owner_peer_id == 1:
 		hud.set_ammo(current, reserve, reloading)
-	elif player_nodes.has(owner_peer_id):
+	elif _admitted_remote_peer_ids().has(owner_peer_id):
 		_receive_marker_state.rpc_id(owner_peer_id, current, reserve, reloading, seconds)
 
 
@@ -395,6 +448,7 @@ func _receive_player_respawn(peer_id: int, spawn: Transform3D, protected: bool) 
 	if player != null:
 		player.apply_authoritative_respawn(spawn, protected)
 	if local_player != null and local_player.peer_id == peer_id:
+		_stop_spectating()
 		hud.clear_out_state()
 		hud.set_spawn_protection(protected)
 
@@ -445,7 +499,11 @@ func _on_menu_open_changed(open: bool) -> void:
 func _leave_game() -> void:
 	var network := _network_manager()
 	if network != null:
-		network.call(&"leave_session", true, "You left the LAN game.")
+		network.call(
+			&"leave_session",
+			true,
+			"Walkthrough finished." if _map_walkthrough else "You left the LAN game."
+		)
 
 
 func _on_session_ended(_message: String) -> void:
@@ -468,6 +526,7 @@ func _connect_match_rules() -> void:
 	match_rules.round_started.connect(_on_rules_round_started)
 	match_rules.player_marked_out.connect(_on_rules_player_marked_out)
 	match_rules.player_respawned.connect(_on_rules_player_respawned)
+	match_rules.objective_event.connect(_on_rules_objective_event)
 	match_rules.round_ended.connect(_on_rules_round_ended)
 	match_rules.match_ended.connect(_on_rules_match_ended)
 
@@ -521,6 +580,24 @@ func _on_rules_match_ended(_result: Dictionary) -> void:
 	_broadcast_match_snapshot(true)
 
 
+func _on_rules_objective_event(event: Dictionary) -> void:
+	if str(event.get("type", "")) != "captured":
+		return
+	_show_objective_event(event)
+	for recipient_id in _admitted_remote_peer_ids():
+		_receive_objective_event.rpc_id(recipient_id, event)
+	_broadcast_match_snapshot(true)
+
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _receive_objective_event(event: Dictionary) -> void:
+	_show_objective_event(event)
+
+
+func _show_objective_event(event: Dictionary) -> void:
+	hud.add_event("%s captured %s!" % [str(event.get("team_name", "A team")), str(event.get("zone_name", "a control zone"))])
+
+
 func _server_respawn_player(peer_id: int, protected: bool) -> void:
 	if not multiplayer.is_server():
 		return
@@ -551,11 +628,12 @@ func _match_spawn_for_peer(peer_id: int) -> Transform3D:
 		if int(raw_id) == peer_id:
 			break
 		var other := roster[raw_id] as Dictionary
-		if mode == "ffa" or str(other.get("team", "Solo")) == team:
+		if not PaintballMatchConfig.is_team_mode(mode) or str(other.get("team", "Solo")) == team:
 			base_index += 1
 	var cycle := int(_respawn_cycles.get(peer_id, 0))
 	_respawn_cycles[peer_id] = cycle + 1
-	var spawn_index := (base_index + cycle * (2 if mode == "team" else 3)) % (6 if mode == "team" else 12)
+	var team_mode := PaintballMatchConfig.is_team_mode(mode)
+	var spawn_index := (base_index + cycle * (2 if team_mode else 3)) % (6 if team_mode else 12)
 	return arena.get_match_spawn_transform(team, spawn_index, mode)
 
 
@@ -566,6 +644,153 @@ func _apply_player_out_local(peer_id: int, respawn_seconds: float) -> void:
 	if local_player != null and local_player.peer_id == peer_id:
 		hud.show_out_state(respawn_seconds)
 		hud.set_spawn_protection(false)
+		_start_local_out_transition()
+
+
+func _create_spectator_camera() -> void:
+	_spectator_camera = Camera3D.new()
+	_spectator_camera.name = "TeammateSpectatorCamera"
+	_spectator_camera.current = false
+	_spectator_camera.fov = 72.0
+	_spectator_camera.near = 0.08
+	_spectator_camera.cull_mask = 1
+	add_child(_spectator_camera)
+
+
+func _update_spectator(delta: float) -> void:
+	if not is_instance_valid(local_player) or not local_player.is_out:
+		_local_out_transition_started = false
+		_spectator_transition_remaining = 0.0
+		if _spectator_active:
+			_stop_spectating()
+		return
+	if not _local_out_transition_started:
+		_start_local_out_transition()
+	if not _spectator_active:
+		_spectator_transition_remaining = maxf(0.0, _spectator_transition_remaining - delta)
+		if _spectator_transition_remaining > 0.0:
+			return
+		_begin_spectating()
+	var target := player_nodes.get(_spectator_target_peer_id) as NetworkPaintballPlayer
+	if not _is_valid_spectator_target(target):
+		_cycle_spectator(1)
+		target = player_nodes.get(_spectator_target_peer_id) as NetworkPaintballPlayer
+	if not _is_valid_spectator_target(target):
+		hud.show_spectator_target("", true)
+		return
+	var focus := target.global_position + Vector3.UP * maxf(1.1, target.get_current_eye_height() * 0.82)
+	var desired_position := focus + target.global_basis.z.normalized() * 4.2 + Vector3.UP * 1.15
+	var query := PhysicsRayQueryParameters3D.create(focus, desired_position)
+	query.collision_mask = 1
+	query.exclude = [target.get_rid()]
+	var collision := get_world_3d().direct_space_state.intersect_ray(query)
+	if not collision.is_empty():
+		desired_position = collision.get("position", desired_position) as Vector3
+		desired_position += (collision.get("normal", Vector3.UP) as Vector3) * 0.24
+	_spectator_camera.global_position = _spectator_camera.global_position.lerp(
+		desired_position,
+		clampf(delta * 8.0, 0.0, 1.0)
+	)
+	var forward_focus := focus - target.global_basis.z.normalized() * 2.2
+	_spectator_camera.look_at(forward_focus, Vector3.UP)
+
+
+func _start_local_out_transition() -> void:
+	if _local_out_transition_started or not is_instance_valid(local_player):
+		return
+	_local_out_transition_started = true
+	var settings := get_node_or_null("/root/SettingsManager")
+	var reduced_motion := settings != null and bool(settings.get("reduce_motion"))
+	_spectator_transition_remaining = (
+		REDUCED_MOTION_TRANSITION_SECONDS if reduced_motion else TAGGED_OUT_TRANSITION_SECONDS
+	)
+	local_player.play_local_tagged_out_presentation()
+
+
+func _begin_spectating() -> void:
+	if _spectator_active or not is_instance_valid(_spectator_camera) or not is_instance_valid(local_player):
+		return
+	_spectator_active = true
+	local_player.camera.current = false
+	_spectator_camera.current = true
+	_cycle_spectator(1)
+	var target := player_nodes.get(_spectator_target_peer_id) as NetworkPaintballPlayer
+	if _is_valid_spectator_target(target):
+		var focus := target.global_position + Vector3.UP * maxf(1.1, target.get_current_eye_height() * 0.82)
+		_spectator_camera.global_position = focus + target.global_basis.z.normalized() * 4.2 + Vector3.UP * 1.15
+
+
+func _stop_spectating() -> void:
+	var previous_target := player_nodes.get(_spectator_target_peer_id) as NetworkPaintballPlayer
+	if is_instance_valid(previous_target):
+		previous_target.avatar.set_spectator_focus(false)
+	_spectator_active = false
+	_spectator_target_peer_id = 0
+	_local_out_transition_started = false
+	_spectator_transition_remaining = 0.0
+	if is_instance_valid(_spectator_camera):
+		_spectator_camera.current = false
+	if is_instance_valid(local_player):
+		local_player.camera.current = true
+	if is_instance_valid(hud):
+		hud.show_spectator_target("", true)
+
+
+func _cycle_spectator(direction: int) -> void:
+	var previous_target := player_nodes.get(_spectator_target_peer_id) as NetworkPaintballPlayer
+	if is_instance_valid(previous_target):
+		previous_target.avatar.set_spectator_focus(false)
+	var candidates := _spectator_candidates()
+	if candidates.is_empty():
+		_spectator_target_peer_id = 0
+		hud.show_spectator_target("", true)
+		return
+	var current_index := candidates.find(_spectator_target_peer_id)
+	var next_index := 0 if current_index < 0 else posmod(current_index + signi(direction), candidates.size())
+	_spectator_target_peer_id = int(candidates[next_index])
+	var target := player_nodes.get(_spectator_target_peer_id) as NetworkPaintballPlayer
+	if is_instance_valid(target):
+		target.avatar.set_spectator_focus(true)
+	hud.show_spectator_target(target.display_name if target != null else "", _spectator_is_team_only())
+
+
+func _spectator_candidates() -> Array[int]:
+	var candidates: Array[int] = []
+	if not is_instance_valid(local_player):
+		return candidates
+	var team_only := _spectator_is_team_only()
+	var peer_ids: Array = player_nodes.keys()
+	peer_ids.sort()
+	for peer_id_variant in peer_ids:
+		var peer_id := int(peer_id_variant)
+		var candidate := player_nodes.get(peer_id) as NetworkPaintballPlayer
+		if peer_id == local_player.peer_id or not _is_valid_spectator_target(candidate):
+			continue
+		if team_only and candidate.team_name != local_player.team_name:
+			continue
+		candidates.append(peer_id)
+	return candidates
+
+
+func _spectator_is_team_only() -> bool:
+	var network := _network_manager()
+	if network == null:
+		return true
+	var server := network.get("server_info") as Dictionary
+	var settings := server.get("match_settings", {}) as Dictionary
+	return PaintballMatchConfig.is_team_mode(settings.get("mode", PaintballMatchConfig.MODE_TEAM))
+
+
+func _is_valid_spectator_target(target: NetworkPaintballPlayer) -> bool:
+	return is_instance_valid(target) and target != local_player and not target.is_out and target.visible
+
+
+func is_spectating() -> bool:
+	return _spectator_active
+
+
+func get_spectator_target_peer_id() -> int:
+	return _spectator_target_peer_id
 
 
 func _broadcast_match_snapshot(reliable: bool) -> void:
@@ -596,6 +821,10 @@ func _apply_match_snapshot(snapshot: Dictionary) -> void:
 		multiplayer.get_unique_id(),
 		multiplayer.is_server()
 	)
+	if _objective_presenter != null:
+		var objectives_variant: Variant = snapshot.get("objectives", [])
+		if objectives_variant is Array:
+			_objective_presenter.apply_snapshot(objectives_variant as Array)
 	if bool(result.get("phase_changed", false)):
 		_on_local_phase_changed(int(result["phase"]), int(result["round_number"]))
 
@@ -633,6 +862,45 @@ func _sync_network_stats_from_rules() -> void:
 	var network := _network_manager()
 	if network != null and network.has_method(&"server_replace_stats"):
 		network.call(&"server_replace_stats", replacement)
+
+
+func get_bot_objective_target(bot_player: NetworkPaintballPlayer) -> Dictionary:
+	if bot_player == null or match_rules == null:
+		return {}
+	var snapshot := match_rules.get_snapshot()
+	var settings := snapshot.get("settings", {}) as Dictionary
+	if int(settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL)) != PaintballMatchRules.GameMode.COLOR_CONTROL:
+		return {}
+	var team := PaintballMatchRules.Team.RED if bot_player.team_name == PaintballMatchRules.TEAM_RED_NAME else PaintballMatchRules.Team.BLUE
+	var best: Dictionary = {}
+	var best_score := INF
+	var objectives_variant: Variant = snapshot.get("objectives", [])
+	if not objectives_variant is Array:
+		return {}
+	for zone_variant in objectives_variant as Array:
+		if not zone_variant is Dictionary:
+			continue
+		var zone := zone_variant as Dictionary
+		var position_variant: Variant = zone.get("position", Vector3.ZERO)
+		if not position_variant is Vector3:
+			continue
+		var priority := 0.0 if bool(zone.get("contested", false)) else (1.0 if int(zone.get("owner_team", 0)) != team else 2.0)
+		var distance := bot_player.global_position.distance_squared_to(position_variant as Vector3)
+		var spread_bias := float(posmod(hash(str(zone.get("id", ""))) + bot_player.peer_id * 17, 13)) * 0.35
+		var score := priority * 10000.0 + distance + spread_bias
+		if score < best_score:
+			best_score = score
+			best = {"valid": true, "position": position_variant as Vector3, "zone_id": str(zone.get("id", ""))}
+	return best
+
+
+func _server_player_positions() -> Dictionary:
+	var positions: Dictionary = {}
+	for raw_peer_id in player_nodes.keys():
+		var player := player_nodes[raw_peer_id] as NetworkPaintballPlayer
+		if is_instance_valid(player):
+			positions[int(raw_peer_id)] = player.global_position
+	return positions
 
 
 func _on_rematch_requested() -> void:

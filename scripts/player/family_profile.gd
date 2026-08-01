@@ -10,10 +10,37 @@ const MAX_GAMEPLAY_HEIGHT := 1.85
 const BASE_GAMEPLAY_HEIGHT := 1.75
 const PORTRAIT_SIZE := 96
 const MAX_PORTRAIT_BYTES := 96 * 1024
+const CM_PER_INCH := 2.54
 
 
 static func sanitize_height_cm(value: Variant) -> int:
 	return clampi(int(value), MIN_RECORDED_HEIGHT_CM, MAX_RECORDED_HEIGHT_CM)
+
+
+static func min_height_inches() -> int:
+	return int(round(float(MIN_RECORDED_HEIGHT_CM) / CM_PER_INCH))
+
+
+static func max_height_inches() -> int:
+	return int(round(float(MAX_RECORDED_HEIGHT_CM) / CM_PER_INCH))
+
+
+static func height_cm_to_inches(value: Variant) -> int:
+	return clampi(
+		int(round(float(sanitize_height_cm(value)) / CM_PER_INCH)),
+		min_height_inches(),
+		max_height_inches()
+	)
+
+
+static func height_inches_to_cm(value: Variant) -> int:
+	var total_inches := clampi(int(value), min_height_inches(), max_height_inches())
+	return sanitize_height_cm(int(round(float(total_inches) * CM_PER_INCH)))
+
+
+static func format_height(value: Variant) -> String:
+	var total_inches := height_cm_to_inches(value)
+	return "%d' %d\"" % [int(total_inches / 12), total_inches % 12]
 
 
 static func gameplay_height(height_cm: Variant, family_heights_enabled: bool) -> float:

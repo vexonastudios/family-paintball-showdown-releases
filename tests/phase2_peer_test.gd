@@ -188,6 +188,13 @@ func _run_start_late() -> void:
 			return
 		if not await _wait_for_player_count(2, 8000):
 			return
+		var everyone_ready := await _wait_until(
+			func() -> bool: return PaintballLobbyRoster.all_humans_ready(_network.get("players") as Dictionary),
+			3000
+		)
+		_check(everyone_ready, "Host waits for the joined child to confirm Ready")
+		if not everyone_ready:
+			return
 		_check(bool(_network.call(&"start_match")), "Host can start a lobby match")
 		var host_in_match := await _wait_until(func() -> bool: return _state() == STATE_IN_MATCH, 2000)
 		_check(host_in_match, "Host enters the match state")
@@ -203,6 +210,7 @@ func _run_start_late() -> void:
 			return
 		if not await _wait_for_player_count(2, 8000):
 			return
+		_check(bool(_network.call(&"set_local_ready", true)), "Joined child can confirm Ready")
 		_check(not bool(_network.call(&"start_match")), "Client cannot start before the host")
 		var entered_match := await _wait_until(func() -> bool: return _state() == STATE_IN_MATCH, 5000)
 		_check(entered_match, "Existing client receives authoritative match start")
@@ -325,8 +333,8 @@ func _run_gameplay_host() -> void:
 
 	# Deterministic four-metre tag lane. The host is the target; the client must
 	# still request the shot using the normal aim and fire Input actions.
-	# Phase 3 places Blue at the north side facing south (PI yaw). Keep the
-	# deterministic lane aligned with that synchronized client-facing direction.
+	# The server prepares positions here; the owning client explicitly prepares
+	# its view below so this lane is independent of each map's centre-facing spawn.
 	_prepare_authoritative_body(client_body, Vector3(0.0, 0.05, 6.0), PI)
 	_prepare_authoritative_body(host_body, Vector3(0.0, 0.05, 10.0), 0.0)
 	client_body.marker.restart_full_ammo()
@@ -405,6 +413,16 @@ func _run_gameplay_client() -> void:
 		return
 	if not await _wait_for_player_count(2, 8000):
 		return
+	_check(bool(_network.call(&"set_local_ready", true)), "Gameplay client confirms Ready before the host starts")
+	var ready_synced := await _wait_until(
+		func() -> bool:
+			var local_id := int(_network.call(&"get_local_peer_id"))
+			return bool(((_network.get("players") as Dictionary).get(local_id, {}) as Dictionary).get("ready", false)),
+		2500
+	)
+	_check(ready_synced, "Gameplay Ready state returns through the authoritative lobby snapshot")
+	if not ready_synced:
+		return
 	_network.set("automatic_scene_changes", true)
 	_touch_coordination_marker("client-lobby-ready", "client scene changes enabled")
 	var scene_loaded := await _wait_until(func() -> bool: return current_scene is MultiplayerPractice, 8000)
@@ -468,6 +486,12 @@ func _run_gameplay_client() -> void:
 	_check(tag_positioned, "Client receives the deterministic tag-lane position through snapshots")
 	if not tag_positioned:
 		return
+	# Locally owned view rotation is intentionally client-authoritative. Set an
+	# exact south-facing view instead of relying on a map-specific spawn angle.
+	local_player.rotation = Vector3(0.0, PI, 0.0)
+	local_player.head.rotation.x = 0.0
+	local_player.set("_pitch", 0.0)
+	await _wait_seconds(0.12)
 	Input.action_press(&"aim")
 	await _wait_seconds(0.3)
 	_touch_coordination_marker("client-aim-ready", "aim held")
@@ -637,7 +661,9 @@ func _assert_lobby_contract(expected_count: int, expected_names: Array) -> void:
 	_check(stats.size() == expected_count, "Every registered player has authoritative stats")
 	for peer_key in (_network.get("players") as Dictionary).keys():
 		var profile := (_network.get("players") as Dictionary).get(peer_key, {}) as Dictionary
-		_check(bool(profile.get("ready", false)), "Registered profile %s is ready" % str(profile.get("name", "Player")))
+		_check(profile.has("ready") and profile.get("ready") is bool, "Registered profile %s carries authoritative Ready state" % str(profile.get("name", "Player")))
+		if int(peer_key) == 1:
+			_check(bool(profile.get("ready", false)), "The host starts Ready")
 		_check(stats.has(peer_key), "Stats use the same peer ID as profile %s" % str(profile.get("name", "Player")))
 
 

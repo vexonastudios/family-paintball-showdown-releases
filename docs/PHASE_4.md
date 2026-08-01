@@ -5,7 +5,8 @@
 Phase 4A character presentation, Phase 4B settings/accessibility, and Phase 4C
 final presentation audio are implemented. Remaining Phase 4 work is
 intro-video playback, physical multi-PC acceptance, and Windows release
-packaging.
+packaging. Phase 5 family-ready lobby flow and server-owned bots were implemented
+after this presentation pass; see `docs/PHASE_5.md`.
 
 ## Phase 4A: animated paintball rangers
 
@@ -13,15 +14,19 @@ The stable `CharacterBody3D`, capsule, first-person camera, marker rules, and
 server authority are unchanged. `paintball_avatar_visual.gd` owns a cosmetic
 third-person layer beneath the player scene.
 
-- Two curated rigs come from Kenney Mini Characters 1.0.
-- The source is CC0 and recorded in `assets/models/kenney/LICENSES.md`.
+- Three curated styles come from Quaternius' Toon Shooter Game Kit.
+- The source is CC0 and recorded in
+  `assets/models/quaternius/toon_shooter/LICENSE.md`.
 - Source silhouettes are normalized to the same safe gameplay dimensions.
-- Helmet, visor, mask guard, team plates, portrait badge, hopper, and marker are
-  lightweight runtime attachments to named rig bones.
-- Team colors and local family portraits remain presentation-only.
+- Each source includes a cohesive helmet/mask, padded uniform, hands, and boots.
+  All imported weapon meshes are disabled; a hopper-fed recreational marker is
+  attached to the proven animated hand socket using lightweight primitives.
+- Team colors and local family portraits remain presentation-only. One compact,
+  distance-fading overhead plate combines the name, team accent, and optional
+  portrait without duplicating a chest/floating badge.
 
-The imported animation set supplies idle, walk, sprint, jump, fall, crouch,
-holding, fire, reload-style, and out clips. A local `AnimationTree` blends the
+The imported animation set supplies idle, walk, sprint-with-marker, jump, fall,
+crouch, hit reaction, fire, and Out clips. A local `AnimationTree` blends the
 locomotion state with filtered upper-body aim, fire, and reload layers. The Out
 clip plays briefly after collision is disabled, then the model hides until the
 authoritative respawn.
@@ -35,15 +40,15 @@ fire one-shot, so no second shot protocol is required.
 
 Per-player presentation budget, measured by the automated test:
 
-- 1,264 triangles;
-- 11 meshes, including safety gear and marker;
+- 5,034 to 6,268 triangles, depending on style;
+- 10 to 12 rendered meshes, including the marker;
 - one imported skeleton and local animation tree;
 - one spatial audio player that is idle except for bounded footsteps;
 - zero GPU particles and zero replicated bones.
 
-At 11 players this is about 13,900 character triangles. This is well below the
-75,000-triangle per-arena ceiling, but physical integrated-GPU testing is still
-the release authority.
+At 11 players the worst-case character total remains below 69,000 triangles.
+Hidden source equipment creates no draw calls, and physical integrated-GPU
+testing remains the release authority.
 
 ## First-person game feel
 
@@ -99,14 +104,19 @@ The shipping set includes:
 - two pneumatic marker-pop variations;
 - three soft paint-impact variations;
 - four understated footstep variations;
+- separate jump-takeoff and controlled-landing cues;
 - separate hopper-open and latch-close reload cues;
 - one empty-hopper warning and two positive tag confirmations;
-- restrained UI hover, confirm, and back cues.
+- muted, deliberately non-tonal UI hover, confirm, and back cues;
+- a close padded-jersey paint impact and a soft tagged-out stumble cue.
 
-All files are 44.1 kHz mono Ogg Vorbis and total approximately 85 KiB before
+All files are 44.1 kHz mono Ogg Vorbis and total approximately 149 KiB before
 Godot import metadata. They were trimmed, faded, and attenuated at the source,
 then pass through the saved Effects-bus volume. The local marker, remote avatar,
-practice targets, and HUD retain their existing audio boundaries.
+practice targets, and HUD retain their existing audio boundaries. Local
+tagged-out feedback is derived from the accepted server tag: paint impact plays
+immediately, the gear stumble follows after 110 ms, and teammate spectating
+waits briefly for the nonviolent camera drop to read.
 
 The complete set is prewarmed at application startup. This removes first-shot,
 first-impact, and first-menu cache work from live input and network packet paths.
@@ -143,7 +153,7 @@ The focused character check is also runnable directly:
 For rendered inspection, run without `--headless`:
 
 ```powershell
-& $godot --path $project --script res://tests/capture_character_preview.gd
+& $godot --path $project --script res://tests/capture_character_gallery.gd
 & $godot --path $project --resolution 1280x720 --script res://tests/capture_settings_preview.gd
 ```
 

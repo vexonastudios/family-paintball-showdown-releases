@@ -15,12 +15,12 @@ func _ready() -> void:
 	_hover_player = AudioStreamPlayer.new()
 	_hover_player.name = "HoverAudio"
 	_hover_player.bus = &"Effects"
-	_hover_player.volume_db = -4.0
+	_hover_player.volume_db = -9.0
 	add_child(_hover_player)
 	_action_player = AudioStreamPlayer.new()
 	_action_player.name = "ActionAudio"
 	_action_player.bus = &"Effects"
-	_action_player.volume_db = -2.0
+	_action_player.volume_db = -5.0
 	add_child(_action_player)
 
 

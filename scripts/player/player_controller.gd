@@ -3,6 +3,8 @@ extends CharacterBody3D
 ## Responsive capsule movement and first-person view. Input is intentionally kept
 ## separate from marker rules so Phase 2 can validate movement on the host.
 
+signal crouch_state_changed(crouching: bool, stand_blocked: bool)
+
 @export var walk_speed: float = 5.2
 @export var sprint_speed: float = 7.4
 @export var ground_acceleration: float = 24.0
@@ -30,6 +32,7 @@ var _profile_scale: float = 1.0
 var _collision_shape_ready: bool = false
 var _family_profile_explicit: bool = false
 var _crouch_toggle_active: bool = false
+var _stand_blocked: bool = false
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -108,14 +111,20 @@ func reset_to_spawn() -> void:
 	camera.fov = normal_fov
 	is_crouching = false
 	_crouch_toggle_active = false
+	_stand_blocked = false
 	_current_body_height = _standing_height
 	_apply_body_height()
+	crouch_state_changed.emit(false, false)
 	avatar.set_out(false)
 	_update_presentation(false, false, false)
 
 
 func get_pitch_radians() -> float:
 	return _pitch
+
+
+func get_current_eye_height() -> float:
+	return head.position.y if is_instance_valid(head) else 1.45
 
 
 func _initialize_presentation(team_color: Color, style_seed: int, local_player: bool) -> void:
@@ -182,12 +191,17 @@ func _apply_family_profile_dimensions(immediate: bool = false) -> void:
 
 func _update_crouch(delta: float, wants_crouch: bool) -> void:
 	var should_crouch := wants_crouch
-	if not wants_crouch and is_crouching and not _can_stand():
+	var stand_blocked := not wants_crouch and is_crouching and not _can_stand()
+	if stand_blocked:
 		should_crouch = true
+	var state_changed := should_crouch != is_crouching or stand_blocked != _stand_blocked
 	is_crouching = should_crouch
+	_stand_blocked = stand_blocked
 	var target_height := _crouching_height if is_crouching else _standing_height
-	_current_body_height = move_toward(_current_body_height, target_height, delta * 4.8)
+	_current_body_height = move_toward(_current_body_height, target_height, delta * 6.5)
 	_apply_body_height()
+	if state_changed:
+		crouch_state_changed.emit(is_crouching, _stand_blocked)
 
 
 func _wants_crouch() -> bool:
@@ -221,9 +235,19 @@ func _can_stand() -> bool:
 	var proposed := CapsuleShape3D.new()
 	proposed.radius = _body_radius
 	proposed.height = _standing_height
+	# Anchor the proposed standing capsule to the actual bottom of the current
+	# crouched capsule. The old body-origin approximation left only 1 cm beneath
+	# the query; its 1.5 cm safety margin therefore detected the floor itself and
+	# rejected every second-C stand request.
+	var current_foot_y := body_collision.global_position.y - _current_body_height * 0.5
+	var proposed_center := Vector3(
+		global_position.x,
+		current_foot_y + _standing_height * 0.5 + 0.035,
+		global_position.z
+	)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = proposed
-	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * (_standing_height * 0.5 + 0.035))
+	query.transform = Transform3D(Basis.IDENTITY, proposed_center)
 	query.collision_mask = collision_mask
 	query.exclude = [get_rid()]
 	query.margin = 0.015

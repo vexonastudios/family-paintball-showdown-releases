@@ -261,7 +261,7 @@ func _build_controls_tab() -> void:
 	_invert_check.toggled.connect(_on_invert_toggled)
 	_toggle_crouch_check = CheckButton.new()
 	_toggle_crouch_check.text = "Press once to crouch"
-	_add_setting_row(top_grid, "Crouch Style", "Off means hold the crouch key.", _toggle_crouch_check)
+	_add_setting_row(top_grid, "Crouch Style", "On by default: press C again to stand.", _toggle_crouch_check)
 	_toggle_crouch_check.toggled.connect(_on_toggle_crouch_toggled)
 
 	var binding_heading := _make_label("KEY BINDINGS", 17, COLOR_BLUE)

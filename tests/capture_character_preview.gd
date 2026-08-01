@@ -1,5 +1,5 @@
 extends SceneTree
-## Visual QA helper for the two normalized character variants and paintball gear.
+## Visual QA helper for the three normalized character variants and paintball gear.
 
 
 func _initialize() -> void:
@@ -29,10 +29,10 @@ func _capture() -> void:
 	floor_instance.mesh = floor_mesh
 	world.add_child(floor_instance)
 
-	var colors := [Color("26b5ff"), Color("ff4f87")]
-	for index in 2:
+	var colors := [Color("26b5ff"), Color("ff4f87"), Color("ff8a55")]
+	for index in 3:
 		var player := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as PaintballPlayer
-		player.position = Vector3(-0.72 if index == 0 else 0.72, 0.0, 0.0)
+		player.position = Vector3((float(index) - 1.0) * 1.25, 0.0, 0.0)
 		world.add_child(player)
 		player.set_physics_process(false)
 		player.camera.current = false
@@ -40,17 +40,17 @@ func _capture() -> void:
 		player.avatar.configure(colors[index], index, false)
 		player.avatar.update_presentation(0.0, true, 0.0, index == 1, false, true, false)
 		var label := Label3D.new()
-		label.text = "RANGER %s" % ["BLUE" if index == 0 else "PINK"]
+		label.text = "RANGER %d" % [index + 1]
 		label.position = Vector3(0.0, 2.08, 0.0)
-		label.font_size = 32
-		label.outline_size = 8
-		label.pixel_size = 0.006
+		label.font_size = 26
+		label.outline_size = 5
+		label.pixel_size = 0.0034
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.modulate = colors[index].lightened(0.25)
 		player.add_child(label)
 
 	var camera := Camera3D.new()
-	camera.position = Vector3(0.0, 2.15, -4.2)
+	camera.position = Vector3(0.0, 2.15, -5.4)
 	camera.fov = 47.0
 	world.add_child(camera)
 	camera.look_at_from_position(camera.position, Vector3(0.0, 1.0, 0.0))

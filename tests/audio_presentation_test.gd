@@ -12,8 +12,8 @@ func _initialize() -> void:
 func _run() -> void:
 	print("[Audio] Starting final presentation-audio checks")
 	var paths := FriendlyAudio.final_asset_paths()
-	_check(paths.size() == 17, "Curated shipping set contains exactly 17 sounds")
-	_check(FriendlyAudio.final_assets_available(), "Every curated CC0 audio resource is imported")
+	_check(paths.size() == 27, "Curated shipping set contains 27 movement-specific and gameplay sounds")
+	_check(FriendlyAudio.final_assets_available(), "Every purpose-built production audio resource is imported")
 	FriendlyAudio.prewarm_final_assets()
 	var total_source_bytes := 0
 	for path in paths:
@@ -21,7 +21,7 @@ func _run() -> void:
 		var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
 		_check(stream != null and stream.get_length() > 0.0, "Audio resource decodes: %s" % path.get_file())
 		total_source_bytes += FileAccess.get_file_as_bytes(path).size()
-	_check(total_source_bytes < 100 * 1024, "Curated source audio remains below 100 KiB")
+	_check(total_source_bytes < 224 * 1024, "Production source audio remains below 224 KiB")
 
 	var first_pop := FriendlyAudio.paint_pop()
 	var second_pop := FriendlyAudio.paint_pop()
@@ -32,9 +32,16 @@ func _run() -> void:
 	var first_step := FriendlyAudio.soft_step()
 	var second_step := FriendlyAudio.soft_step()
 	_check(first_step.resource_path != second_step.resource_path, "Footsteps use multiple real variations")
-	_check(first_step.get_length() <= 0.18, "Footstep transient remains lightweight")
+	_check(first_step.get_length() <= 0.3, "Footstep stride remains short but fully readable")
+	_check(FriendlyAudio.sprinting_step().resource_path.contains("run_step_"), "Sprinting uses its own clean athletic footstep set")
+	_check(FriendlyAudio.crouching_step().resource_path.contains("crouch_step_"), "Crouching uses its own quiet footstep set")
+	_check(FriendlyAudio.jump_takeoff().get_length() <= 0.32, "Jump takeoff cue remains responsive")
+	_check(FriendlyAudio.landing().get_length() <= 0.36, "Landing cue remains concise")
+	_check(FriendlyAudio.jump_takeoff().resource_path != FriendlyAudio.landing().resource_path, "Jump and landing use distinct movement cues")
 	_check(FriendlyAudio.reload_open().resource_path != FriendlyAudio.reload_close().resource_path, "Reload start and completion have distinct cues")
 	_check(FriendlyAudio.ui_hover().resource_path.ends_with("ui_hover.ogg"), "UI hover uses the curated interface cue")
+	_check(FriendlyAudio.tagged_impact().resource_path.ends_with("tagged_impact.ogg"), "Being tagged uses a dedicated close impact cue")
+	_check(FriendlyAudio.out_stumble().resource_path.ends_with("out_stumble.ogg"), "Tagged-out presentation uses a separate soft stumble cue")
 
 	var pool := SplatPoolScript.new() as PaintSplatPool
 	pool.pool_size = 12
@@ -65,6 +72,7 @@ func _run() -> void:
 		var hover_player := ui_audio.get_node("HoverAudio") as AudioStreamPlayer
 		var action_player := ui_audio.get_node("ActionAudio") as AudioStreamPlayer
 		_check(hover_player.bus == &"Effects" and action_player.bus == &"Effects", "UI cues respect the saved Effects bus")
+		_check(hover_player.volume_db <= -8.0 and action_player.volume_db <= -5.0, "Tactile menu clicks remain intentionally restrained")
 		_check(hover_player.stream.resource_path.ends_with("ui_hover.ogg"), "Registered buttons receive hover audio")
 		_check(action_player.stream.resource_path.ends_with("ui_back.ogg"), "Back/leave buttons receive a distinct back cue")
 		control.queue_free()

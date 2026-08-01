@@ -31,6 +31,18 @@ func _run() -> void:
 	_check(manager.get_rebindable_actions().has(&"crouch"), "Crouch is safely rebindable")
 	_check(not manager.get_rebindable_actions().has(&"pause"), "Escape pause remains protected from rebinding")
 
+	var legacy_path := "user://settings_accessibility_legacy.cfg"
+	var legacy_config := ConfigFile.new()
+	legacy_config.set_value("controls", "toggle_crouch", false)
+	_check(legacy_config.save(legacy_path) == OK, "Legacy hold-crouch fixture saves")
+	var migrated := SettingsScript.new()
+	migrated.settings_path = legacy_path
+	root.add_child(migrated)
+	await process_frame
+	_check(migrated.toggle_crouch, "Existing installs migrate once to press-to-toggle crouch")
+	migrated.queue_free()
+	await process_frame
+
 	var f_key := InputEventKey.new()
 	f_key.physical_keycode = KEY_F
 	var rebind_error := manager.rebind_action(&"reload", f_key)
@@ -69,7 +81,7 @@ func _run() -> void:
 	_check(restored.get_binding_text(&"reload").contains("F"), "Custom key binding reloads")
 	_check(InputMap.action_get_events(&"crouch").size() == 1, "A deliberate crouch rebind replaces the two default keys")
 	restored.reset_to_defaults()
-	_check(restored.graphics_quality == PaintballGraphicsProfile.BALANCED and not restored.toggle_crouch, "Reset Defaults restores gameplay and graphics preferences")
+	_check(restored.graphics_quality == PaintballGraphicsProfile.BALANCED and restored.toggle_crouch, "Reset Defaults restores press-to-toggle crouch and graphics preferences")
 	_check(InputMap.action_get_events(&"crouch").size() == 2, "Reset Defaults restores both C and Ctrl crouch bindings")
 	restored.queue_free()
 	await process_frame

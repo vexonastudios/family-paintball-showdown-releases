@@ -2,8 +2,14 @@ extends SceneTree
 ## Focused Phase 4A check for the animated rig, cosmetic state, and view marker.
 
 const REQUIRED_ANIMATIONS: Array[String] = [
-	"idle", "walk", "sprint", "jump", "fall", "crouch", "die",
-	"holding-both", "holding-both-shoot", "pick-up",
+	"Idle", "Walk", "Run_Gun", "Jump", "Jump_Idle", "Jump_Land", "Duck",
+	"Death", "HitReact", "Idle_Shoot", "Walk_Shoot", "Run_Shoot",
+]
+const NETWORK_PLAYER_SCENE: PackedScene = preload("res://scenes/player/network_player.tscn")
+const IMPORTED_EQUIPMENT := [
+	"AK", "GrenadeLauncher", "Knife_1", "Knife_2", "Pistol", "Revolver",
+	"Revolver_Small", "RocketLauncher", "ShortCannon", "Shotgun", "Shovel",
+	"SMG", "Sniper", "Sniper_2",
 ]
 
 var _failures: Array[String] = []
@@ -24,25 +30,29 @@ func _run() -> void:
 
 	var avatar := player.avatar
 	_check(avatar != null, "Player scene owns the animated avatar layer")
-	var animation_names := avatar.get_animation_names()
-	for animation_name in REQUIRED_ANIMATIONS:
-		_check(animation_names.has(animation_name), "Rig contains the %s animation" % animation_name)
-	_check(avatar.get_model_mesh_count() <= 12, "Character stays within the per-player mesh budget")
-	var triangle_count := avatar.get_triangle_count()
-	print("  INFO: animated character uses %d triangles across %d meshes" % [
-		triangle_count, avatar.get_model_mesh_count(),
-	])
-	_check(triangle_count > 0 and triangle_count <= 7500, "Character stays within the per-player triangle budget")
-	var body_mesh := avatar.find_child("body-mesh", true, false) as MeshInstance3D
-	_check(body_mesh != null and body_mesh.get_active_material(0) != null, "Imported character material loads")
-	var body_material := body_mesh.get_active_material(0) as StandardMaterial3D if body_mesh != null else null
-	_check(body_material != null and body_material.albedo_texture != null, "Imported character palette texture loads")
-	var first_bounds := avatar.get_visual_bounds()
-	_check(first_bounds.size.x <= 1.05 and first_bounds.size.y <= 2.05, "First rig stays close to its authoritative capsule")
-	avatar.configure(Color("ff4f87"), 1, false)
-	await process_frame
-	var second_bounds := avatar.get_visual_bounds()
-	_check(second_bounds.size.x <= 1.05 and second_bounds.size.y <= 2.05, "Second rig is normalized to the same gameplay silhouette")
+	for style_index in 3:
+		var team_color := Color("ff4f87")
+		avatar.configure(team_color, style_index, false)
+		await process_frame
+		var animation_names := avatar.get_animation_names()
+		for animation_name in REQUIRED_ANIMATIONS:
+			_check(animation_names.has(animation_name), "Style %d contains the %s animation" % [style_index + 1, animation_name])
+		var mesh_count := avatar.get_model_mesh_count()
+		var triangle_count := avatar.get_triangle_count()
+		print("  INFO: character style %d uses %d triangles across %d rendered meshes" % [
+			style_index + 1, triangle_count, mesh_count,
+		])
+		_check(mesh_count <= 12, "Style %d stays within the rendered-mesh budget" % [style_index + 1])
+		_check(triangle_count > 0 and triangle_count <= 7500, "Style %d stays within the triangle budget" % [style_index + 1])
+		var model := avatar.get_node_or_null("AnimatedCharacter") as Node3D
+		_check(model != null and is_equal_approx(model.scale.x, model.scale.y) and is_equal_approx(model.scale.y, model.scale.z), "Style %d uses uniform scaling for cohesive gear proportions" % [style_index + 1])
+		_check(_has_team_surface(avatar, team_color), "Style %d applies the replicated team color to its uniform" % [style_index + 1])
+		_check(avatar.find_child("PaintballMarkerRig", true, false) != null, "Style %d holds the compact recreational marker" % [style_index + 1])
+		var imported_equipment_hidden := true
+		for equipment_name in IMPORTED_EQUIPMENT:
+			var equipment := avatar.find_child(equipment_name, true, false) as MeshInstance3D
+			imported_equipment_hidden = imported_equipment_hidden and equipment != null and not equipment.visible
+		_check(imported_equipment_hidden, "Style %d never renders imported firearm equipment" % [style_index + 1])
 
 	avatar.update_presentation(2.0, true, 0.0, false, false, false, false)
 	_check(avatar.get_locomotion_state() == &"walk", "Walking speed selects the walk state")
@@ -51,6 +61,11 @@ func _run() -> void:
 	avatar.call(&"_process", 0.35)
 	var movement_audio := avatar.get_node("MovementAudio") as AudioStreamPlayer3D
 	_check(movement_audio.stream != null, "Movement state produces a bounded spatial footstep cue")
+	avatar.update_presentation(4.0, false, 5.0, false, false, false, false)
+	_check(movement_audio.stream.resource_path.ends_with("jump_takeoff.ogg"), "Leaving the ground plays a dedicated takeoff cue")
+	avatar.update_presentation(4.0, false, -4.0, false, false, false, false)
+	avatar.update_presentation(2.0, true, 0.0, false, false, false, false)
+	_check(movement_audio.stream.resource_path.ends_with("landing.ogg"), "Returning to the ground plays a dedicated landing cue")
 	avatar.update_presentation(2.0, true, 0.0, true, false, true, false)
 	_check(avatar.get_locomotion_state() == &"crouch", "Crouching overrides ordinary locomotion")
 	avatar.play_fire()
@@ -72,13 +87,35 @@ func _run() -> void:
 	_check(action_audio.stream != null, "Remote fire presentation uses bounded spatial audio")
 
 	avatar.set_out(true)
-	avatar.call(&"_process", 1.0)
+	avatar.call(&"_process", 1.25)
 	_check(not avatar.is_character_visible(), "Out animation retires the character mesh after its short presentation")
 	avatar.set_out(false)
 	_check(avatar.is_character_visible(), "Respawn restores the animated character")
 
 	player.call(&"_update_crouch", 1.0, true)
 	_check(is_equal_approx(player.avatar.scale.x, player.avatar.scale.y), "Crouching animates the rig without vertically squashing it")
+
+	var portrait_image := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	portrait_image.fill(Color("ffd166"))
+	var remote_player := NETWORK_PLAYER_SCENE.instantiate() as NetworkPaintballPlayer
+	remote_player.peer_id = 27
+	remote_player.display_name = "Paint Pal 3"
+	remote_player.team_name = "Blue"
+	remote_player.player_color = Color("29b6f6")
+	remote_player.configure_family_profile(132, true, portrait_image.save_png_to_buffer())
+	root.add_child(remote_player)
+	await process_frame
+	remote_player.set_physics_process(false)
+	var identity_plate := remote_player.avatar.get_node_or_null("IdentityPlate") as MeshInstance3D
+	var name_label := remote_player.avatar.get_node_or_null("PlayerNameLabel") as Label3D
+	var portraits := remote_player.avatar.find_children("FamilyPortrait", "Sprite3D", true, false)
+	_check(identity_plate != null and identity_plate.visibility_range_end <= 34.0, "Remote identity uses one bounded distance-fading plate")
+	_check(name_label != null and name_label.text == "Paint Pal 3" and name_label.pixel_size <= 0.0035, "Nameplate is compact and omits redundant team text")
+	_check(portraits.size() == 1 and remote_player.avatar.find_child("PortraitBadge", true, false) == null, "Family portrait appears once inside the identity plate")
+	remote_player.avatar.stop_audio_for_tests()
+	remote_player.marker.action_audio.stop()
+	remote_player.marker.action_audio.stream = null
+	remote_player.queue_free()
 	movement_audio.stop()
 	movement_audio.stream = null
 	action_audio.stop()
@@ -105,3 +142,16 @@ func _check(condition: bool, description: String) -> void:
 		print("  PASS: ", description)
 	else:
 		_failures.append(description)
+
+
+func _has_team_surface(avatar: PaintballAvatarVisual, team_color: Color) -> bool:
+	var expected := team_color.darkened(0.08)
+	for mesh_variant in avatar.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mesh_variant as MeshInstance3D
+		if not mesh_instance.visible or mesh_instance.mesh == null:
+			continue
+		for surface_index in mesh_instance.mesh.get_surface_count():
+			var material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+			if material != null and material.albedo_color.is_equal_approx(expected):
+				return true
+	return false

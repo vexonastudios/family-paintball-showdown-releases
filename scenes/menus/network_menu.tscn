@@ -197,17 +197,10 @@ theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
 theme_override_font_sizes/font_size = 12
 text = "PLAYER HEIGHT"
 
-[node name="HeightSpin" type="SpinBox" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/HeightBox"]
+[node name="HeightOption" type="OptionButton" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/FamilyRow/HeightBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(125, 36)
 layout_mode = 2
-min_value = 100.0
-max_value = 210.0
-step = 1.0
-value = 168.0
-suffix = " cm"
-allow_greater = false
-allow_lesser = false
 
 [node name="StatsLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox"]
 unique_name_in_owner = true
@@ -294,14 +287,34 @@ text = "FIND A LAN MATCH"
 alignment = 0
 tooltip_text = "Automatically look for games on this home network."
 
-[node name="OfflineButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+[node name="PracticeRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WalkthroughMapOption" type="OptionButton" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "ENTER THE PRACTICE RANGE"
+tooltip_text = "Choose any finished arena to explore privately."
+
+[node name="WalkthroughButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "WALK THROUGH MAP"
 alignment = 0
-tooltip_text = "Play the practice yard by yourself."
+tooltip_text = "Open the selected arena privately with no bots or time limit."
+
+[node name="PracticeBotsButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/ActionRow/PracticeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "PRACTICE VS 3 BOTS"
+alignment = 0
+tooltip_text = "Start a private Free-for-All against three Easy bots."
 
 [node name="ManualJoinCard" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox"]
 unique_name_in_owner = true
@@ -634,7 +647,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
 theme_override_font_sizes/font_size = 15
-text = "Host: Player   |   Host address: 192.168.1.25:27840\nMode: LAN Practice   |   Map: Practice Arena"
+text = "Host: Player   |   Host address: 192.168.1.25:27840\nMode: LAN Practice   |   Map: Splashworks Warehouse"
 
 [node name="LobbyContent" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
 layout_mode = 2
@@ -663,6 +676,16 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
 theme_override_font_sizes/font_size = 17
 text = "PLAYERS  1 / 12"
+
+[node name="ReadyStatusLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/RosterHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(102, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3608, 0.8941, 0.6275, 1)
+theme_override_font_sizes/font_size = 15
+text = "READY 1/1"
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="LobbyList" type="ItemList" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn"]
 unique_name_in_owner = true
@@ -711,6 +734,13 @@ layout_mode = 2
 disabled = true
 text = "BLUE"
 
+[node name="ShuffleTeamsButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/RosterColumn/TeamMoveRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 39)
+layout_mode = 2
+text = "SHUFFLE"
+tooltip_text = "Randomly reshuffle everyone into balanced Red and Blue teams."
+
 [node name="MatchSettingsPanel" type="PanelContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(500, 0)
@@ -757,6 +787,31 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 5
+
+[node name="PresetRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="PresetLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/PresetRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 13
+text = "QUICK PRESET"
+vertical_alignment = 1
+
+[node name="PresetOption" type="OptionButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/PresetRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(174, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+
+[node name="ApplyPresetButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/PresetRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "APPLY"
 
 [node name="SettingsGrid" type="GridContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
 layout_mode = 2
@@ -847,10 +902,30 @@ value = 1.0
 allow_greater = false
 allow_lesser = false
 
-[node name="BlankA" type="Control" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+[node name="BotsLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "BOTS"
+vertical_alignment = 1
 
-[node name="BlankB" type="Control" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+[node name="BotCountSpin" type="SpinBox" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 38)
+layout_mode = 2
+max_value = 11.0
+step = 1.0
+allow_greater = false
+allow_lesser = false
+
+[node name="BotDifficultyLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "BOT LEVEL"
+vertical_alignment = 1
+
+[node name="BotDifficultyOption" type="OptionButton" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(148, 38)
 layout_mode = 2
 
 [node name="RulesRow" type="HBoxContainer" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls"]
@@ -901,7 +976,7 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.8627, 0.9294, 1, 1)
 theme_override_font_sizes/font_size = 15
-text = "Team Paintball\n\nTime: 8 min    Score limit: 30\nRespawn: 3 sec    Rounds: 1\nHopper and refills\nFriendly fire: Off\nSpawn protection: On\nMap: Practice Arena"
+text = "Team Paintball\n\nTime: 8 min    Score limit: 30\nRespawn: 3 sec    Rounds: 1\nHopper and refills\nFriendly fire: Off\nSpawn protection: On\nMap: Splashworks Warehouse"
 vertical_alignment = 1
 
 [node name="LobbyHintLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox"]
@@ -921,6 +996,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(190, 52)
 layout_mode = 2
 text = "LEAVE LOBBY"
+
+[node name="ReadyButton" type="Button" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 52)
+layout_mode = 2
+text = "I'M READY"
 
 [node name="ActionSpacer" type="Control" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/Actions"]
 layout_mode = 2

@@ -97,7 +97,7 @@ func _assert_sanitized_persisted_settings(settings: Dictionary) -> void:
 	_check(not bool(settings.get("spawn_invulnerability", true)), "Spawn-protection toggle is retained")
 	_check(is_equal_approx(float(settings.get("spawn_invulnerability_seconds", -1.0)), 5.0), "Spawn-protection duration is clamped to five seconds")
 	_check(is_zero_approx(float(settings.get("countdown_seconds", -1.0))), "Countdown is clamped to zero")
-	_check(str(settings.get("map", "")) == "practice_arena", "Unknown maps fall back to the shipped arena")
+	_check(str(settings.get("map", "")) == PaintballMatchConfig.DEFAULT_MAP, "Unknown maps fall back to the default warehouse")
 
 
 func _run_lobby() -> void:
@@ -237,7 +237,7 @@ func _run_direct_rules_cases(script: Script) -> void:
 	_check(is_equal_approx(float(clean_settings.get("spawn_invulnerability_seconds", 0.0)), 5.0), "Rules cap spawn protection at five seconds")
 	_check(is_zero_approx(float(clean_settings.get("countdown_seconds", -1.0))), "Rules clamp negative countdown time to zero")
 	_check(is_equal_approx(float(clean_settings.get("round_over_seconds", 0.0)), 30.0), "Rules cap the results intermission")
-	_check(str(clean_settings.get("map", "")) == "practice_arena", "Rules reject unknown map identifiers")
+	_check(str(clean_settings.get("map", "")) == PaintballMatchConfig.DEFAULT_MAP, "Rules reject unknown map identifiers")
 	for map_id in PaintballMatchConfig.map_ids():
 		var map_rules: RefCounted = script.new({"map": map_id})
 		var map_settings := map_rules.call(&"get_settings") as Dictionary
@@ -457,8 +457,6 @@ func _run_match_host() -> void:
 		return
 	if not await _wait_for_player_count(2, 8000):
 		return
-	if not await _wait_for_coordination_marker("client-lobby-ready", 7000):
-		return
 	_check(bool(_network.call(&"update_match_settings", {
 		"mode": "team",
 		"time_limit_seconds": 60,
@@ -471,6 +469,9 @@ func _run_match_host() -> void:
 		"spawn_invulnerability_seconds": 0.5,
 		"countdown_seconds": 0.0,
 	})), "Host configures a short deterministic Team Paintball match")
+	_touch_coordination_marker("host-match-settings-ready", "host settings synchronized")
+	if not await _wait_for_coordination_marker("client-lobby-ready", 7000):
+		return
 	_network.set("automatic_scene_changes", true)
 	_check(bool(_network.call(&"start_match")), "Host starts the production Phase 3 match scene")
 	var scene_loaded := await _wait_until(func() -> bool: return _is_match_scene(current_scene), 7000)
@@ -618,6 +619,18 @@ func _run_match_client() -> void:
 	if not _start_client():
 		return
 	if not await _wait_for_player_count(2, 8000):
+		return
+	if not await _wait_for_coordination_marker("host-match-settings-ready", 7000):
+		return
+	_check(bool(_network.call(&"set_local_ready", true)), "Match client confirms Ready before the host starts")
+	var ready_synced := await _wait_until(
+		func() -> bool:
+			var local_id := int(_network.call(&"get_local_peer_id"))
+			return bool(((_network.get("players") as Dictionary).get(local_id, {}) as Dictionary).get("ready", false)),
+		2500
+	)
+	_check(ready_synced, "Match Ready state returns through the authoritative lobby snapshot")
+	if not ready_synced:
 		return
 	_network.set("automatic_scene_changes", true)
 	_touch_coordination_marker("client-lobby-ready", "client permits match scene change")
