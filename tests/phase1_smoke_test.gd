@@ -173,8 +173,17 @@ func _run() -> void:
 	_check(game.splat_pool.get_active_count() == 0, "Restart clears active splats")
 	_check(marker.ammo_in_hopper == marker.hopper_capacity, "Restart restores hopper")
 
+	game.splat_pool.stop_audio_for_tests()
+	game.player.marker.action_audio.stop()
+	game.player.marker.action_audio.stream = null
+	game.player.avatar.stop_audio_for_tests()
+	var ui_audio := root.get_node_or_null("UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"stop_for_tests")
+	FriendlyAudio.release_cached_streams_for_tests()
 	game.queue_free()
 	await process_frame
+	await create_timer(0.15).timeout
 	_finish()
 
 

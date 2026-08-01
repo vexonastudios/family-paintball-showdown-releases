@@ -14,15 +14,17 @@ var _shots_fired: int = 0
 @onready var tag_label: Label = $Root/TopBar/Margin/HBox/TagLabel
 @onready var accuracy_label: Label = $Root/TopBar/Margin/HBox/AccuracyLabel
 @onready var feedback_label: Label = $Root/FeedbackLabel
+@onready var crosshair: Control = $Root/Crosshair
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
 @onready var feedback_timer: Timer = $FeedbackTimer
-@onready var feedback_audio: AudioStreamPlayer = $FeedbackAudio
 @onready var stats_overlay: PanelContainer = $Root/StatsOverlay
 @onready var stats_text: Label = $Root/StatsOverlay/Margin/StatsText
 @onready var pause_overlay: ColorRect = $Root/PauseOverlay
 @onready var resume_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/ResumeButton
 @onready var restart_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/RestartButton
+@onready var settings_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/SettingsButton
 @onready var quit_button: Button = $Root/PauseOverlay/Center/PausePanel/Margin/VBox/QuitButton
+@onready var settings_panel: PaintballSettingsPanel = %SettingsPanel
 
 
 func _ready() -> void:
@@ -35,7 +37,16 @@ func _ready() -> void:
 	feedback_timer.timeout.connect(_on_feedback_timer_timeout)
 	resume_button.pressed.connect(_resume_game)
 	restart_button.pressed.connect(_restart_practice)
+	settings_button.pressed.connect(_open_settings)
 	quit_button.pressed.connect(_quit_game)
+	settings_panel.closed.connect(_on_settings_closed)
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and settings.has_signal(&"settings_changed"):
+		settings.settings_changed.connect(_apply_accessibility)
+	_apply_accessibility()
+	var ui_audio := get_node_or_null("/root/UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"register_control_tree", $Root)
 	_update_stats_text()
 
 
@@ -44,6 +55,8 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if settings_panel.is_open():
+		return
 	if event.is_action_pressed(&"pause") and not event.is_echo():
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -72,9 +85,9 @@ func set_tag_total(tag_total: int, shots_fired: int) -> void:
 
 func show_tag(paint_color: Color) -> void:
 	feedback_label.text = "TAGGED!"
-	feedback_label.modulate = paint_color.lightened(0.35)
+	feedback_label.modulate = _feedback_color(paint_color)
 	feedback_label.visible = true
-	hit_marker.modulate = paint_color.lightened(0.35)
+	hit_marker.modulate = _feedback_color(paint_color)
 	hit_marker.visible = true
 	feedback_timer.start()
 
@@ -88,11 +101,6 @@ func show_empty_hopper(reserve_remaining: int) -> void:
 	feedback_label.visible = true
 	hit_marker.visible = false
 	feedback_timer.start()
-
-
-func play_splat_sound() -> void:
-	feedback_audio.stream = FriendlyAudio.paint_splat()
-	feedback_audio.play()
 
 
 func reset_display() -> void:
@@ -132,6 +140,8 @@ func _toggle_pause() -> void:
 
 
 func _resume_game() -> void:
+	if settings_panel.is_open():
+		settings_panel.hide()
 	get_tree().paused = false
 	pause_overlay.visible = false
 	if DisplayServer.get_name() != "headless":
@@ -146,6 +156,40 @@ func _restart_practice() -> void:
 func _quit_game() -> void:
 	get_tree().paused = false
 	quit_requested.emit()
+
+
+func _open_settings() -> void:
+	settings_panel.open(settings_button)
+
+
+func _on_settings_closed() -> void:
+	_apply_accessibility()
+	settings_button.grab_focus()
+
+
+func _apply_accessibility() -> void:
+	var settings := get_node_or_null("/root/SettingsManager")
+	var scale_value := 1.0
+	var large_text := false
+	var high_contrast := false
+	if settings != null:
+		scale_value = float(settings.get("crosshair_scale"))
+		large_text = bool(settings.get("larger_hud_text"))
+		high_contrast = bool(settings.get("high_contrast_hud"))
+	crosshair.pivot_offset = crosshair.size * 0.5
+	crosshair.scale = Vector2.ONE * scale_value
+	crosshair.modulate = Color("fff27a") if high_contrast else Color.WHITE
+	ammo_label.add_theme_font_size_override(&"font_size", 38 if large_text else 31)
+	tag_label.add_theme_font_size_override(&"font_size", 26 if large_text else 22)
+	accuracy_label.add_theme_font_size_override(&"font_size", 26 if large_text else 22)
+	feedback_label.add_theme_font_size_override(&"font_size", 44 if large_text else 38)
+
+
+func _feedback_color(paint_color: Color) -> Color:
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("high_contrast_hud")):
+		return Color("fff27a")
+	return paint_color.lightened(0.35)
 
 
 func _on_feedback_timer_timeout() -> void:

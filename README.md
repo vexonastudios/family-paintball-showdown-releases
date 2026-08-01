@@ -16,8 +16,13 @@ instead of blood or injuries and uses wording such as **Tagged** and **Out**.
 > protection, rounds, results, rematches, local profiles, and disconnect recovery
 > are implemented. Four selectable low-poly arenas, including a multilevel indoor
 > warehouse, crouching, local family portraits, safe real-height scaling, and saved
-> graphics profiles are now implemented. Full control rebinding and final character animation remain
-> later polish work.
+> graphics profiles are now implemented. Phase 4A adds animated low-poly paintball
+> rangers, team safety gear, spatial footsteps, and responsive first-person marker
+> motion. Phase 4B adds a saved display/audio/control/accessibility hub, safe key
+> rebinding, toggle crouch, HUD comfort options, and a Very Low graphics tier.
+> Phase 4C replaces placeholder tones with a tiny curated CC0 gameplay/UI sound
+> set and bounded spatial impact audio. Intro playback, hardware acceptance, and
+> packaging remain.
 
 ## Requirements
 
@@ -107,13 +112,17 @@ separate profile file with an argument after Godot's `--` separator:
 | Scoreboard | Hold Tab |
 | Local pause menu / release mouse | Escape |
 
-Escape never pauses the listen server for everyone else. Mouse sensitivity,
-invert-Y, and audio values already have local save support; their full settings
-and rebinding screens are Phase 4 work.
+Escape never pauses the listen server for everyone else. **Settings** is
+available from the main menu and both in-game pause menus. Each PC remembers its
+window mode, resolution, VSync, four-tier graphics profile, master/effects
+volume, mouse sensitivity, invert-Y, key bindings, crouch style, reduced motion,
+high-contrast HUD, larger HUD text, and crosshair size. Duplicate bindings are
+rejected and Escape remains reserved for pause/back. LAN settings are local and
+never pause the listen server.
 
-The main menu also cycles between Performance, Balanced, and Quality graphics
-profiles. Balanced is the default. See [`docs/ENVIRONMENT_ART.md`](docs/ENVIRONMENT_ART.md)
-for the arena budgets, art sources, and map-authoring rules.
+The graphics choices are Very Low, Performance, Balanced, and Quality; Balanced
+is the default. See [`docs/ENVIRONMENT_ART.md`](docs/ENVIRONMENT_ART.md) for the
+arena budgets, art sources, and map-authoring rules.
 
 ## Networking architecture
 
@@ -142,6 +151,11 @@ when authoritative snapshots pause. After the barrier, a server-only tick-driven
 rules object advances Countdown, Playing, Round Over, and Match Over. Compact
 match snapshots are sent at 5 Hz, with reliable events for important state
 changes and results.
+
+Player snapshots also carry one compact visual bit field for sprint, aim, and
+reload presentation. Every client animates its local rig from those states;
+skeleton bones are never sent over the network. Fire presentation reuses the
+accepted-shot event that already drives cosmetic paintballs.
 
 The large coordinators keep stable scene and RPC entry points while delegating
 focused work to small services: `match_config.gd` owns shared settings names and
@@ -172,9 +186,14 @@ and 96-splat pools.
 - Primitive low-poly geometry and simple collision shapes.
 - Static warehouse architecture with four ramps, open railings, and no per-map
   realtime lights.
+- Animated characters use about 1,264 triangles and 11 meshes each, including
+  paintball gear; an 11-player family group is about 13,900 character triangles.
+- Character animation is evaluated locally from compact state flags; no bone or
+  skin transforms are replicated.
 - No post-processing, screen-space effects, dynamic shadows, or GPU particles.
 - Fixed projectile and splat pools with temporary effects.
-- Small procedural, family-friendly placeholder tones on the Effects bus.
+- Small procedural, family-friendly paint, reload, UI, and spatial footstep tones
+  on the Effects bus.
 - Client input at 30 Hz and authoritative snapshots at 15 Hz.
 - Compact authoritative match-state snapshots at 5 Hz.
 
@@ -223,6 +242,16 @@ The capacity scenario admits the host plus 11 clients, compares the canonical
 roster and zeroed starting statistics on all 12 peers, and confirms that a 13th
 participant receives the readable `This game is full (12 players).` rejection
 without disturbing the admitted family session.
+
+The Phase 1 wrapper also runs the Phase 4A presentation checks: both imported
+character variants, required animation clips, palette texture, normalized
+silhouettes, per-player mesh/triangle ceilings, aim/fire/reload layers,
+first-person movement, spatial footsteps, and the short Out animation. It also
+runs the Phase 4B settings checks for persistence, conflict-safe rebinding,
+toggle crouch, all three settings tabs, reset behavior, and offline/LAN pause
+semantics. The Phase 4C audio check validates all 17 licensed resources, decoded
+lengths, deterministic variations, fixed spatial pooling, UI registration, and
+the sub-100-KiB source budget.
 
 In a current same-PC validation, the stopped host/client positions differed by
 less than **0.1 cm**, both peers recorded the same tag totals, and both observed
@@ -298,11 +327,13 @@ No router port forwarding is needed or recommended.
 7. Copy the same build to every PC and allow that executable through the Private
    firewall prompt on first launch.
 
-## Replacing placeholders
+## Replacing or extending art
 
-- **Player and marker:** replace mesh children in `scenes/player/player.tscn`.
-  Keep the `CharacterBody3D`, capsule, `Head/Camera3D`, `PaintballMarker`, muzzle,
-  and timer interfaces. The network scene inherits this player.
+- **Player rig:** extend `scripts/player/paintball_avatar_visual.gd` or replace the
+  two curated GLBs while preserving their named clips and stable player capsule.
+  Keep `CharacterBody3D`, `Head/Camera3D`, marker, muzzle, and timer interfaces.
+- **Paintball gear:** adjust the runtime bone attachments in
+  `paintball_avatar_visual.gd`; they do not affect authoritative collision.
 - **Targets:** replace visuals beneath `Visuals` in
   `scenes/props/paint_target.tscn`; keep the root collision and script.
 - **Arena:** replace props in `scripts/maps/practice_arena.gd`, or implement a
@@ -350,10 +381,12 @@ when packets return.
 
 **Performance is poor**  
 Confirm Compatibility rendering, use 1280×720, close GPU-heavy programs, and
-keep shadows/post-processing disabled. The formal very-low graphics preset UI is
-Phase 4.
+choose **Settings → Display & Audio → Very Low**. It disables shadows, fog, and
+ambient occlusion and shortens distant mesh visibility for older PCs.
 
 See `docs/PHASE_1.md` for the offline prototype, `docs/PHASE_2.md` for the LAN
 transport and profile foundation, and `docs/PHASE_3.md` for the complete
 competitive-rules file manifest, node contracts, architecture, automated test
-record, manual acceptance checklists, and known limitations.
+record, manual acceptance checklists, and known limitations. Phase 4A character
+architecture, the Phase 4B settings hub, and remaining polish are documented in
+`docs/PHASE_4.md`.

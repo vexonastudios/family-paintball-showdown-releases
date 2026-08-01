@@ -456,17 +456,18 @@ release the mouse locally; it does not pause the listen server.
 
 The README contains local-IP, firewall, export, and failed-connection guidance.
 
-## Known Phase 3 limitations
+## Known limitations after Phase 4B
 
-- **Practice Arena is the only selectable Phase 3 map.** The finished Backyard
-  Forts and Warehouse Arena maps, their dedicated spawn protection geometry, and
-  map rotation are Phase 5 work.
-- The current primitive player, marker, arena, splats, and procedural tones are
-  functional placeholders. Finished low-poly art, animations, sounds, and polish
-  are Phase 5 work.
-- Full graphics, audio, control-rebinding, mouse, accessibility, and very-low
-  preset screens are Phase 4 work. Their underlying saved-value support is only
-  partial in the current UI.
+- Four arenas are selectable: Practice Arena, Woodland Crossing, Colorworks
+  Depot, and the multilevel Splashworks Warehouse. Automatic map rotation and
+  additional arena themes remain later work.
+- Animated CC0 player rigs, local animation state, paintball safety gear,
+  first-person marker motion, and spatial footsteps are implemented. Phase 4C
+  replaces the synthesized tones with a documented, curated CC0 gameplay/UI set
+  and bounded spatial impact pool.
+- Saved graphics, display, audio, mouse, safe key rebinding, crouch style,
+  accessibility, reset-to-defaults, and the Very Low profile are implemented in
+  the shared Phase 4B settings overlay.
 - There is no host migration. If the listen server closes, clients return safely
   to the menu and another adult must host a new lobby.
 - Joining after a match starts remains intentionally blocked; the player waits
@@ -481,5 +482,7 @@ The README contains local-IP, firewall, export, and failed-connection guidance.
   broadcast testing, Windows Firewall testing, or sustained 12-player testing on
   the target low-powered PCs.
 
-Phase 4 should begin only after this Phase 3 build and its regressions run on the
-target Godot version and at least one real Windows LAN pair.
+Phase 4A character presentation, the Phase 4B settings/accessibility hub, and
+Phase 4C final audio are implemented and described in `docs/PHASE_4.md`.
+Physical acceptance on at least one real Windows LAN pair and the intended
+low-powered family PCs is still required before a release claim.

@@ -29,11 +29,12 @@ var _body_radius: float = 0.38
 var _profile_scale: float = 1.0
 var _collision_shape_ready: bool = false
 var _family_profile_explicit: bool = false
+var _crouch_toggle_active: bool = false
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var marker: PaintballMarker = $Head/Camera3D/PaintballMarker
-@onready var avatar: Node3D = $Avatar
+@onready var avatar: PaintballAvatarVisual = $Avatar
 @onready var body_collision: CollisionShape3D = $CollisionShape3D
 
 
@@ -44,6 +45,7 @@ func _ready() -> void:
 	if not _family_profile_explicit:
 		_load_local_family_profile()
 	_apply_family_profile_dimensions(true)
+	_initialize_presentation(Color("29b6f6"), height_cm, true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -73,7 +75,7 @@ func apply_look_delta(relative: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	var input_vector := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_backward")
 	var input_direction := (global_basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
-	_update_crouch(delta, Input.is_action_pressed(&"crouch"))
+	_update_crouch(delta, _wants_crouch())
 	var sprinting := Input.is_action_pressed(&"sprint") and input_vector.y < 0.0 and not is_crouching
 	var desired_speed := crouch_speed if is_crouching else (sprint_speed if sprinting else walk_speed)
 	var desired_velocity := input_direction * desired_speed
@@ -93,6 +95,7 @@ func _physics_process(delta: float) -> void:
 		marker.try_fire(Vector2(velocity.x, velocity.z).length(), aiming)
 	if Input.is_action_just_pressed(&"reload"):
 		marker.request_reload()
+	_update_presentation(sprinting, aiming, marker.is_reloading)
 	if global_position.y < -6.0:
 		reset_to_spawn()
 
@@ -104,12 +107,37 @@ func reset_to_spawn() -> void:
 	head.rotation.x = 0.0
 	camera.fov = normal_fov
 	is_crouching = false
+	_crouch_toggle_active = false
 	_current_body_height = _standing_height
 	_apply_body_height()
+	avatar.set_out(false)
+	_update_presentation(false, false, false)
 
 
 func get_pitch_radians() -> float:
 	return _pitch
+
+
+func _initialize_presentation(team_color: Color, style_seed: int, local_player: bool) -> void:
+	var portrait_texture := PaintballFamilyProfile.portrait_texture(portrait_png)
+	avatar.configure(team_color, style_seed, local_player, portrait_texture)
+	if not marker.presentation_fired.is_connected(avatar.play_fire):
+		marker.presentation_fired.connect(avatar.play_fire)
+
+
+func _update_presentation(sprinting: bool, aiming: bool, reloading: bool) -> void:
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	avatar.update_presentation(
+		horizontal_speed,
+		is_on_floor(),
+		velocity.y,
+		is_crouching,
+		sprinting,
+		aiming,
+		reloading
+	)
+	marker.set_view_state(horizontal_speed, aiming, is_crouching)
+	marker.set_reload_presentation(reloading, marker.reload_duration)
 
 
 func configure_family_profile(
@@ -162,6 +190,17 @@ func _update_crouch(delta: float, wants_crouch: bool) -> void:
 	_apply_body_height()
 
 
+func _wants_crouch() -> bool:
+	var settings := get_node_or_null("/root/SettingsManager")
+	var use_toggle := settings != null and bool(settings.get("toggle_crouch"))
+	if not use_toggle:
+		_crouch_toggle_active = Input.is_action_pressed(&"crouch")
+		return _crouch_toggle_active
+	if Input.is_action_just_pressed(&"crouch"):
+		_crouch_toggle_active = not _crouch_toggle_active
+	return _crouch_toggle_active
+
+
 func _apply_body_height() -> void:
 	if not is_instance_valid(body_collision) or not body_collision.shape is CapsuleShape3D:
 		return
@@ -171,8 +210,9 @@ func _apply_body_height() -> void:
 	body_collision.position.y = _current_body_height * 0.5 + 0.025
 	var eye_height := minf(_standing_height * (1.55 / 1.75), _current_body_height - 0.16)
 	head.position.y = maxf(0.62, eye_height)
-	var crouch_visual := _current_body_height / _standing_height
-	avatar.scale = Vector3(_profile_scale, _profile_scale * crouch_visual, _profile_scale)
+	# The animated rig owns the crouching pose; family height remains one uniform
+	# visual scale so crouching never squashes heads, portraits, or equipment.
+	avatar.scale = Vector3.ONE * _profile_scale
 
 
 func _can_stand() -> bool:

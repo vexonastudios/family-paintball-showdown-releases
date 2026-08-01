@@ -43,7 +43,9 @@ var _connection_warning_active: bool = false
 @onready var scoreboard_text: Label = $Root/Scoreboard/Margin/ScoreboardText
 @onready var local_menu: ColorRect = $Root/LocalMenu
 @onready var resume_button: Button = $Root/LocalMenu/Center/MenuPanel/Margin/VBox/ResumeButton
+@onready var settings_button: Button = $Root/LocalMenu/Center/MenuPanel/Margin/VBox/SettingsButton
 @onready var leave_button: Button = $Root/LocalMenu/Center/MenuPanel/Margin/VBox/LeaveButton
+@onready var settings_panel: PaintballSettingsPanel = %SettingsPanel
 @onready var results_overlay: ColorRect = $Root/ResultsOverlay
 @onready var results_title_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/ResultsTitleLabel
 @onready var winner_label: Label = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/WinnerLabel
@@ -71,7 +73,16 @@ func _ready() -> void:
 	results_overlay.visible = false
 	feedback_timer.timeout.connect(_clear_feedback)
 	resume_button.pressed.connect(_close_local_menu)
+	settings_button.pressed.connect(_open_settings)
 	leave_button.pressed.connect(leave_requested.emit)
+	settings_panel.closed.connect(_on_settings_closed)
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and settings.has_signal(&"settings_changed"):
+		settings.settings_changed.connect(_apply_accessibility)
+	_apply_accessibility()
+	var ui_audio := get_node_or_null("/root/UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"register_control_tree", $Root)
 	rematch_button.pressed.connect(_on_rematch_pressed)
 	next_round_button.pressed.connect(_on_next_round_pressed)
 	return_lobby_button.pressed.connect(_on_return_lobby_pressed)
@@ -89,6 +100,8 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if settings_panel.is_open():
+		return
 	if not event.is_action_pressed(&"pause") or event.is_echo():
 		return
 	# Results are server-controlled. Escape never dismisses them or pauses the
@@ -249,9 +262,9 @@ func show_shot_blocked(message: String) -> void:
 
 func show_tag_feedback(paint_color: Color) -> void:
 	feedback_label.text = "TAGGED!"
-	feedback_label.modulate = paint_color.lightened(0.35)
+	feedback_label.modulate = _feedback_color(paint_color)
 	feedback_label.visible = true
-	hit_marker.modulate = paint_color.lightened(0.35)
+	hit_marker.modulate = _feedback_color(paint_color)
 	hit_marker.visible = true
 	feedback_timer.start()
 
@@ -342,11 +355,47 @@ func _open_local_menu() -> void:
 
 
 func _close_local_menu() -> void:
+	if settings_panel.is_open():
+		settings_panel.hide()
 	_menu_open = false
 	local_menu.visible = false
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	menu_open_changed.emit(false)
+
+
+func _open_settings() -> void:
+	settings_panel.open(settings_button)
+
+
+func _on_settings_closed() -> void:
+	_apply_accessibility()
+	settings_button.grab_focus()
+
+
+func _apply_accessibility() -> void:
+	var settings := get_node_or_null("/root/SettingsManager")
+	var scale_value := 1.0
+	var large_text := false
+	var high_contrast := false
+	if settings != null:
+		scale_value = float(settings.get("crosshair_scale"))
+		large_text = bool(settings.get("larger_hud_text"))
+		high_contrast = bool(settings.get("high_contrast_hud"))
+	crosshair.pivot_offset = crosshair.size * 0.5
+	crosshair.scale = Vector2.ONE * scale_value
+	crosshair.modulate = Color("fff27a") if high_contrast else Color.WHITE
+	ammo_label.add_theme_font_size_override(&"font_size", 37 if large_text else 30)
+	match_timer_label.add_theme_font_size_override(&"font_size", 30 if large_text else 25)
+	local_score_label.add_theme_font_size_override(&"font_size", 22 if large_text else 18)
+	feedback_label.add_theme_font_size_override(&"font_size", 48 if large_text else 42)
+
+
+func _feedback_color(paint_color: Color) -> Color:
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("high_contrast_hud")):
+		return Color("fff27a")
+	return paint_color.lightened(0.35)
 
 
 func _clear_feedback() -> void:

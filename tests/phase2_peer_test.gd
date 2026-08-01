@@ -833,7 +833,12 @@ func _cleanup_match_audio(match_scene: MultiplayerPractice) -> void:
 		if player != null and is_instance_valid(player.marker.action_audio):
 			player.marker.action_audio.stop()
 			player.marker.action_audio.stream = null
-	FriendlyAudio._paint_pop_stream = null
+			player.avatar.stop_audio_for_tests()
+	match_scene.splat_pool.stop_audio_for_tests()
+	var ui_audio := root.get_node_or_null("UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"stop_for_tests")
+	FriendlyAudio.release_cached_streams_for_tests()
 	await _wait_seconds(0.15)
 
 

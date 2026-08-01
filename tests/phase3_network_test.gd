@@ -529,7 +529,10 @@ func _run_match_host() -> void:
 	)
 	_check(first_out, "Server impact marks the host Out and awards exactly one child score")
 	_check(authority_pool.get_active_count() == 0, "Marking a shooter Out retires its old projectiles before respawn")
-	_check(host_body.collision_layer == 0 and not host_body.avatar.visible, "Out body cannot block paintballs and is visually removed from play")
+	_check(
+		host_body.collision_layer == 0 and host_body.avatar.is_out_presentation(),
+		"Out body cannot block paintballs and begins its short retirement animation"
+	)
 	_check(int(round_events["count"]) == 0, "First tag does not end a two-point round")
 	_touch_coordination_marker("first-out-triggered", "server accepted first tag")
 	if not await _wait_for_coordination_marker("client-first-out-captured", 6000):
@@ -885,7 +888,13 @@ func _cleanup_match_audio(match_scene: Node) -> void:
 			if player != null and is_instance_valid(player.marker.action_audio):
 				player.marker.action_audio.stop()
 				player.marker.action_audio.stream = null
-	FriendlyAudio._paint_pop_stream = null
+				player.avatar.stop_audio_for_tests()
+	if match_scene != null and match_scene.get("splat_pool") is PaintSplatPool:
+		(match_scene.get("splat_pool") as PaintSplatPool).stop_audio_for_tests()
+	var ui_audio := root.get_node_or_null("UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"stop_for_tests")
+	FriendlyAudio.release_cached_streams_for_tests()
 	await _wait_seconds(0.12)
 
 

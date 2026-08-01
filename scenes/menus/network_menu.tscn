@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/network_menu.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/ui/match_settings_panel.gd" id="2_settings"]
 [ext_resource type="Texture2D" path="res://assets/textures/menu_key_art.png" id="3_key_art"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="4_settings_panel"]
 
 [node name="NetworkMenu" type="Control"]
 layout_mode = 3
@@ -363,12 +364,12 @@ theme_override_constants/separation = 10
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="GraphicsButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
+[node name="SettingsButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(178, 38)
 layout_mode = 2
-text = "GRAPHICS: BALANCED"
-tooltip_text = "Performance disables shadows; Balanced is recommended; Quality adds ambient occlusion."
+text = "SETTINGS"
+tooltip_text = "Display, graphics, audio, controls, key bindings, and accessibility."
 
 [node name="QuitButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
 unique_name_in_owner = true
@@ -969,3 +970,6 @@ autowrap_mode = 2
 unique_name_in_owner = true
 wait_time = 0.18
 one_shot = true
+
+[node name="SettingsPanel" parent="." instance=ExtResource("4_settings_panel")]
+unique_name_in_owner = true

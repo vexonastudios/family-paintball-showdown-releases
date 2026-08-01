@@ -1,45 +1,209 @@
 class_name FriendlyAudio
 extends RefCounted
-## Produces tiny original placeholder sounds in memory. They are deliberately soft,
-## bright, and synthetic rather than resembling realistic firearm audio.
+## Curated CC0 presentation audio with tiny generated fallbacks. Missing or
+## partially imported assets can never block firing, movement, or UI feedback.
 
 const SAMPLE_RATE := 22050
+const AUDIO_ROOT := "res://assets/audio/kenney/final/"
 
-static var _paint_pop_stream: AudioStreamWAV
-static var _paint_splat_stream: AudioStreamWAV
-static var _reload_click_stream: AudioStreamWAV
-static var _tagged_chime_stream: AudioStreamWAV
-static var _empty_boop_stream: AudioStreamWAV
+const PAINT_POP_PATHS := [
+	AUDIO_ROOT + "marker_pop_01.ogg",
+	AUDIO_ROOT + "marker_pop_02.ogg",
+]
+const PAINT_SPLAT_PATHS := [
+	AUDIO_ROOT + "paint_splat_01.ogg",
+	AUDIO_ROOT + "paint_splat_02.ogg",
+	AUDIO_ROOT + "paint_splat_03.ogg",
+]
+const STEP_PATHS := [
+	AUDIO_ROOT + "footstep_01.ogg",
+	AUDIO_ROOT + "footstep_02.ogg",
+	AUDIO_ROOT + "footstep_03.ogg",
+	AUDIO_ROOT + "footstep_04.ogg",
+]
+const TAG_PATHS := [
+	AUDIO_ROOT + "tag_confirm_01.ogg",
+	AUDIO_ROOT + "tag_confirm_02.ogg",
+]
+const RELOAD_OPEN_PATH := AUDIO_ROOT + "reload_open.ogg"
+const RELOAD_CLOSE_PATH := AUDIO_ROOT + "reload_close.ogg"
+const EMPTY_PATH := AUDIO_ROOT + "empty_warning.ogg"
+const UI_HOVER_PATH := AUDIO_ROOT + "ui_hover.ogg"
+const UI_CONFIRM_PATH := AUDIO_ROOT + "ui_confirm.ogg"
+const UI_BACK_PATH := AUDIO_ROOT + "ui_back.ogg"
+
+static var _paint_pop_streams: Array[AudioStream] = []
+static var _paint_splat_streams: Array[AudioStream] = []
+static var _step_streams: Array[AudioStream] = []
+static var _tag_streams: Array[AudioStream] = []
+static var _single_streams: Dictionary = {}
+static var _next_indices: Dictionary = {}
+static var _fallback_streams: Dictionary = {}
 
 
-static func paint_pop() -> AudioStreamWAV:
-	if _paint_pop_stream == null:
-		_paint_pop_stream = _make_tone(0.075, 310.0, 170.0, 0.22, 0.18)
-	return _paint_pop_stream
+static func paint_pop() -> AudioStream:
+	if _paint_pop_streams.is_empty():
+		_paint_pop_streams = _load_streams(PAINT_POP_PATHS)
+	if not _paint_pop_streams.is_empty():
+		return _next_stream(&"paint_pop", _paint_pop_streams)
+	return _fallback(&"paint_pop", 0.075, 310.0, 170.0, 0.22, 0.18)
 
 
-static func paint_splat() -> AudioStreamWAV:
-	if _paint_splat_stream == null:
-		_paint_splat_stream = _make_tone(0.09, 150.0, 95.0, 0.17, 0.42)
-	return _paint_splat_stream
+static func paint_splat() -> AudioStream:
+	if _paint_splat_streams.is_empty():
+		_paint_splat_streams = _load_streams(PAINT_SPLAT_PATHS)
+	if not _paint_splat_streams.is_empty():
+		return _next_stream(&"paint_splat", _paint_splat_streams)
+	return _fallback(&"paint_splat", 0.09, 150.0, 95.0, 0.17, 0.42)
 
 
-static func reload_click() -> AudioStreamWAV:
-	if _reload_click_stream == null:
-		_reload_click_stream = _make_tone(0.12, 520.0, 710.0, 0.13, 0.05)
-	return _reload_click_stream
+static func reload_open() -> AudioStream:
+	return _single_or_fallback(&"reload_open", RELOAD_OPEN_PATH, 0.12, 490.0, 620.0, 0.11, 0.08)
 
 
-static func tagged_chime() -> AudioStreamWAV:
-	if _tagged_chime_stream == null:
-		_tagged_chime_stream = _make_tone(0.18, 650.0, 980.0, 0.18, 0.0)
-	return _tagged_chime_stream
+static func reload_close() -> AudioStream:
+	return _single_or_fallback(&"reload_close", RELOAD_CLOSE_PATH, 0.1, 650.0, 480.0, 0.1, 0.04)
 
 
-static func empty_boop() -> AudioStreamWAV:
-	if _empty_boop_stream == null:
-		_empty_boop_stream = _make_tone(0.1, 210.0, 150.0, 0.12, 0.0)
-	return _empty_boop_stream
+static func reload_click() -> AudioStream:
+	# Compatibility alias for older call sites and external test helpers.
+	return reload_close()
+
+
+static func tagged_chime() -> AudioStream:
+	if _tag_streams.is_empty():
+		_tag_streams = _load_streams(TAG_PATHS)
+	if not _tag_streams.is_empty():
+		return _next_stream(&"tag", _tag_streams)
+	return _fallback(&"tag", 0.18, 650.0, 980.0, 0.18, 0.0)
+
+
+static func empty_boop() -> AudioStream:
+	return _single_or_fallback(&"empty", EMPTY_PATH, 0.1, 210.0, 150.0, 0.12, 0.0)
+
+
+static func soft_step() -> AudioStream:
+	if _step_streams.is_empty():
+		_step_streams = _load_streams(STEP_PATHS)
+	if not _step_streams.is_empty():
+		return _next_stream(&"step", _step_streams)
+	return _fallback(&"step", 0.085, 108.0, 62.0, 0.12, 0.46)
+
+
+static func ui_hover() -> AudioStream:
+	return _single_or_fallback(&"ui_hover", UI_HOVER_PATH, 0.045, 720.0, 840.0, 0.07, 0.0)
+
+
+static func ui_confirm() -> AudioStream:
+	return _single_or_fallback(&"ui_confirm", UI_CONFIRM_PATH, 0.065, 560.0, 760.0, 0.09, 0.0)
+
+
+static func ui_back() -> AudioStream:
+	return _single_or_fallback(&"ui_back", UI_BACK_PATH, 0.075, 510.0, 350.0, 0.08, 0.0)
+
+
+static func prewarm_final_assets() -> void:
+	# The curated set is ~85 KiB. Loading it once at startup avoids a first-shot or
+	# first-impact import/cache hitch during live network packet processing.
+	paint_pop()
+	paint_splat()
+	soft_step()
+	reload_open()
+	reload_close()
+	empty_boop()
+	tagged_chime()
+	ui_hover()
+	ui_confirm()
+	ui_back()
+	_next_indices.clear()
+
+
+static func final_asset_paths() -> Array[String]:
+	var paths: Array[String] = []
+	paths.append_array(PAINT_POP_PATHS)
+	paths.append_array(PAINT_SPLAT_PATHS)
+	paths.append_array(STEP_PATHS)
+	paths.append_array(TAG_PATHS)
+	paths.append_array([
+		RELOAD_OPEN_PATH, RELOAD_CLOSE_PATH, EMPTY_PATH,
+		UI_HOVER_PATH, UI_CONFIRM_PATH, UI_BACK_PATH,
+	])
+	return paths
+
+
+static func final_assets_available() -> bool:
+	for path in final_asset_paths():
+		if not ResourceLoader.exists(path, "AudioStream"):
+			return false
+	return true
+
+
+static func release_cached_streams_for_tests() -> void:
+	# Headless tests shut the AudioServer down immediately after freeing their
+	# scenes. Local references are cleared; ResourceLoader owns imported resources.
+	_paint_pop_streams.clear()
+	_paint_splat_streams.clear()
+	_step_streams.clear()
+	_tag_streams.clear()
+	_single_streams.clear()
+	_next_indices.clear()
+	_fallback_streams.clear()
+
+
+static func _load_streams(paths: Array) -> Array[AudioStream]:
+	var streams: Array[AudioStream] = []
+	for path_variant in paths:
+		var path := str(path_variant)
+		if not ResourceLoader.exists(path, "AudioStream"):
+			continue
+		var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
+		if stream != null:
+			streams.append(stream)
+	return streams
+
+
+static func _next_stream(key: StringName, streams: Array[AudioStream]) -> AudioStream:
+	var index := int(_next_indices.get(key, 0)) % streams.size()
+	_next_indices[key] = (index + 1) % streams.size()
+	return streams[index]
+
+
+static func _single_or_fallback(
+		key: StringName,
+		path: String,
+		duration: float,
+		start_frequency: float,
+		end_frequency: float,
+		volume: float,
+		texture_amount: float
+	) -> AudioStream:
+	if _single_streams.has(key):
+		return _single_streams[key] as AudioStream
+	if ResourceLoader.exists(path, "AudioStream"):
+		var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
+		if stream != null:
+			_single_streams[key] = stream
+			return stream
+	return _fallback(key, duration, start_frequency, end_frequency, volume, texture_amount)
+
+
+static func _fallback(
+		key: StringName,
+		duration: float,
+		start_frequency: float,
+		end_frequency: float,
+		volume: float,
+		texture_amount: float
+	) -> AudioStreamWAV:
+	if not _fallback_streams.has(key):
+		_fallback_streams[key] = _make_tone(
+			duration,
+			start_frequency,
+			end_frequency,
+			volume,
+			texture_amount
+		)
+	return _fallback_streams[key] as AudioStreamWAV
 
 
 static func _make_tone(

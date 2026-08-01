@@ -5,6 +5,7 @@ extends SceneTree
 const MODEL_ROOTS := [
 	"res://assets/models/kenney/nature",
 	"res://assets/models/kenney/factory",
+	"res://assets/models/kenney/characters",
 ]
 
 var _failures: Array[String] = []

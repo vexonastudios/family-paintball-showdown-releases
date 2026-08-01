@@ -1,39 +1,71 @@
 class_name PaintballGraphicsProfile
 extends RefCounted
-## Small, explicit quality ladder. All tiers keep one directional light and avoid
-## runtime particles; higher tiers add depth cues without changing gameplay.
+## Explicit quality profiles. Numeric IDs 0-2 remain stable for existing saves.
 
 const PERFORMANCE := 0
 const BALANCED := 1
 const QUALITY := 2
+const VERY_LOW := 3
+
+
+static func quality_order() -> Array[int]:
+	return [VERY_LOW, PERFORMANCE, BALANCED, QUALITY]
+
+
+static func is_valid_quality(value: int) -> bool:
+	return value in quality_order()
+
+
+static func quality_name(value: int) -> String:
+	match value:
+		VERY_LOW:
+			return "Very Low"
+		PERFORMANCE:
+			return "Performance"
+		QUALITY:
+			return "Quality"
+		_:
+			return "Balanced"
 
 
 static func apply_scene(scene_root: Node3D) -> void:
 	var quality := BALANCED
 	var settings := scene_root.get_node_or_null("/root/SettingsManager")
 	if settings != null:
-		quality = clampi(int(settings.get("graphics_quality")), PERFORMANCE, QUALITY)
+		var requested := int(settings.get("graphics_quality"))
+		quality = requested if is_valid_quality(requested) else BALANCED
 	if DisplayServer.get_name() == "headless":
-		quality = PERFORMANCE
+		quality = VERY_LOW
+	var has_shadows := quality == BALANCED or quality == QUALITY
 	var sun := scene_root.get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
-		sun.shadow_enabled = quality >= BALANCED
+		sun.shadow_enabled = has_shadows
 		sun.directional_shadow_max_distance = 42.0 if quality == BALANCED else 60.0
 		sun.shadow_blur = 1.25 if quality == BALANCED else 1.75
 	var environment_node := scene_root.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if environment_node != null and environment_node.environment != null:
 		environment_node.environment = environment_node.environment.duplicate(true) as Environment
 		var environment := environment_node.environment
-		environment.fog_enabled = quality >= BALANCED
-		environment.ssao_enabled = quality >= QUALITY
+		environment.fog_enabled = quality == BALANCED or quality == QUALITY
+		environment.ssao_enabled = quality == QUALITY
 	for child in scene_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := child as MeshInstance3D
 		var transient_effect := mesh_instance.name in [&"SplatMesh", &"BallMesh", &"PaintPuff"]
 		mesh_instance.cast_shadow = (
 			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			if quality >= BALANCED and not transient_effect
+			if has_shadows and not transient_effect
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		)
-		mesh_instance.lod_bias = 0.72 if quality == PERFORMANCE else (0.9 if quality == BALANCED else 1.0)
-		if quality == PERFORMANCE and mesh_instance.visibility_range_end > 55.0:
-			mesh_instance.visibility_range_end = 55.0
+		match quality:
+			VERY_LOW:
+				mesh_instance.lod_bias = 0.55
+				if mesh_instance.visibility_range_end <= 0.0 or mesh_instance.visibility_range_end > 38.0:
+					mesh_instance.visibility_range_end = 38.0
+			PERFORMANCE:
+				mesh_instance.lod_bias = 0.72
+				if mesh_instance.visibility_range_end <= 0.0 or mesh_instance.visibility_range_end > 55.0:
+					mesh_instance.visibility_range_end = 55.0
+			BALANCED:
+				mesh_instance.lod_bias = 0.9
+			_:
+				mesh_instance.lod_bias = 1.0

@@ -9,6 +9,7 @@ signal reload_finished
 signal fired
 signal dry_fired(reserve_remaining: int)
 signal shot_launched(origin: Vector3, direction: Vector3, paint_color: Color)
+signal presentation_fired
 
 @export_range(1, 100, 1) var hopper_capacity: int = 12
 @export_range(0, 500, 1) var starting_reserve: int = 48
@@ -28,6 +29,16 @@ var _view_camera: Camera3D = null
 var _shooter: CollisionObject3D = null
 var _next_allowed_fire_msec: int = 0
 var _random := RandomNumberGenerator.new()
+var _rest_position: Vector3
+var _rest_rotation: Vector3
+var _view_speed: float = 0.0
+var _view_aiming: bool = false
+var _view_crouching: bool = false
+var _recoil_strength: float = 0.0
+var _sway_time: float = 0.0
+var _presentation_reloading: bool = false
+var _presentation_reload_elapsed: float = 0.0
+var _presentation_reload_duration: float = 1.35
 
 @onready var muzzle: Marker3D = $Muzzle
 @onready var paint_puff: MeshInstance3D = $Muzzle/PaintPuff
@@ -38,11 +49,49 @@ var _random := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_random.randomize()
+	_rest_position = position
+	_rest_rotation = rotation
 	ammo_in_hopper = hopper_capacity
 	reserve_ammo = starting_reserve
 	paint_puff.visible = false
 	reload_timer.timeout.connect(_on_reload_timer_timeout)
 	puff_timer.timeout.connect(_on_puff_timer_timeout)
+
+
+func _process(delta: float) -> void:
+	var motion_scale := 1.0
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("reduce_motion")):
+		motion_scale = 0.18
+	_sway_time += delta * (2.0 + minf(_view_speed, 8.0) * 0.45)
+	_recoil_strength = move_toward(_recoil_strength, 0.0, delta * 7.5)
+	var movement_amount := clampf(_view_speed / 7.4, 0.0, 1.0) * motion_scale
+	var bob := Vector3(
+		sin(_sway_time * 1.85) * 0.012 * movement_amount,
+		absf(cos(_sway_time * 3.7)) * 0.009 * movement_amount,
+		0.0
+	)
+	var aim_position := Vector3(0.035, -0.19, -0.64)
+	var target_position := _rest_position.lerp(aim_position, 0.88 if _view_aiming else 0.0)
+	if _view_crouching:
+		target_position.y -= 0.018
+	var target_rotation := _rest_rotation
+	if _presentation_reloading:
+		_presentation_reload_elapsed = minf(
+			_presentation_reload_elapsed + delta,
+			_presentation_reload_duration
+		)
+		var reload_phase := _presentation_reload_elapsed / maxf(_presentation_reload_duration, 0.01)
+		var reload_arc := sin(reload_phase * PI)
+		target_position += Vector3(0.06, -0.17, 0.08) * reload_arc * lerpf(0.4, 1.0, motion_scale)
+		target_rotation += Vector3(0.18, -0.12, 0.72) * reload_arc * lerpf(0.4, 1.0, motion_scale)
+	target_position += bob
+	target_position.z += _recoil_strength * 0.085 * lerpf(0.45, 1.0, motion_scale)
+	target_rotation.x += _recoil_strength * 0.12 * lerpf(0.45, 1.0, motion_scale)
+	position = position.lerp(target_position, clampf(delta * 17.0, 0.0, 1.0))
+	rotation = rotation.lerp(target_rotation, clampf(delta * 19.0, 0.0, 1.0))
+	if paint_puff.visible:
+		paint_puff.scale = paint_puff.scale.lerp(Vector3.ONE * 0.18, clampf(delta * 24.0, 0.0, 1.0))
 
 
 func configure(
@@ -69,7 +118,9 @@ func try_fire(horizontal_speed: float, aiming: bool) -> bool:
 		return false
 	if ammo_in_hopper <= 0:
 		_next_allowed_fire_msec = now + 180
+		_recoil_strength = maxf(_recoil_strength, 0.18)
 		action_audio.stream = FriendlyAudio.empty_boop()
+		action_audio.pitch_scale = _random.randf_range(0.96, 1.04)
 		action_audio.play()
 		dry_fired.emit(reserve_ammo)
 		return false
@@ -113,9 +164,12 @@ func try_fire(horizontal_speed: float, aiming: bool) -> bool:
 	paint_puff.scale = Vector3.ONE * 0.65
 	puff_timer.start()
 	action_audio.stream = FriendlyAudio.paint_pop()
+	action_audio.pitch_scale = _random.randf_range(0.94, 1.07)
 	action_audio.play()
 	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
 	fired.emit()
+	presentation_fired.emit()
+	_recoil_strength = 1.0
 	shot_launched.emit(muzzle.global_position, launch_direction, paint_color)
 	return true
 
@@ -124,9 +178,11 @@ func request_reload() -> bool:
 	if is_reloading or ammo_in_hopper >= hopper_capacity or reserve_ammo <= 0:
 		return false
 	is_reloading = true
+	set_reload_presentation(true, reload_duration)
 	reload_timer.wait_time = reload_duration
 	reload_timer.start()
-	action_audio.stream = FriendlyAudio.reload_click()
+	action_audio.stream = FriendlyAudio.reload_open()
+	action_audio.pitch_scale = _random.randf_range(0.97, 1.03)
 	action_audio.play()
 	reload_started.emit(reload_duration)
 	return true
@@ -135,6 +191,7 @@ func request_reload() -> bool:
 func restart_full_ammo() -> void:
 	reload_timer.stop()
 	is_reloading = false
+	set_reload_presentation(false)
 	ammo_in_hopper = hopper_capacity
 	reserve_ammo = starting_reserve
 	_next_allowed_fire_msec = 0
@@ -146,6 +203,23 @@ func emit_ammo_state() -> void:
 	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
 
 
+func set_view_state(horizontal_speed: float, aiming: bool, crouching: bool) -> void:
+	_view_speed = maxf(0.0, horizontal_speed)
+	_view_aiming = aiming
+	_view_crouching = crouching
+
+
+func set_reload_presentation(reloading: bool, duration: float = 1.35) -> void:
+	if reloading == _presentation_reloading:
+		return
+	_presentation_reloading = reloading
+	if reloading:
+		_presentation_reload_elapsed = 0.0
+		_presentation_reload_duration = maxf(0.2, duration)
+	else:
+		_presentation_reload_elapsed = _presentation_reload_duration
+
+
 func play_remote_fire_effect(remote_paint_color: Color) -> void:
 	var puff_material := paint_puff.material_override as StandardMaterial3D
 	if puff_material != null:
@@ -154,7 +228,10 @@ func play_remote_fire_effect(remote_paint_color: Color) -> void:
 	paint_puff.scale = Vector3.ONE * 0.65
 	puff_timer.start()
 	action_audio.stream = FriendlyAudio.paint_pop()
+	action_audio.pitch_scale = _random.randf_range(0.94, 1.07)
 	action_audio.play()
+	_recoil_strength = 1.0
+	presentation_fired.emit()
 
 
 func _on_reload_timer_timeout() -> void:
@@ -163,7 +240,9 @@ func _on_reload_timer_timeout() -> void:
 	ammo_in_hopper += transferred
 	reserve_ammo -= transferred
 	is_reloading = false
-	action_audio.stream = FriendlyAudio.reload_click()
+	set_reload_presentation(false)
+	action_audio.stream = FriendlyAudio.reload_close()
+	action_audio.pitch_scale = _random.randf_range(0.97, 1.03)
 	action_audio.play()
 	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
 	reload_finished.emit()

@@ -16,6 +16,7 @@ config/icon="res://assets/textures/icon.svg"
 [autoload]
 
 SettingsManager="*res://autoload/settings_manager.gd"
+UIAudioManager="*res://autoload/ui_audio_manager.gd"
 SaveDataManager="*res://autoload/save_data_manager.gd"
 NetworkManager="*res://autoload/network_manager.gd"
 

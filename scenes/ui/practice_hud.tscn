@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/practice_hud.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="2_settings_panel"]
 
 [sub_resource type="StyleBoxFlat" id="Style_top"]
 bg_color = Color(0.035, 0.071, 0.12, 0.9)
@@ -379,6 +380,14 @@ theme_override_styles/hover = SubResource("Style_button_hover")
 theme_override_styles/pressed = SubResource("Style_button_pressed")
 text = "Restart Practice"
 
+[node name="SettingsButton" type="Button" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_button")
+theme_override_styles/hover = SubResource("Style_button_hover")
+theme_override_styles/pressed = SubResource("Style_button_pressed")
+text = "Settings"
+
 [node name="QuitButton" type="Button" parent="Root/PauseOverlay/Center/PausePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 21
@@ -392,6 +401,5 @@ process_callback = 1
 wait_time = 1.1
 one_shot = true
 
-[node name="FeedbackAudio" type="AudioStreamPlayer" parent="."]
-volume_db = -7.0
-bus = &"Effects"
+[node name="SettingsPanel" parent="Root" instance=ExtResource("2_settings_panel")]
+unique_name_in_owner = true

@@ -48,8 +48,9 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var find_page_button: Button = %FindPageButton
 @onready var ip_edit: LineEdit = %IpEdit
 @onready var join_ip_button: Button = %JoinIpButton
-@onready var graphics_button: Button = %GraphicsButton
+@onready var settings_button: Button = %SettingsButton
 @onready var quit_button: Button = %QuitButton
+@onready var settings_panel: PaintballSettingsPanel = %SettingsPanel
 
 @onready var server_name_edit: LineEdit = %ServerNameEdit
 @onready var max_players_spin: SpinBox = %MaxPlayersSpin
@@ -100,6 +101,9 @@ func _ready() -> void:
 	_connect_services()
 	_apply_visual_style()
 	_load_saved_values()
+	var ui_audio := get_node_or_null("/root/UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"register_control_tree", self)
 
 	if _has_active_lobby():
 		_render_lobby_from_manager()
@@ -120,6 +124,8 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if settings_panel.is_open():
+		return
 	if not event.is_action_pressed(&"pause"):
 		return
 	if _page == Page.HOST or _page == Page.FIND:
@@ -132,7 +138,8 @@ func _connect_controls() -> void:
 	host_page_button.pressed.connect(_on_open_host_pressed)
 	find_page_button.pressed.connect(_on_find_pressed)
 	join_ip_button.pressed.connect(_on_join_ip_pressed)
-	graphics_button.pressed.connect(_on_graphics_pressed)
+	settings_button.pressed.connect(_on_settings_pressed)
+	settings_panel.closed.connect(_on_settings_closed)
 	quit_button.pressed.connect(_on_quit_pressed)
 	ip_edit.text_submitted.connect(_on_ip_submitted)
 	player_name_edit.text_submitted.connect(_on_player_name_submitted)
@@ -190,22 +197,18 @@ func _load_saved_values() -> void:
 		_read_int(_save_data, &"player_height_cm", PaintballFamilyProfile.DEFAULT_HEIGHT_CM)
 	))
 	_refresh_portrait_preview()
-	_refresh_graphics_button()
 	_refresh_local_stats()
 
 
-func _refresh_graphics_button() -> void:
+func _on_settings_pressed() -> void:
+	settings_panel.open(settings_button)
+
+
+func _on_settings_closed() -> void:
 	var quality_name := "Balanced"
 	if _settings != null and _settings.has_method(&"get_graphics_quality_name"):
 		quality_name = str(_settings.call(&"get_graphics_quality_name"))
-	graphics_button.text = "GRAPHICS: %s" % quality_name.to_upper()
-
-
-func _on_graphics_pressed() -> void:
-	if _settings != null and _settings.has_method(&"cycle_graphics_quality"):
-		_settings.call(&"cycle_graphics_quality")
-	_refresh_graphics_button()
-	_set_status("Graphics set to %s. The next arena will use this profile." % graphics_button.text.trim_prefix("GRAPHICS: ").capitalize())
+	_set_status("Settings saved. New arenas will use the %s graphics profile." % quality_name)
 
 
 func _refresh_local_stats() -> void:
@@ -268,6 +271,9 @@ func _page_control(page: Page) -> Control:
 func _animate_page(page_control: Control) -> void:
 	if not is_inside_tree() or not is_instance_valid(page_control):
 		return
+	if _settings != null and bool(_settings.get("reduce_motion")):
+		page_control.modulate = Color.WHITE
+		return
 	if _page_tween != null and _page_tween.is_valid():
 		_page_tween.kill()
 	page_control.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -277,6 +283,10 @@ func _animate_page(page_control: Control) -> void:
 
 func _play_entrance_animation() -> void:
 	if not is_instance_valid(safe_margin) or not is_instance_valid(background_art):
+		return
+	if _settings != null and bool(_settings.get("reduce_motion")):
+		safe_margin.modulate = Color.WHITE
+		background_art.modulate = Color.WHITE
 		return
 	safe_margin.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	background_art.modulate = Color(0.72, 0.78, 0.9, 1.0)

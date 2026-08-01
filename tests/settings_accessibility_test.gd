@@ -1,0 +1,168 @@
+extends SceneTree
+
+const SettingsScript := preload("res://autoload/settings_manager.gd")
+const SettingsPanelScene := preload("res://scenes/ui/settings_panel.tscn")
+const PracticeHUDScene := preload("res://scenes/ui/practice_hud.tscn")
+const NetworkHUDScene := preload("res://scenes/ui/network_hud.tscn")
+
+var _failures: int = 0
+var _original_bindings: Dictionary = {}
+
+
+func _initialize() -> void:
+	call_deferred(&"_run")
+
+
+func _run() -> void:
+	print("[Settings] Starting persistence, binding, and accessibility checks")
+	_backup_bindings()
+	var test_path := "user://settings_accessibility_test.cfg"
+	if FileAccess.file_exists(test_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+
+	var manager := SettingsScript.new()
+	manager.settings_path = test_path
+	root.add_child(manager)
+	await process_frame
+	manager.reset_to_defaults()
+
+	_check(PaintballGraphicsProfile.quality_order().size() == 4, "Graphics ladder exposes four explicit profiles")
+	_check(PaintballGraphicsProfile.quality_name(PaintballGraphicsProfile.VERY_LOW) == "Very Low", "Very Low profile has a family-facing name")
+	_check(manager.get_rebindable_actions().has(&"crouch"), "Crouch is safely rebindable")
+	_check(not manager.get_rebindable_actions().has(&"pause"), "Escape pause remains protected from rebinding")
+
+	var f_key := InputEventKey.new()
+	f_key.physical_keycode = KEY_F
+	var rebind_error := manager.rebind_action(&"reload", f_key)
+	_check(rebind_error.is_empty(), "A free keyboard key can be assigned")
+	var conflict_error := manager.rebind_action(&"jump", f_key)
+	_check(not conflict_error.is_empty(), "Duplicate key bindings are rejected")
+	var escape_key := InputEventKey.new()
+	escape_key.physical_keycode = KEY_ESCAPE
+	_check(not manager.rebind_action(&"jump", escape_key).is_empty(), "Escape remains reserved for pause/back")
+	var v_key := InputEventKey.new()
+	v_key.physical_keycode = KEY_V
+	_check(manager.rebind_action(&"crouch", v_key).is_empty(), "A secondary-default action can be deliberately rebound")
+
+	manager.mouse_sensitivity = 0.0041
+	manager.master_volume = 0.42
+	manager.graphics_quality = PaintballGraphicsProfile.VERY_LOW
+	manager.toggle_crouch = true
+	manager.reduce_motion = true
+	manager.high_contrast_hud = true
+	manager.larger_hud_text = true
+	manager.crosshair_scale = 1.35
+	_check(manager.save_settings() == OK, "Settings and bindings save successfully")
+	manager.queue_free()
+	await process_frame
+
+	var restored := SettingsScript.new()
+	restored.settings_path = test_path
+	root.add_child(restored)
+	await process_frame
+	_check(is_equal_approx(restored.mouse_sensitivity, 0.0041), "Mouse sensitivity persists")
+	_check(is_equal_approx(restored.master_volume, 0.42), "Audio volume persists")
+	_check(restored.graphics_quality == PaintballGraphicsProfile.VERY_LOW, "Very Low graphics selection persists without changing legacy IDs")
+	_check(restored.toggle_crouch and restored.reduce_motion, "Comfort controls persist")
+	_check(restored.high_contrast_hud and restored.larger_hud_text, "HUD accessibility options persist")
+	_check(is_equal_approx(restored.crosshair_scale, 1.35), "Crosshair scale persists")
+	_check(restored.get_binding_text(&"reload").contains("F"), "Custom key binding reloads")
+	_check(InputMap.action_get_events(&"crouch").size() == 1, "A deliberate crouch rebind replaces the two default keys")
+	restored.reset_to_defaults()
+	_check(restored.graphics_quality == PaintballGraphicsProfile.BALANCED and not restored.toggle_crouch, "Reset Defaults restores gameplay and graphics preferences")
+	_check(InputMap.action_get_events(&"crouch").size() == 2, "Reset Defaults restores both C and Ctrl crouch bindings")
+	restored.queue_free()
+	await process_frame
+	_restore_bindings()
+	var global_settings := root.get_node("SettingsManager")
+	var previous_toggle := bool(global_settings.get("toggle_crouch"))
+	global_settings.set("toggle_crouch", true)
+	var toggle_player := preload("res://scenes/player/player.tscn").instantiate() as PaintballPlayer
+	root.add_child(toggle_player)
+	await process_frame
+	Input.action_press(&"crouch")
+	await physics_frame
+	Input.action_release(&"crouch")
+	await physics_frame
+	var remained_crouched := toggle_player.is_crouching
+	Input.action_press(&"crouch")
+	await physics_frame
+	Input.action_release(&"crouch")
+	await physics_frame
+	_check(remained_crouched and not toggle_player.is_crouching, "Toggle crouch stays down until the next crouch press")
+	global_settings.set("toggle_crouch", previous_toggle)
+	toggle_player.queue_free()
+	await process_frame
+
+	var panel := SettingsPanelScene.instantiate() as PaintballSettingsPanel
+	root.add_child(panel)
+	await process_frame
+	panel.open()
+	_check(panel.visible and panel.is_open(), "Reusable settings overlay opens")
+	var tab_matches := panel.find_children("*", "TabContainer", true, false)
+	var tabs := tab_matches[0] as TabContainer if not tab_matches.is_empty() else null
+	_check(tabs != null and tabs.get_tab_count() == 3, "Settings overlay contains display/audio, controls, and accessibility tabs")
+	panel.close()
+	_check(not panel.visible, "Settings overlay closes cleanly")
+	panel.queue_free()
+	await process_frame
+
+	var practice_hud := PracticeHUDScene.instantiate() as PracticeHUD
+	root.add_child(practice_hud)
+	await process_frame
+	practice_hud.call(&"_toggle_pause")
+	var practice_panel := practice_hud.get_node("Root/SettingsPanel") as PaintballSettingsPanel
+	practice_panel.open()
+	_check(paused and practice_panel.is_open(), "Offline settings remain open over a paused practice match")
+	practice_panel.close()
+	_check(paused, "Closing offline settings returns to the still-paused practice menu")
+	practice_hud.call(&"_resume_game")
+	practice_hud.queue_free()
+	await process_frame
+
+	var network_hud := NetworkHUDScene.instantiate() as NetworkHUD
+	root.add_child(network_hud)
+	await process_frame
+	network_hud.call(&"_open_local_menu")
+	var network_panel := network_hud.get_node("Root/SettingsPanel") as PaintballSettingsPanel
+	network_panel.open()
+	_check(not paused and network_panel.is_open(), "LAN settings never pause the listen server")
+	network_panel.close()
+	_check(bool(network_hud.get("_menu_open")), "Closing LAN settings returns to the local pause menu")
+	network_hud.call(&"_close_local_menu")
+	network_hud.queue_free()
+	var ui_audio := root.get_node_or_null("UIAudioManager")
+	if ui_audio != null:
+		ui_audio.call(&"stop_for_tests")
+	FriendlyAudio.release_cached_streams_for_tests()
+	await create_timer(0.15).timeout
+	if FileAccess.file_exists(test_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+
+	if _failures == 0:
+		print("[Settings] All settings and accessibility checks passed")
+		quit(0)
+	else:
+		printerr("[Settings] %d check(s) failed" % _failures)
+		quit(1)
+
+
+func _backup_bindings() -> void:
+	for action in InputMap.get_actions():
+		_original_bindings[action] = InputMap.action_get_events(action).duplicate(true)
+
+
+func _restore_bindings() -> void:
+	for action_variant in _original_bindings:
+		var action := StringName(action_variant)
+		InputMap.action_erase_events(action)
+		for event in _original_bindings[action]:
+			InputMap.action_add_event(action, event)
+
+
+func _check(condition: bool, description: String) -> void:
+	if condition:
+		print("  PASS: %s" % description)
+	else:
+		_failures += 1
+		printerr("  FAIL: %s" % description)

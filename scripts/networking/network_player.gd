@@ -12,6 +12,9 @@ const RPC_WARMUP_SECONDS := 0.9
 const INPUT_TIMEOUT_MSEC := 600
 const MIN_INPUT_PACKET_INTERVAL_MSEC := 12
 const MIN_FIRE_REQUEST_INTERVAL_MSEC := 80
+const VISUAL_FLAG_SPRINTING := 1
+const VISUAL_FLAG_AIMING := 2
+const VISUAL_FLAG_RELOADING := 4
 
 var peer_id: int = 1
 var display_name: String = "Player"
@@ -49,9 +52,8 @@ var _snapshot_transform: Transform3D
 var _snapshot_velocity: Vector3 = Vector3.ZERO
 var _snapshot_pitch: float = 0.0
 var _snapshot_crouching: bool = false
+var _snapshot_visual_flags: int = 0
 var _has_snapshot: bool = false
-
-@onready var jersey_mesh: MeshInstance3D = $Avatar/Jersey
 
 
 func _ready() -> void:
@@ -62,10 +64,12 @@ func _ready() -> void:
 	_apply_family_profile_dimensions(true)
 	camera.current = _is_local_player
 	marker.visible = _is_local_player
+	marker.set_process(_is_local_player)
+	# Remote marker audio is replaced by the avatar's positional ActionAudio3D.
+	marker.action_audio.volume_db = -4.0 if _is_local_player else -80.0
 	_configure_avatar()
 	_create_name_label()
 	_create_portrait_badges()
-	_create_third_person_marker()
 	if _is_local_player:
 		add_to_group(&"local_network_player")
 		if DisplayServer.get_name() != "headless":
@@ -87,6 +91,7 @@ func _input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not network_active:
 		velocity = Vector3.ZERO
+		_update_presentation(false, false, false)
 		return
 	_network_age += delta
 	if is_out:
@@ -135,11 +140,26 @@ func _physics_process(delta: float) -> void:
 			_update_connection_warning()
 		else:
 			_interpolate_remote(delta)
+	if multiplayer.is_server():
+		_update_presentation(_server_sprint, _server_aiming, marker.is_reloading)
+	elif _is_local_player:
+		_update_presentation(
+			_local_sprint,
+			_local_aiming,
+			bool(_snapshot_visual_flags & VISUAL_FLAG_RELOADING)
+		)
+	else:
+		_update_presentation(
+			bool(_snapshot_visual_flags & VISUAL_FLAG_SPRINTING),
+			bool(_snapshot_visual_flags & VISUAL_FLAG_AIMING),
+			bool(_snapshot_visual_flags & VISUAL_FLAG_RELOADING)
+		)
 
 
 func set_input_enabled(enabled: bool) -> void:
 	input_enabled = enabled
 	if not enabled:
+		_crouch_toggle_active = false
 		_local_move = Vector2.ZERO
 		_local_sprint = false
 		_local_aiming = false
@@ -157,6 +177,7 @@ func set_competitive_state(out: bool, protected: bool, enabled: bool = true) -> 
 	spawn_protected = protected and not out
 	competition_enabled = enabled
 	if out or not enabled:
+		_crouch_toggle_active = false
 		_local_move = Vector2.ZERO
 		_local_sprint = false
 		_local_aiming = false
@@ -169,7 +190,7 @@ func set_competitive_state(out: bool, protected: bool, enabled: bool = true) -> 
 		velocity = Vector3.ZERO
 	collision_layer = 0 if out else 2
 	collision_mask = 0 if out else 5
-	avatar.visible = not out
+	avatar.set_out(out)
 	marker.visible = _is_local_player and not out and enabled
 
 
@@ -181,6 +202,7 @@ func apply_authoritative_respawn(new_transform: Transform3D, protected: bool) ->
 	_snapshot_velocity = Vector3.ZERO
 	_has_snapshot = true
 	_snapshot_crouching = false
+	_crouch_toggle_active = false
 	_local_crouching = false
 	_server_crouching = false
 	is_crouching = false
@@ -221,7 +243,7 @@ func _collect_local_input() -> void:
 		_local_crouching = false
 		return
 	_local_move = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_backward").limit_length(1.0)
-	_local_crouching = Input.is_action_pressed(&"crouch")
+	_local_crouching = _wants_crouch()
 	_local_sprint = Input.is_action_pressed(&"sprint") and _local_move.y < 0.0 and not _local_crouching
 	_local_aiming = Input.is_action_pressed(&"aim")
 
@@ -321,12 +343,14 @@ func _receive_snapshot(
 		authoritative_velocity: Vector3,
 		authoritative_pitch: float,
 		authoritative_crouching: bool,
+		visual_flags: int,
 		_acknowledged_sequence: int
 	) -> void:
 	_snapshot_transform = authoritative_transform
 	_snapshot_velocity = authoritative_velocity
 	_snapshot_pitch = authoritative_pitch
 	_snapshot_crouching = authoritative_crouching
+	_snapshot_visual_flags = visual_flags & 7
 	_has_snapshot = true
 	_last_snapshot_msec = Time.get_ticks_msec()
 
@@ -406,6 +430,13 @@ func _send_snapshot_to_admitted_peers() -> void:
 	if network == null or not network.has_method(&"get_admitted_remote_peer_ids"):
 		return
 	var recipients: Array = network.call(&"get_admitted_remote_peer_ids") as Array
+	var visual_flags := 0
+	if _server_sprint:
+		visual_flags |= VISUAL_FLAG_SPRINTING
+	if _server_aiming:
+		visual_flags |= VISUAL_FLAG_AIMING
+	if marker.is_reloading:
+		visual_flags |= VISUAL_FLAG_RELOADING
 	for recipient_variant in recipients:
 		var recipient_id := int(recipient_variant)
 		_receive_snapshot.rpc_id(
@@ -414,20 +445,13 @@ func _send_snapshot_to_admitted_peers() -> void:
 			velocity,
 			head.rotation.x,
 			is_crouching,
+			visual_flags,
 			_last_received_sequence
 		)
 
 
 func _configure_avatar() -> void:
-	var jersey_material := jersey_mesh.get_active_material(0)
-	if jersey_material != null:
-		jersey_material = jersey_material.duplicate() as Material
-		if jersey_material is StandardMaterial3D:
-			(jersey_material as StandardMaterial3D).albedo_color = player_color
-		jersey_mesh.material_override = jersey_material
-	for child in avatar.get_children():
-		if child is GeometryInstance3D:
-			(child as GeometryInstance3D).layers = 2 if _is_local_player else 1
+	_initialize_presentation(player_color, peer_id, _is_local_player)
 
 
 func _create_name_label() -> void:
@@ -443,6 +467,7 @@ func _create_name_label() -> void:
 	label.modulate = player_color.lightened(0.28)
 	label.visible = not _is_local_player
 	avatar.add_child(label)
+	avatar.register_identity_node(label)
 
 
 func _create_portrait_badges() -> void:
@@ -460,40 +485,4 @@ func _create_portrait_badges() -> void:
 	portrait.layers = render_layer
 	portrait.visible = not _is_local_player
 	avatar.add_child(portrait)
-	_create_jersey_portrait("FrontPortraitBadge", texture, Vector3(0.0, 1.02, -0.305), PI, render_layer)
-	_create_jersey_portrait("BackPortraitBadge", texture, Vector3(0.0, 1.02, 0.305), 0.0, render_layer)
-
-
-func _create_jersey_portrait(
-		badge_name: String,
-		texture: Texture2D,
-		badge_position: Vector3,
-		yaw: float,
-		render_layer: int
-	) -> void:
-	var badge := Sprite3D.new()
-	badge.name = badge_name
-	badge.texture = texture
-	badge.position = badge_position
-	badge.rotation.y = yaw
-	badge.pixel_size = 0.0032
-	badge.layers = render_layer
-	badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	avatar.add_child(badge)
-
-
-func _create_third_person_marker() -> void:
-	var marker_model := MeshInstance3D.new()
-	marker_model.name = "RecreationalMarker"
-	marker_model.position = Vector3(0.38, 1.03, -0.14)
-	marker_model.rotation = Vector3(-0.15, 0.0, 0.0)
-	marker_model.layers = 2 if _is_local_player else 1
-	marker_model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.14, 0.48)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("26374f")
-	material.roughness = 0.8
-	box.material = material
-	marker_model.mesh = box
-	avatar.add_child(marker_model)
+	avatar.register_identity_node(portrait)

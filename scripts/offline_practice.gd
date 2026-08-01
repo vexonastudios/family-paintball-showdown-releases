@@ -51,7 +51,6 @@ func _on_paintball_impact(
 		shooter: CollisionObject3D
 	) -> void:
 	splat_pool.place_splat(world_position, normal, paint_color)
-	hud.play_splat_sound()
 	var valid_tag := false
 	if collider != null and collider.has_method(&"receive_paintball_hit"):
 		valid_tag = bool(collider.call(&"receive_paintball_hit", world_position, normal, paint_color, shooter))

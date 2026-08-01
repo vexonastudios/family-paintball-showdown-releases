@@ -61,10 +61,14 @@ func _run() -> void:
 		_check(match_scene.authority_projectiles.get_active_count() == 1, "The accepted shot uses the authority-only pool")
 		match_scene.local_player.marker.action_audio.stop()
 		match_scene.local_player.marker.action_audio.stream = null
-		# The generated placeholder sound is cached statically for normal gameplay.
-		# Release that test-only cache and give the dummy audio driver one update so
-		# headless validation exits without reporting an AudioStreamWAV orphan.
-		FriendlyAudio._paint_pop_stream = null
+		match_scene.local_player.avatar.stop_audio_for_tests()
+		match_scene.splat_pool.stop_audio_for_tests()
+		var ui_audio := root.get_node_or_null("UIAudioManager")
+		if ui_audio != null:
+			ui_audio.call(&"stop_for_tests")
+		# Release presentation caches and give the dummy audio driver one update so
+		# headless validation exits without reporting a playback orphan.
+		FriendlyAudio.release_cached_streams_for_tests()
 		await create_timer(0.15).timeout
 
 	network.call(&"leave_session", false, "Smoke test complete")

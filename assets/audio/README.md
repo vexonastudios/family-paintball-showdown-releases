@@ -1,7 +1,9 @@
-# Phase 1 audio
+# Audio assets
 
-Phase 1 uses short, original procedural tones generated at runtime by
-`scripts/effects/friendly_audio.gd`. This keeps the prototype self-contained and
-avoids realistic firearm sounds. Finished royalty-free or original recordings can
-later replace those streams without changing the gameplay interfaces.
+The shipping sound effects are a deliberately small curated set under
+`kenney/final/`. They are short mono Ogg Vorbis files selected for a soft,
+family-friendly paintball tone and a low memory/streaming footprint.
 
+See `kenney/LICENSES.md` for the source packs, exact source-to-shipping mapping,
+processing notes, and license links. No attribution is required by CC0, but the
+record is retained so every binary in this directory remains auditable.

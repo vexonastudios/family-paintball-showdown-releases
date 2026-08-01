@@ -7,7 +7,9 @@ Phase 2 project, F5 opens the LAN menu and **Offline Practice** starts this
 first-person practice session with movement, mouse look, aiming,
 sprinting, jumping, semi-automatic paintball launching, mild projectile drop,
 target tags, temporary splats, ammo, refill, HUD, scorecard, pause, restart, and
-original procedural placeholder audio.
+original procedural placeholder audio. Phase 4C later replaced the normal
+runtime path with the curated CC0 set documented in `docs/PHASE_4.md`; the
+procedural generator remains only as a missing-asset fallback.
 
 Validated engine: **Godot 4.6.3 stable**, Windows x86_64, Compatibility renderer.
 The supported target is Godot 4.4 through the current Godot 4.x line.
@@ -33,7 +35,7 @@ pseudocode files or missing scene-generation steps.
 - `assets/textures/paint_splat.svg` — original 64×64 alpha splat shape.
 - `assets/textures/paint_splat.svg.import` — Godot-generated texture import
   metadata.
-- `assets/audio/README.md` — explains procedural placeholder audio.
+- `assets/audio/README.md` — records the current curated audio layout and license trail.
 - `assets/models/README.md` — explains primitive placeholder models.
 
 ### Autoload
@@ -68,7 +70,7 @@ pseudocode files or missing scene-generation steps.
 - `scripts/gameplay/paint_target.gd` — tag reaction and target reset.
 - `scripts/effects/paint_splat.gd` — orientation, lifetime, fade, reuse.
 - `scripts/effects/splat_pool.gd` — fixed 96-splat pool and oldest-first recycling.
-- `scripts/effects/friendly_audio.gd` — original runtime tone synthesis.
+- `scripts/effects/friendly_audio.gd` — curated sound loader, variation cycle, and safe fallback synthesis.
 - `scripts/ui/practice_hud.gd` — HUD presentation, pause, scorecard, UI signals.
 
 Godot generated these stable UID files, which preserve references across renames:

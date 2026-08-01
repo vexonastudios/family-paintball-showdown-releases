@@ -48,10 +48,28 @@ if ($LASTEXITCODE -ne 0) {
     throw "Family gameplay test failed with exit code $LASTEXITCODE."
 }
 
+Write-Host "Validating animated characters and first-person game feel..."
+& $GodotPath --headless --path $projectPath --script res://tests/character_presentation_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Character presentation test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating settings persistence, safe rebinding, and accessibility..."
+& $GodotPath --headless --path $projectPath --script res://tests/settings_accessibility_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Settings and accessibility test failed with exit code $LASTEXITCODE."
+}
+
+Write-Host "Validating curated CC0 audio, fixed impact pooling, and UI cues..."
+& $GodotPath --headless --path $projectPath --script res://tests/audio_presentation_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Final presentation-audio test failed with exit code $LASTEXITCODE."
+}
+
 Write-Host "Booting the configured main scene..."
 & $GodotPath --headless --path $projectPath --quit-after 120
 if ($LASTEXITCODE -ne 0) {
     throw "Main scene boot smoke test failed with exit code $LASTEXITCODE."
 }
 
-Write-Host "All Phase 1 automated checks passed."
+Write-Host "All Phase 1 and content-presentation automated checks passed."
