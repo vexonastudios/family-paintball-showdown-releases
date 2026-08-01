@@ -1,0 +1,136 @@
+extends SceneTree
+## Deterministic updater checks. Network requests and process replacement are
+## deliberately not performed; the release contract and safety boundaries are
+## validated with representative GitHub payloads and the real menu scene.
+
+const UPDATE_MANAGER_SCRIPT: Script = preload("res://autoload/update_manager.gd")
+const MENU_SCENE: PackedScene = preload("res://scenes/menus/network_menu.tscn")
+
+var _failures: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred(&"_run")
+
+
+func _run() -> void:
+	print("[Updates] Starting packaged updater and release-pipeline checks")
+	_check_version_ordering()
+	_check_release_contract()
+	_check_install_safety_contract()
+	await _check_menu_presentation()
+	_check_release_pipeline()
+	if _failures.is_empty():
+		print("[Updates] Automatic update and tagged-release checks passed")
+		quit(0)
+	else:
+		for failure in _failures:
+			push_error(failure)
+		quit(1)
+
+
+func _check_version_ordering() -> void:
+	_check(UPDATE_MANAGER_SCRIPT.normalize_version("v0.7.1") == "0.7.1", "Release tags normalize without their v prefix")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.0-dev"), "A newer patch release updates the previous development build")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.0", "0.7.9"), "A newer minor version is detected")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("1.0.0", "0.99.99"), "A newer major version is detected")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1-rc1"), "A stable build supersedes its prerelease")
+	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1"), "The current release never updates itself")
+	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.0", "0.7.1"), "Older releases are rejected")
+	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("not-a-version", "0.7.1"), "Malformed release versions are rejected")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.2", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
+
+
+func _check_release_contract() -> void:
+	var digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	_check(UPDATE_MANAGER_SCRIPT.parse_sha256("%s  PaintballPartyLAN.exe\n" % digest) == digest, "EXE checksum files use the standard SHA-256 format")
+	_check(UPDATE_MANAGER_SCRIPT.parse_sha256("unsafe") == "", "Malformed update checksums are rejected")
+	var release_download_root := "https://github.com/vexonastudios/fps-multi-paintball/releases/download/v0.7.1/"
+	var payload := {
+		"draft": false,
+		"prerelease": false,
+		"tag_name": "v0.7.1",
+		"html_url": "https://github.com/vexonastudios/fps-multi-paintball/releases/tag/v0.7.1",
+		"assets": [
+			{"name": "PaintballPartyLAN.exe", "browser_download_url": release_download_root + "PaintballPartyLAN.exe"},
+			{"name": "PaintballPartyLAN.exe.sha256", "browser_download_url": release_download_root + "PaintballPartyLAN.exe.sha256"},
+		],
+	}
+	var manifest: Dictionary = UPDATE_MANAGER_SCRIPT.release_manifest(payload)
+	_check(manifest.get("version", "") == "0.7.1", "A normal GitHub release resolves to an update manifest")
+	_check(str(manifest.get("executable_url", "")).ends_with("PaintballPartyLAN.exe"), "The updater selects the standalone Windows EXE")
+	_check(str(manifest.get("checksum_url", "")).ends_with("PaintballPartyLAN.exe.sha256"), "The updater requires a separate EXE checksum")
+	var unsafe_payload := payload.duplicate(true)
+	unsafe_payload["assets"][0]["browser_download_url"] = "https://example.com/PaintballPartyLAN.exe"
+	_check(UPDATE_MANAGER_SCRIPT.release_manifest(unsafe_payload).is_empty(), "Update binaries from untrusted hosts are rejected")
+	var prerelease_payload := payload.duplicate(true)
+	prerelease_payload["prerelease"] = true
+	_check(UPDATE_MANAGER_SCRIPT.release_manifest(prerelease_payload).is_empty(), "Prereleases never enter the normal automatic-update channel")
+	var updater := root.get_node_or_null("UpdateManager")
+	if updater != null:
+		var older_payload := {
+			"draft": false,
+			"prerelease": false,
+			"tag_name": "v0.7.0-dev",
+			"assets": [],
+		}
+		updater.call(&"_on_release_check_completed", HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(older_payload).to_utf8_buffer())
+		_check(str(updater.get("state")) == "up_to_date", "An older legacy release without updater assets is ignored cleanly")
+
+
+func _check_install_safety_contract() -> void:
+	var updater := root.get_node_or_null("UpdateManager")
+	_check(updater != null, "UpdateManager is registered as a startup service")
+	if updater == null:
+		return
+	_check(str(updater.get("current_version")) == str(ProjectSettings.get_setting("application/config/version")), "Updater and packaged application read the same version")
+	_check(not bool(updater.call(&"is_supported_runtime")), "Source and test runs never attempt to replace the editor executable")
+	var helper_script := str(UPDATE_MANAGER_SCRIPT.get("HELPER_SCRIPT"))
+	_check(helper_script.contains("Get-FileHash") and helper_script.contains("SHA256"), "Windows helper verifies the staged EXE again before replacement")
+	_check(helper_script.contains("previous.exe") and helper_script.contains("Move-Item"), "Windows helper preserves and restores the previous executable")
+	_check(helper_script.contains("Start-Process") and helper_script.contains("HasExited"), "Windows helper validates the restarted game before accepting the update")
+
+
+func _check_menu_presentation() -> void:
+	var updater := root.get_node_or_null("UpdateManager")
+	if updater == null:
+		return
+	var menu := MENU_SCENE.instantiate()
+	root.add_child(menu)
+	await process_frame
+	var update_panel := menu.get_node("%UpdatePanel") as PanelContainer
+	_check(not update_panel.visible, "Routine and offline update states do not obstruct the LAN menu")
+	updater.set("available_version", "0.7.2")
+	updater.call(&"_set_state", "downloading", "Downloading Paintball Party LAN 0.7.2...")
+	await process_frame
+	_check(update_panel.visible, "A background update uses a compact dedicated menu card")
+	_check((menu.get_node("%UpdateProgressBar") as ProgressBar).visible, "The update card communicates download progress")
+	updater.call(&"_set_state", "ready", "Paintball Party LAN 0.7.2 is ready. Restart once to install it.")
+	await process_frame
+	_check((menu.get_node("%UpdateActionButton") as Button).text == "RESTART & UPDATE", "A verified update offers one clear restart action")
+	_check((menu.get_node("%QuitButton") as Button).text == "EXIT & UPDATE", "Normal exit can finish an already verified update")
+	menu.call(&"_on_update_later_pressed")
+	_check(not update_panel.visible and (menu.get_node("%QuitButton") as Button).text == "EXIT GAME", "Later keeps the current build playable without forcing an update")
+	updater.call(&"_set_state", "offline", "Update check unavailable. You can keep playing offline.")
+	await process_frame
+	_check(not update_panel.visible, "An offline update check never blocks local or LAN play")
+	menu.queue_free()
+	await process_frame
+
+
+func _check_release_pipeline() -> void:
+	var package_script := FileAccess.get_file_as_string("res://tools/package_windows_release.ps1")
+	_check(package_script.contains("executableChecksumPath") and package_script.contains("executableHash"), "Packaging creates the EXE checksum required by clients")
+	var workflow := FileAccess.get_file_as_string("res://.github/workflows/windows-release.yml")
+	_check(workflow.contains("tags:") and workflow.contains("v*"), "Version tags automatically start the Windows release pipeline")
+	_check(workflow.contains("run_phase1_tests.ps1") and workflow.contains("run_phase2_tests.ps1") and workflow.contains("run_phase3_tests.ps1"), "A release must pass all three canonical test phases")
+	_check(workflow.contains("exeChecksum") and workflow.contains("Checksum mismatch"), "CI validates updater assets before publishing")
+	_check(workflow.contains("gh release create") and workflow.contains("--prerelease=false") and workflow.contains("--latest"), "CI publishes a normal latest release rather than a prerelease")
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("  PASS: %s" % message)
+	else:
+		_failures.append(message)
+		print("  FAIL: %s" % message)

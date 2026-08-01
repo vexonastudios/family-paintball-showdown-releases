@@ -84,6 +84,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "Pickup gameplay test failed with exit code $LASTEXITCODE."
 }
 
+Write-Host "Validating packaged auto-updates and tagged Windows releases..."
+& $GodotPath --headless --path $projectPath --script res://tests/update_manager_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Automatic update test failed with exit code $LASTEXITCODE."
+}
+
 Write-Host "Validating server-owned Color Control objectives and presentation..."
 & $GodotPath --headless --path $projectPath --script res://tests/phase6_color_control_test.gd -- --profile=phase6-color-control
 if ($LASTEXITCODE -ne 0) {

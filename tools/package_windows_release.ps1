@@ -30,6 +30,7 @@ if ([string]::IsNullOrWhiteSpace($OutputRoot)) { $OutputRoot = Join-Path $projec
 $OutputRoot = [System.IO.Path]::GetFullPath($OutputRoot)
 $releaseDirectory = Join-Path $OutputRoot "PaintballPartyLAN-$safeVersion-windows-x86_64"
 $executablePath = Join-Path $releaseDirectory "PaintballPartyLAN.exe"
+$executableChecksumPath = "$executablePath.sha256"
 $zipPath = "$releaseDirectory.zip"
 $checksumPath = "$zipPath.sha256"
 New-Item -ItemType Directory -Force -Path $releaseDirectory | Out-Null
@@ -44,6 +45,8 @@ Write-Host "Exporting Paintball Party LAN $version..."
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $executablePath)) {
     throw "Windows export failed. Install matching templates via Editor > Manage Export Templates, then retry."
 }
+$executableHash = (Get-FileHash -LiteralPath $executablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath $executableChecksumPath -Value "$executableHash  $([System.IO.Path]::GetFileName($executablePath))" -Encoding ASCII
 
 $releaseNotes = @"
 Paintball Party LAN $version
@@ -52,6 +55,9 @@ Paintball Party LAN $version
 2. Run PaintballPartyLAN.exe.
 3. Allow the game on Private networks when Windows Firewall asks.
 4. Use this same ZIP on every PC. No internet account or installer is required.
+
+After this updater-enabled build is installed once, future releases are checked
+and downloaded automatically. Internet is optional and is never required for LAN play.
 
 LAN gameplay: UDP 27840
 LAN discovery: UDP 27841
@@ -63,5 +69,5 @@ Compress-Archive -LiteralPath $releaseDirectory -DestinationPath $zipPath -Compr
 $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -LiteralPath $checksumPath -Value "$hash  $([System.IO.Path]::GetFileName($zipPath))" -Encoding ASCII
 Write-Host "Release package: $zipPath"
+Write-Host "EXE SHA-256: $executableHash"
 Write-Host "SHA-256: $hash"
-

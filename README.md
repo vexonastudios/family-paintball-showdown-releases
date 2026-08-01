@@ -6,9 +6,12 @@ offline practice yard, Phase 2 home-LAN connection flow, Phase 3 competitive
 Team Paintball and Free-for-All, and Phase 6 Color Control for up to 12 total
 players, including the adult's listen-server PC.
 
-It needs no internet connection, account, subscription, relay, analytics, Steam,
-Epic, or third-party multiplayer service. It contains colorful paint feedback
-instead of blood or injuries and uses wording such as **Tagged** and **Out**.
+It needs no internet connection to play, account, subscription, relay,
+analytics, Steam, Epic, or third-party multiplayer service. Packaged Windows
+builds use internet access only to check GitHub for optional verified updates;
+an unavailable update service never blocks LAN or offline play. It contains
+colorful paint feedback instead of blood or injuries and uses wording such as
+**Tagged** and **Out**.
 
 > Current scope: LAN hosting, automatic discovery, manual-IP joining, the lobby,
 > synchronized players, server-controlled paintballs, Team Paintball,
@@ -395,9 +398,18 @@ then run:
 ```
 
 The command runs the local/content suite, exports one portable executable with
-its PCK embedded, adds `START_HERE.txt`, and creates a versioned ZIP plus a
-SHA-256 checksum under `builds/`. Use `-SkipTests` only when the same revision
-has already passed. Supply a custom editor with `-GodotPath` when needed.
+its PCK embedded, adds `START_HERE.txt`, and creates a versioned ZIP plus
+separate EXE and ZIP SHA-256 checksums under `builds/`. Use `-SkipTests` only
+when the same revision has already passed. Supply a custom editor with
+`-GodotPath` when needed.
+
+The first updater-enabled build must be downloaded normally. After that, the
+packaged game checks the repository's latest normal release at startup,
+downloads the new EXE silently, verifies its separate checksum, and offers a
+safe one-click restart. The previous EXE is retained for rollback. Pushing a
+matching version tag such as `v0.7.1` runs all three test phases, builds the
+Windows package, validates both checksums, and publishes it as the normal latest
+GitHub release through `.github/workflows/windows-release.yml`.
 
 For a manual editor export instead:
 

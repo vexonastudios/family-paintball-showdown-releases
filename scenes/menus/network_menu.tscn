@@ -90,7 +90,7 @@ text = "LAN EDITION   /   COLORFUL COMPETITION AT HOME"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6353, 0.9176, 0.7765, 1)
 theme_override_font_sizes/font_size = 14
-text = "PRIVATE LAN\nNO ACCOUNT  /  NO INTERNET"
+text = "PRIVATE LAN\nNO ACCOUNT  /  INTERNET OPTIONAL"
 horizontal_alignment = 2
 vertical_alignment = 1
 
@@ -405,6 +405,81 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(110, 38)
 layout_mode = 2
 text = "EXIT GAME"
+
+[node name="UpdatePanel" type="PanelContainer" parent="SafeMargin/Layout/Pages/MainPage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -500.0
+offset_bottom = 190.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Eyebrow" type="Label" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3882, 0.8784, 0.6392, 1)
+theme_override_font_sizes/font_size = 12
+text = "VERIFIED GAME UPDATE  /  PLAY REMAINS AVAILABLE OFFLINE"
+
+[node name="UpdateHeadingLabel" type="Label" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9529, 0.9725, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "AUTOMATIC UPDATE IN PROGRESS"
+
+[node name="UpdateDetailLabel" type="Label" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7412, 0.8353, 0.9176, 1)
+theme_override_font_sizes/font_size = 13
+text = "Downloading the latest Paintball Party LAN release..."
+autowrap_mode = 2
+
+[node name="UpdateProgressBar" type="ProgressBar" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 9)
+layout_mode = 2
+show_percentage = false
+
+[node name="Actions" type="HBoxContainer" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UpdateActionButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 38)
+layout_mode = 2
+text = "RESTART & UPDATE"
+
+[node name="UpdateReleaseButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(125, 38)
+layout_mode = 2
+text = "VIEW NOTES"
+
+[node name="ActionSpacer" type="Control" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="UpdateLaterButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/UpdatePanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 38)
+layout_mode = 2
+text = "LATER"
 
 [node name="HostPage" type="Control" parent="SafeMargin/Layout/Pages"]
 unique_name_in_owner = true

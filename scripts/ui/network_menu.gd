@@ -59,6 +59,13 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var connection_diagnostics_label: Label = %ConnectionDiagnosticsLabel
 @onready var copy_address_button: Button = %CopyAddressButton
 @onready var close_connection_help_button: Button = %CloseConnectionHelpButton
+@onready var update_panel: PanelContainer = %UpdatePanel
+@onready var update_heading_label: Label = %UpdateHeadingLabel
+@onready var update_detail_label: Label = %UpdateDetailLabel
+@onready var update_progress_bar: ProgressBar = %UpdateProgressBar
+@onready var update_action_button: Button = %UpdateActionButton
+@onready var update_release_button: Button = %UpdateReleaseButton
+@onready var update_later_button: Button = %UpdateLaterButton
 
 @onready var server_name_edit: LineEdit = %ServerNameEdit
 @onready var max_players_spin: SpinBox = %MaxPlayersSpin
@@ -96,12 +103,14 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 var _network: Node = null
 var _save_data: Node = null
 var _settings: Node = null
+var _update_manager: Node = null
 var _page: Page = Page.MAIN
 var _lan_servers: Array = []
 var _busy: bool = false
 var _selected_lobby_peer_id: int = 0
 var _local_ready: bool = false
 var _page_tween: Tween = null
+var _update_dismissed: bool = false
 
 
 func _ready() -> void:
@@ -109,6 +118,7 @@ func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
 	_save_data = get_node_or_null("/root/SaveDataManager")
 	_settings = get_node_or_null("/root/SettingsManager")
+	_update_manager = get_node_or_null("/root/UpdateManager")
 	_connect_controls()
 	_connect_services()
 	_apply_visual_style()
@@ -127,7 +137,19 @@ func _ready() -> void:
 			_set_status("Ready for a home LAN game - no internet or account needed.")
 		else:
 			_set_status(remembered_error, true)
+	_refresh_update_ui()
 	call_deferred(&"_play_entrance_animation")
+
+
+func _process(_delta: float) -> void:
+	if _update_manager == null or not update_panel.visible:
+		return
+	if str(_update_manager.get("state")) != "downloading":
+		return
+	var progress := float(_update_manager.call(&"get_download_progress"))
+	update_progress_bar.indeterminate = progress < 0.0
+	if progress >= 0.0:
+		update_progress_bar.value = progress * 100.0
 
 
 func _exit_tree() -> void:
@@ -164,6 +186,9 @@ func _connect_controls() -> void:
 	close_connection_help_button.pressed.connect(_close_connection_help)
 	settings_panel.closed.connect(_on_settings_closed)
 	quit_button.pressed.connect(_on_quit_pressed)
+	update_action_button.pressed.connect(_on_update_action_pressed)
+	update_release_button.pressed.connect(_on_update_release_pressed)
+	update_later_button.pressed.connect(_on_update_later_pressed)
 	ip_edit.text_submitted.connect(_on_ip_submitted)
 	player_name_edit.text_submitted.connect(_on_player_name_submitted)
 	player_name_edit.focus_exited.connect(_persist_player_name)
@@ -203,6 +228,7 @@ func _connect_services() -> void:
 	_connect_optional_signal(_network, &"lan_servers_updated", &"_on_lan_servers_updated")
 	_connect_optional_signal(_network, &"lan_search_error", &"_on_lan_search_error")
 	_connect_optional_signal(_save_data, &"save_failed", &"_on_save_failed")
+	_connect_optional_signal(_update_manager, &"state_changed", &"_on_update_state_changed")
 
 
 func _connect_optional_signal(source: Object, signal_name: StringName, method_name: StringName) -> void:
@@ -317,6 +343,7 @@ func _show_page(page: Page) -> void:
 		_network.call(&"stop_lan_search")
 	if page == Page.MAIN:
 		_set_busy(false)
+		_refresh_update_ui()
 		call_deferred(&"_focus_main_page")
 	elif page == Page.HOST:
 		call_deferred(&"_focus_host_page")
@@ -536,7 +563,76 @@ func _is_supported_ipv4(address: String) -> bool:
 
 func _on_quit_pressed() -> void:
 	_persist_player_name()
+	if not _update_dismissed and _update_manager != null \
+			and str(_update_manager.get("state")) == "ready":
+		if bool(_update_manager.call(&"apply_ready_update")):
+			return
 	get_tree().quit()
+
+
+func _on_update_action_pressed() -> void:
+	if _update_manager == null:
+		return
+	var update_state := str(_update_manager.get("state"))
+	if update_state == "ready":
+		_update_manager.call(&"apply_ready_update")
+	else:
+		_update_dismissed = false
+		_update_manager.call(&"check_for_updates", true)
+
+
+func _on_update_release_pressed() -> void:
+	if _update_manager != null:
+		_update_manager.call(&"open_release_page")
+
+
+func _on_update_later_pressed() -> void:
+	_update_dismissed = true
+	update_panel.visible = false
+	quit_button.text = "EXIT GAME"
+	quit_button.tooltip_text = "Close Paintball Party LAN without installing the ready update."
+
+
+func _on_update_state_changed(update_state: String, _message: String) -> void:
+	if update_state in ["ready", "error"]:
+		_update_dismissed = false
+	_refresh_update_ui()
+
+
+func _refresh_update_ui() -> void:
+	if _update_manager == null:
+		update_panel.visible = false
+		return
+	var update_state := str(_update_manager.get("state"))
+	var message := str(_update_manager.get("status_message"))
+	var next_version := str(_update_manager.get("available_version"))
+	var should_show := update_state in ["downloading", "ready", "error"] and not _update_dismissed
+	update_panel.visible = should_show
+	quit_button.text = "EXIT & UPDATE" if update_state == "ready" and not _update_dismissed else "EXIT GAME"
+	quit_button.tooltip_text = (
+		"Install the verified update, then restart automatically."
+		if update_state == "ready" and not _update_dismissed
+		else "Close Paintball Party LAN."
+	)
+	if not should_show:
+		return
+	update_detail_label.text = message
+	update_progress_bar.visible = update_state == "downloading"
+	update_progress_bar.indeterminate = update_state == "downloading"
+	update_action_button.visible = update_state != "downloading"
+	update_release_button.visible = update_state in ["ready", "error"]
+	update_later_button.text = "HIDE" if update_state == "downloading" else "LATER"
+	match update_state:
+		"downloading":
+			update_heading_label.text = "AUTOMATIC UPDATE IN PROGRESS"
+		"ready":
+			update_heading_label.text = "VERSION %s IS READY" % next_version.to_upper()
+			update_action_button.text = "RESTART & UPDATE"
+			update_release_button.text = "VIEW NOTES"
+		"error":
+			update_heading_label.text = "AUTOMATIC UPDATE PAUSED"
+			update_action_button.text = "TRY AGAIN"
+			update_release_button.text = "VIEW DOWNLOADS"
 
 
 func _on_player_name_submitted(_submitted_text: String) -> void:

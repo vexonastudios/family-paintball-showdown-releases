@@ -24,8 +24,10 @@ static func apply_network_menu(root: Control) -> void:
 	root.theme = menu_theme
 	var profile_panel := root.get_node("%ProfilePanel") as PanelContainer
 	var status_panel := root.get_node("%StatusPanel") as PanelContainer
+	var update_panel := root.get_node("%UpdatePanel") as PanelContainer
 	profile_panel.add_theme_stylebox_override(&"panel", make_panel_style(Color("091522dc"), Color("4fcaff88"), 12))
 	status_panel.add_theme_stylebox_override(&"panel", make_panel_style(COLOR_PANEL_DARK, Color("7998b84d"), 10))
+	update_panel.add_theme_stylebox_override(&"panel", make_panel_style(Color("091522f5"), Color("66e0a399"), 14))
 	(root.get_node("%MainCard") as PanelContainer).add_theme_stylebox_override(
 		&"panel", make_panel_style(Color("081321ed"), Color("58799b80"), 18)
 	)
@@ -56,6 +58,9 @@ static func apply_network_menu(root: Control) -> void:
 	style_button(root.get_node("%CopyAddressButton") as Button, COLOR_BLUE, true, true)
 	style_button(root.get_node("%CloseConnectionHelpButton") as Button, Color("7890a8"), false, false)
 	style_button(root.get_node("%QuitButton") as Button, Color("7890a8"), false, false)
+	style_compact_button(root.get_node("%UpdateActionButton") as Button, COLOR_GREEN)
+	style_compact_button(root.get_node("%UpdateReleaseButton") as Button, COLOR_BLUE)
+	style_compact_button(root.get_node("%UpdateLaterButton") as Button, Color("7890a8"))
 	style_button(root.get_node("%HostNowButton") as Button, COLOR_GREEN, true, true)
 	style_button(root.get_node("%HostBackButton") as Button, Color("7890a8"), false, false)
 	style_button(root.get_node("%RefreshButton") as Button, COLOR_BLUE, false, false)
