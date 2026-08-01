@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$destination = Join-Path $repoRoot "auditions/elevenlabs"
+$destination = Join-Path $repoRoot "auditions/elevenlabs/revision_2"
 $secureKey = $null
 $keyPointer = [IntPtr]::Zero
 
@@ -33,7 +33,7 @@ function New-FootstepReviewCopy {
 
     $reviewPath = Join-Path $destination ($OptionName + "_review.mp3")
     & ffmpeg -hide_banner -loglevel error -y -i $SourcePath `
-        -af "loudnorm=I=-24:TP=-4:LRA=5" -ar 44100 -b:a 128k $reviewPath
+        -af "loudnorm=I=-27:TP=-9:LRA=4,volume=-7dB" -ar 44100 -b:a 128k $reviewPath
     if ($LASTEXITCODE -ne 0) {
         throw "Audio review processing failed for $OptionName."
     }
@@ -41,39 +41,35 @@ function New-FootstepReviewCopy {
 
 $footstepOptions = @(
     @{
-        Name = "walk_a_balanced_concrete"
+        Name = "walk_a_plain_soft"
         Duration = 4.5
-        Prompt = "Professional Foley: six alternating walking footsteps from lightweight rubber sneakers on clean sealed warehouse concrete. Medium pace, complete soft heel-to-toe contact, tiny natural sole release, consistent close microphone, dry, understated, realistic human weight. No running, boots, stomps, squeaks, scrapes, exaggerated bass, clicks, gear, clothing, voices, ambience or music."
+        Prompt = "Six quiet ordinary sneaker footsteps. A person walks casually on a plain smooth floor at an easy pace. Soft short taps from light rubber soles, evenly spaced, very low volume, neutral and dry. Nothing else. No stomps, heavy heels, bass thumps, squeaks, scrapes, reverb, clothing, equipment, ambience, voices or music."
     },
     @{
-        Name = "walk_b_soft_sports_floor"
+        Name = "walk_b_gentle_trainers"
         Duration = 4.5
-        Prompt = "Professional Foley: six evenly spaced alternating walking steps in cushioned court sneakers on a firm rubberized sports floor. Soft rounded contacts with gentle heel and toe detail, quiet athletic movement, close dry studio recording, warm and natural for repetition. No running, stomps, clicks, squeaks, scrapes, clothing, equipment, echo, voices or music."
+        Prompt = "Six gentle everyday footsteps from soft trainers on a plain neutral floor. Small relaxed walking steps, subtle sole contact, short quiet taps, evenly spaced and deliberately simple. Dry close sound with nothing else. No stomps, heel slams, low thuds, squeaks, scrapes, swishes, room sound, clothing, gear, voices or music."
     },
     @{
-        Name = "walk_c_light_warehouse_grit"
+        Name = "walk_c_barely_there"
         Duration = 4.5
-        Prompt = "Professional Foley: six relaxed alternating sneaker footsteps on smooth painted warehouse concrete with a trace of fine floor grit. Natural full heel-to-toe plants, subtle sole lifts, medium pace, close controlled microphone, tactile but restrained. No running, heavy boots, crunches, stomps, squeals, metal, clothing, gear rattle, echo, voices or music."
+        Prompt = "Six very soft sneaker steps while walking normally on a plain smooth floor. Barely-there cushioned sole taps, light human weight, even timing, minimal detail and very short decay. Quiet neutral dry recording. No running, stomping, hard impacts, clicks, squeaks, scraping, bass, reverb, clothing, equipment, voices or music."
     },
     @{
-        Name = "walk_d_muted_family_fps"
+        Name = "walk_d_simple_game_step"
         Duration = 4.5
-        Prompt = "Premium family sports-game Foley: six alternating walking footsteps from soft modern trainers on a neutral indoor arena floor. Clean rounded transients, complete light foot plants, subtle body, short decay, polished and unobtrusive under gameplay effects, close and dry. No cartoon sound, running, stomps, hard clicks, squeaks, scrapes, clothing, equipment, reverb, voices or music."
+        Prompt = "Six simple quiet walking sounds for a friendly game: soft sneakers making small muted taps on a plain floor, relaxed pace, clean and unobtrusive, short dry sound, no extra texture. No cartoon effect, running, stomps, heel impact, heavy thud, squeak, scrape, clothing, equipment, echo, ambience, voices or music."
     }
 )
 
 $musicOptions = @(
     @{
-        Name = "music_a_warehouse_glow"
-        Prompt = "Thirty-second instrumental background loop for a colorful indoor paintball arena during active gameplay. Low-density modern electronic ambience at about 92 BPM: warm soft synth pulse, muted mallet accents, restrained rounded bass, tiny brushed electronic percussion, airy warehouse glow. Confident, playful and subtly tactical, never tense. Mix stays quiet and spacious so footsteps, marker pops and UI cues remain clear. No vocals, no spoken words, no cinematic hits, no risers, no dramatic melody, no heavy kick, no aggressive bass, no intro flourish, no ending cadence; steady energy and a clean loopable start and end."
+        Name = "music_a_mysterious_color"
+        Prompt = "Three-minute instrumental gameplay background piece for a friendly colorful paintball game. Gently mysterious and curious, never scary: quiet analog synth haze, sparse soft plucked notes, a slow muted pulse near 84 BPM, very restrained bass and tiny brushed electronic percussion. Low-density modern production with abundant silence and space for footsteps, paint impacts and UI cues. The mood suggests hidden routes and playful discovery without tension. No vocals, cinematic hits, risers, drops, loud drums, dominant melody, heroic theme, ominous drones, climax, intro flourish or ending cadence. Maintain subtle even energy and loop-friendly boundaries."
     },
     @{
-        Name = "music_b_color_tactics"
-        Prompt = "Thirty-second instrumental gameplay background loop for a polished family paintball FPS. Light colorful tactical groove near 100 BPM with soft plucked synth, gentle marimba-like notes, warm subdued bass and very restrained crisp percussion. Modern, optimistic and focused with lots of open space; it supports movement without demanding attention. No vocals, no choir, no cinematic trailer sound, no loud drums, no drop, no dominant lead melody, no suspense, no intro or outro; maintain an even low-key texture with loop-friendly boundaries."
-    },
-    @{
-        Name = "music_c_calm_competition"
-        Prompt = "Thirty-second instrumental background loop for friendly competitive paintball gameplay. Calm contemporary sports ambience around 88 BPM: soft glassy pads, a minimal filtered pulse, understated organic clicks and a smooth light bass bed. Clean premium production, gently energetic and welcoming, with ample frequency space for footsteps and paint impacts. No vocals, no lyrics, no heroic theme, no orchestral instruments, no distorted bass, no loud snare, no build, no climax, no fade-out; consistent low intensity and a seamless-feeling loop point."
+        Name = "music_b_hidden_paths"
+        Prompt = "Three-minute instrumental background piece for active gameplay in a polished family paintball FPS. Subtle mystery with a warm safe feeling: airy glassy pads, occasional muted marimba-like notes, soft filtered rhythm around 88 BPM, delicate organic clicks and a smooth nearly subliminal bass bed. Spacious, restrained and gently investigative rather than exciting or dramatic; gameplay sounds must remain the focus. No vocals, choir, orchestra, trailer sound, suspense sting, loud kick or snare, bass drop, lead melody, build, climax, fade-out or final cadence. Keep a consistent quiet texture with loop-friendly start and end."
     }
 )
 
@@ -100,7 +96,11 @@ try {
                 model_id = "eleven_text_to_sound_v2"
             } | ConvertTo-Json -Compress
             $outputPath = Join-Path $destination ($option.Name + ".mp3")
-            Invoke-WebRequest -Method Post -Uri $soundEndpoint -Headers $headers -ContentType "application/json" -Body $request -OutFile $outputPath -TimeoutSec 120 | Out-Null
+            if (-not (Test-Path -LiteralPath $outputPath)) {
+                Invoke-WebRequest -Method Post -Uri $soundEndpoint -Headers $headers -ContentType "application/json" -Body $request -OutFile $outputPath -TimeoutSec 120 | Out-Null
+            } else {
+                Write-Host "  Reusing existing raw response"
+            }
             New-FootstepReviewCopy -SourcePath $outputPath -OptionName $option.Name
         }
     }
@@ -112,12 +112,16 @@ try {
             Write-Host ("[Music {0}/{1}] {2}" -f $number, $musicOptions.Count, $option.Name)
             $request = @{
                 prompt = $option.Prompt
-                music_length_ms = 30000
+                music_length_ms = 180000
                 model_id = "music_v2"
                 force_instrumental = $true
             } | ConvertTo-Json -Compress
             $outputPath = Join-Path $destination ($option.Name + ".mp3")
-            Invoke-WebRequest -Method Post -Uri $musicEndpoint -Headers $headers -ContentType "application/json" -Body $request -OutFile $outputPath -TimeoutSec 240 | Out-Null
+            if (-not (Test-Path -LiteralPath $outputPath)) {
+                Invoke-WebRequest -Method Post -Uri $musicEndpoint -Headers $headers -ContentType "application/json" -Body $request -OutFile $outputPath -TimeoutSec 600 | Out-Null
+            } else {
+                Write-Host "  Reusing existing raw response"
+            }
         }
     }
 
