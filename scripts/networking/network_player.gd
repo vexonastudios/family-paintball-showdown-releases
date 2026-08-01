@@ -61,6 +61,7 @@ var _has_snapshot: bool = false
 
 func _ready() -> void:
 	set_multiplayer_authority(1)
+	add_to_group(&"network_player")
 	_is_local_player = peer_id == multiplayer.get_unique_id()
 	spawn_transform = global_transform
 	_gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity", 18.0))
@@ -111,6 +112,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _is_local_player:
 		_collect_local_input()
+		_apply_controller_look(delta, _local_aiming)
 		_update_local_camera(delta)
 	if multiplayer.is_server():
 		if _is_local_player:

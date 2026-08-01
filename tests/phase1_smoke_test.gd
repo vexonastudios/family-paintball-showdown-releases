@@ -16,7 +16,8 @@ func _run() -> void:
 	_check(int(ProjectSettings.get_setting("display/window/size/viewport_height")) == 720, "Viewport height is 720")
 	var required_actions: Array[StringName] = [
 		&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump",
-		&"sprint", &"fire", &"aim", &"reload", &"pause", &"scoreboard"
+		&"sprint", &"fire", &"aim", &"reload", &"pause", &"scoreboard",
+		&"look_left", &"look_right", &"look_up", &"look_down", &"skip_tutorial"
 	]
 	for action in required_actions:
 		_check(InputMap.has_action(action), "Input action exists: %s" % action)
@@ -45,6 +46,12 @@ func _run() -> void:
 	_check(game.hud != null, "HUD is present")
 	_check(game.hud.tutorial_panel.visible, "Guided training starts with a visible non-blocking prompt")
 	_check(game.hud.tutorial_text.text.contains("STEP 1 OF 7"), "Guided training begins with movement")
+	var settings := root.get_node_or_null("SettingsManager")
+	if settings != null:
+		settings.call(&"_set_controller_active", true)
+		_check(game.hud.tutorial_text.text.contains("L STICK") and game.hud.instruction_text.text.contains("RT"), "Training and HUD prompts switch to controller glyphs")
+		settings.call(&"_set_controller_active", false)
+		_check(game.hud.tutorial_text.text.contains("W A S D") and game.hud.instruction_text.text.contains("LMB"), "Keyboard input restores keyboard-and-mouse prompts")
 	_check(AudioServer.get_bus_index(&"Effects") >= 0, "Dedicated Effects audio bus is available")
 	_check(game.player.marker.action_audio.bus == &"Effects", "Marker audio uses the Effects bus")
 	_check(game.projectile_pool.get_pool_size() == 40, "Projectile pool is fixed at 40")
@@ -97,6 +104,11 @@ func _run() -> void:
 	await physics_frame
 
 	var original_yaw := game.player.rotation.y
+	Input.action_press(&"look_right", 0.8)
+	game.player.call(&"_apply_controller_look", 0.1, false)
+	Input.action_release(&"look_right")
+	_check(not is_equal_approx(game.player.rotation.y, original_yaw), "Right-stick action changes player yaw")
+	original_yaw = game.player.rotation.y
 	game.player.apply_look_delta(Vector2(30.0, 20.0))
 	_check(not is_equal_approx(game.player.rotation.y, original_yaw), "Mouse delta changes player yaw")
 	game.player.apply_look_delta(Vector2(0.0, 100000.0))
@@ -109,6 +121,17 @@ func _run() -> void:
 	game.player.apply_look_delta(Vector2(0.0, -100000.0))
 	game.player.head.rotation.x = 0.0
 	game.player.set("_pitch", 0.0)
+	var assist_fixture := Node3D.new()
+	assist_fixture.name = "VisibleAimAssistFixture"
+	assist_fixture.add_to_group(&"paint_targets")
+	game.add_child(assist_fixture)
+	assist_fixture.global_position = game.player.camera.global_position - game.player.camera.global_basis.z * 3.0 - Vector3.UP * 1.15
+	var assist := game.player.call(&"_find_controller_aim_assist") as Dictionary
+	_check(not assist.is_empty() and assist.get("target") == assist_fixture, "Controller aim assistance finds a visible target near the reticle")
+	if settings != null:
+		var untouched_assist := game.player.call(&"_apply_controller_aim_assist", Vector2.ZERO, true, settings) as Vector2
+		_check(untouched_assist.is_zero_approx(), "Aim assistance never turns an untouched stick")
+	assist_fixture.queue_free()
 
 	var marker := game.player.marker
 	var starting_ammo := marker.ammo_in_hopper

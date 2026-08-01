@@ -18,6 +18,14 @@ func _capture() -> void:
 	for frame in 12:
 		await process_frame
 		await physics_frame
+	if OS.get_cmdline_user_args().has("--controller"):
+		var settings := root.get_node_or_null("SettingsManager")
+		if settings != null:
+			settings.set_process_input(false)
+			settings.call(&"_set_controller_active", false)
+			settings.call(&"_set_controller_active", true)
+			await process_frame
+			await RenderingServer.frame_post_draw
 	if OS.get_cmdline_user_args().has("--with-hit"):
 		game.player.marker.try_fire(0.0, true)
 		for frame in 22:

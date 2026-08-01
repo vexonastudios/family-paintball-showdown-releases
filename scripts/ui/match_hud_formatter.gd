@@ -16,7 +16,8 @@ static func scoreboard(
 		stats: Dictionary,
 		game_mode: String,
 		local_peer_id: int,
-		connection_warning: bool
+		connection_warning: bool,
+		controller_active: bool = false
 	) -> String:
 	var mode := PaintballMatchConfig.normalize_mode(game_mode)
 	var title := "FREE-FOR-ALL SCOREBOARD"
@@ -62,7 +63,7 @@ static func scoreboard(
 			ready,
 		])
 	lines.append("")
-	lines.append("Hold TAB to view   |   <YOU> = This PC   |   H = Host")
+	lines.append("Hold %s to view   |   <YOU> = This PC   |   H = Host" % ("Y" if controller_active else "TAB"))
 	return "\n".join(lines)
 
 

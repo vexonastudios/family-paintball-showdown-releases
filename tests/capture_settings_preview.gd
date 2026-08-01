@@ -14,7 +14,7 @@ func _capture() -> void:
 	var settings_panel := menu.get_node("SettingsPanel") as PaintballSettingsPanel
 	settings_panel.open()
 	var tabs := settings_panel.find_children("*", "TabContainer", true, false)[0] as TabContainer
-	var names := ["display", "controls", "accessibility"]
+	var names := ["display", "controls", "controller", "accessibility"]
 	var result := OK
 	for tab_index in tabs.get_tab_count():
 		tabs.current_tab = tab_index

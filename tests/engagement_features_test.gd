@@ -27,6 +27,8 @@ func _run() -> void:
 	var learn_to_play_button := menu.get_node("%LearnToPlayButton") as Button
 	var connection_help_button := menu.get_node("%ConnectionHelpButton") as Button
 	var connection_help_overlay := menu.get_node("%ConnectionHelpOverlay") as Control
+	var host_page_button := menu.get_node("%HostPageButton") as Button
+	_check(menu.get_viewport().gui_get_focus_owner() == host_page_button, "Main menu exposes an immediate controller focus target")
 	_check(walkthrough_option.item_count == PaintballMatchConfig.map_ids().size(), "Main menu lists every walkthrough arena")
 	_check(walkthrough_button.text == "WALK THROUGH MAP", "Main menu exposes a clear walkthrough action")
 	_check(learn_to_play_button.text == "LEARN TO PLAY", "Main menu restores a clear guided-training entry point")
@@ -40,6 +42,12 @@ func _run() -> void:
 	_check(not diagnostic_text.contains("127.0.0.1\nBuild:"), "Connection help never recommends loopback as the host address")
 	menu.call(&"_close_connection_help")
 	_check(not connection_help_overlay.visible, "Connection help closes without leaving the main menu")
+	menu.call(&"_on_open_host_pressed")
+	var controller_back_event := InputEventAction.new()
+	controller_back_event.action = &"ui_cancel"
+	controller_back_event.pressed = true
+	menu.call(&"_unhandled_input", controller_back_event)
+	_check((menu.get_node("%MainPage") as Control).visible, "Controller B returns from a submenu to the main page")
 	for map_index in walkthrough_option.item_count:
 		walkthrough_option.select(map_index)
 		_check(

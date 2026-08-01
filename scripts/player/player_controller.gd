@@ -77,6 +77,7 @@ func apply_look_delta(relative: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_apply_controller_look(delta, Input.is_action_pressed(&"aim"))
 	var input_vector := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_backward")
 	var input_direction := (global_basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
 	_update_crouch(delta, _wants_crouch())
@@ -168,6 +169,108 @@ func _camera_fov_target(aiming: bool, sprinting: bool) -> float:
 	if settings != null and bool(settings.get("reduce_motion")):
 		return normal_fov
 	return sprint_fov if sprinting else normal_fov
+
+
+func _apply_controller_look(delta: float, aiming: bool) -> void:
+	var settings := get_node_or_null("/root/SettingsManager")
+	var deadzone := 0.18
+	var sensitivity := 2.35
+	var invert_y := false
+	if settings != null:
+		deadzone = float(settings.get("controller_deadzone"))
+		sensitivity = float(settings.get("controller_sensitivity"))
+		invert_y = bool(settings.get("invert_y"))
+	var look_input := Input.get_vector(
+		&"look_left",
+		&"look_right",
+		&"look_up",
+		&"look_down",
+		deadzone
+	).limit_length(1.0)
+	if look_input.length_squared() <= 0.0001:
+		return
+	look_input = _apply_controller_aim_assist(look_input, aiming, settings)
+	var aim_precision := 0.64 if aiming else 1.0
+	rotate_y(-look_input.x * sensitivity * aim_precision * delta)
+	var y_direction := -1.0 if not invert_y else 1.0
+	_pitch += look_input.y * sensitivity * aim_precision * delta * y_direction
+	_pitch = clampf(_pitch, deg_to_rad(minimum_pitch_degrees), deg_to_rad(maximum_pitch_degrees))
+	head.rotation.x = _pitch
+
+
+func _apply_controller_aim_assist(look_input: Vector2, aiming: bool, settings: Node) -> Vector2:
+	if not aiming or settings == null:
+		return look_input
+	var strength := clampf(float(settings.get("controller_aim_assist")), 0.0, 1.0)
+	if strength <= 0.001:
+		return look_input
+	var assist := _find_controller_aim_assist()
+	if assist.is_empty():
+		return look_input
+	var target_offset := assist.get("offset", Vector2.ZERO) as Vector2
+	var proximity := 1.0 - clampf(target_offset.length(), 0.0, 1.0)
+	var slowed := look_input * lerpf(1.0, 0.72, strength * proximity)
+	# Guidance is input-driven rather than a snap: an untouched stick never turns
+	# the camera, and only visible targets inside the narrow reticle cone qualify.
+	var guidance := target_offset * (0.16 * strength * minf(1.0, look_input.length() * 1.5))
+	return (slowed + guidance).limit_length(1.0)
+
+
+func _find_controller_aim_assist() -> Dictionary:
+	if not is_instance_valid(camera) or not camera.current:
+		return {}
+	var viewport_size := camera.get_viewport().get_visible_rect().size
+	if viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
+		return {}
+	var center := viewport_size * 0.5
+	var cone_radius := minf(viewport_size.x, viewport_size.y) * 0.16
+	var best_target: Node3D = null
+	var best_point := Vector3.ZERO
+	var best_offset := Vector2.ZERO
+	var best_score := INF
+	var candidates: Array[Node] = []
+	candidates.append_array(get_tree().get_nodes_in_group(&"paint_targets"))
+	candidates.append_array(get_tree().get_nodes_in_group(&"network_player"))
+	for candidate_variant in candidates:
+		var candidate := candidate_variant as Node3D
+		if candidate == null or candidate == self or not candidate.is_visible_in_tree():
+			continue
+		if candidate is NetworkPaintballPlayer:
+			var network_target := candidate as NetworkPaintballPlayer
+			if network_target.is_out or _is_friendly_controller_target(network_target):
+				continue
+		var aim_height := 1.15
+		if candidate.has_method(&"get_current_eye_height"):
+			aim_height = float(candidate.call(&"get_current_eye_height")) * 0.72
+		var aim_point := candidate.global_position + Vector3.UP * aim_height
+		var distance := camera.global_position.distance_to(aim_point)
+		if distance < 1.0 or distance > 38.0 or camera.is_position_behind(aim_point):
+			continue
+		var screen_offset := camera.unproject_position(aim_point) - center
+		var score := screen_offset.length() / cone_radius
+		if score <= 1.0 and score < best_score:
+			best_score = score
+			best_target = candidate
+			best_point = aim_point
+			best_offset = screen_offset / cone_radius
+	if best_target == null:
+		return {}
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position, best_point, 7, [get_rid()])
+	query.collide_with_areas = false
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var collider := hit.get("collider") as Node
+		if collider != best_target and not best_target.is_ancestor_of(collider):
+			return {}
+	return {"target": best_target, "offset": best_offset, "proximity": 1.0 - best_score}
+
+
+func _is_friendly_controller_target(target: NetworkPaintballPlayer) -> bool:
+	if not self is NetworkPaintballPlayer:
+		return false
+	var local_network_player := self as NetworkPaintballPlayer
+	return local_network_player.team_name in [PaintballLobbyRoster.TEAM_RED, PaintballLobbyRoster.TEAM_BLUE] \
+		and target.team_name == local_network_player.team_name
 
 
 func configure_family_profile(

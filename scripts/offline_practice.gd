@@ -8,19 +8,20 @@ var shots_fired: int = 0
 var tutorial_active: bool = true
 
 const TUTORIAL_STEPS := [
-	["move", "MOVE WITH W A S D"],
-	["look", "LOOK AROUND WITH THE MOUSE"],
-	["fire", "LAUNCH A PAINTBALL WITH LEFT MOUSE"],
-	["aim", "HOLD RIGHT MOUSE TO AIM"],
-	["crouch", "PRESS C OR CTRL TO CROUCH"],
-	["reload", "PRESS R TO REFILL THE HOPPER"],
-	["tag", "TAG ONE OF THE COLORFUL TARGETS"],
+	["move", "MOVE WITH  [W A S D]", "MOVE WITH  [L STICK]"],
+	["look", "LOOK AROUND WITH  [MOUSE]", "LOOK AROUND WITH  [R STICK]"],
+	["fire", "LAUNCH A PAINTBALL WITH  [LEFT MOUSE]", "LAUNCH A PAINTBALL WITH  [RT]"],
+	["aim", "HOLD  [RIGHT MOUSE]  TO AIM", "HOLD  [LT]  TO AIM"],
+	["crouch", "PRESS  [C / CTRL]  TO CROUCH", "PRESS  [B]  TO CROUCH"],
+	["reload", "PRESS  [R]  TO REFILL THE HOPPER", "PRESS  [X]  TO REFILL THE HOPPER"],
+	["tag", "TAG ONE OF THE COLORFUL TARGETS", "TAG ONE OF THE COLORFUL TARGETS"],
 ]
 
 var _tutorial_progress: Dictionary = {}
 var _tutorial_spawn_position := Vector3.ZERO
 var _tutorial_start_yaw: float = 0.0
 var _tutorial_skipped: bool = false
+var _tutorial_controller_mode: bool = false
 
 @onready var arena: PracticeArena = $PracticeArena
 @onready var projectile_pool: PaintballProjectilePool = $ProjectilePool
@@ -43,11 +44,17 @@ func _ready() -> void:
 	hud.quit_requested.connect(_return_to_main_menu)
 	player.marker.configure(projectile_pool, player.camera, player, Color("29b6f6"))
 	hud.set_tag_total(tag_count, shots_fired)
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null:
+		_tutorial_controller_mode = bool(settings.call(&"is_controller_active"))
+		if settings.has_signal(&"input_method_changed"):
+			settings.input_method_changed.connect(_on_input_method_changed)
+	hud.set_controller_mode(_tutorial_controller_mode)
 	_start_tutorial()
 
 
 func _process(_delta: float) -> void:
-	if Input.is_key_pressed(KEY_F1) and tutorial_active:
+	if Input.is_action_just_pressed(&"skip_tutorial") and tutorial_active:
 		tutorial_active = false
 		_tutorial_skipped = true
 		hud.hide_tutorial()
@@ -140,7 +147,15 @@ func _refresh_tutorial_prompt() -> void:
 	for index in TUTORIAL_STEPS.size():
 		var step: Array = TUTORIAL_STEPS[index]
 		if not bool(_tutorial_progress.get(str(step[0]), false)):
-			hud.show_tutorial_step(index + 1, TUTORIAL_STEPS.size(), str(step[1]))
+			var prompt_index := 2 if _tutorial_controller_mode else 1
+			hud.show_tutorial_step(index + 1, TUTORIAL_STEPS.size(), str(step[prompt_index]), _tutorial_controller_mode)
 			return
 	tutorial_active = false
 	hud.show_tutorial_complete()
+
+
+func _on_input_method_changed(controller_now_active: bool) -> void:
+	_tutorial_controller_mode = controller_now_active
+	hud.set_controller_mode(controller_now_active)
+	if tutorial_active:
+		_refresh_tutorial_prompt()

@@ -8,6 +8,7 @@ signal quit_requested
 
 var _tag_total: int = 0
 var _shots_fired: int = 0
+var _controller_mode: bool = false
 
 @onready var ammo_label: Label = $Root/AmmoPanel/Margin/VBox/AmmoLabel
 @onready var reload_label: Label = $Root/AmmoPanel/Margin/VBox/ReloadLabel
@@ -23,6 +24,7 @@ var _shots_fired: int = 0
 @onready var feedback_timer: Timer = $FeedbackTimer
 @onready var tutorial_panel: PanelContainer = %TutorialPanel
 @onready var tutorial_text: Label = %TutorialText
+@onready var instruction_text: Label = $Root/InstructionPanel/Margin/Text
 @onready var stats_overlay: PanelContainer = $Root/StatsOverlay
 @onready var stats_text: Label = $Root/StatsOverlay/Margin/StatsText
 @onready var pause_overlay: ColorRect = $Root/PauseOverlay
@@ -50,7 +52,12 @@ func _ready() -> void:
 	var settings := get_node_or_null("/root/SettingsManager")
 	if settings != null and settings.has_signal(&"settings_changed"):
 		settings.settings_changed.connect(_apply_accessibility)
+	if settings != null and settings.has_signal(&"input_method_changed"):
+		settings.input_method_changed.connect(set_controller_mode)
+	if settings != null and settings.has_method(&"is_controller_active"):
+		_controller_mode = bool(settings.call(&"is_controller_active"))
 	_apply_accessibility()
+	set_controller_mode(_controller_mode)
 	var ui_audio := get_node_or_null("/root/UIAudioManager")
 	if ui_audio != null:
 		ui_audio.call(&"register_control_tree", $Root)
@@ -70,18 +77,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func show_tutorial_step(step_number: int, total_steps: int, instruction: String) -> void:
+func show_tutorial_step(step_number: int, total_steps: int, instruction: String, controller_mode: bool = false) -> void:
 	tutorial_panel.visible = true
-	tutorial_text.text = "STEP %d OF %d  •  %s\nF1 skips guidance — you can keep practicing." % [
+	tutorial_text.text = "STEP %d OF %d  •  %s\n%s skips guidance — you can keep practicing." % [
 		step_number,
 		total_steps,
 		instruction,
+		"[VIEW / SELECT]" if controller_mode else "[F1]",
 	]
 
 
 func show_tutorial_complete() -> void:
 	tutorial_panel.visible = true
-	tutorial_text.text = "TRAINING COMPLETE!  •  YOU'RE READY TO MAKE A SPLASH\nKeep practicing, or press Escape to return and try Practice vs 3 Bots."
+	tutorial_text.text = "TRAINING COMPLETE!  •  YOU'RE READY TO MAKE A SPLASH\nKeep practicing, or press %s to return and try Practice vs 3 Bots." % ("[MENU]" if _controller_mode else "[ESC]")
+
+
+func set_controller_mode(active: bool) -> void:
+	_controller_mode = active
+	instruction_text.text = (
+		"[L STICK] Move   •   [L3] Sprint   •   [B] Crouch   •   [A] Jump\n"
+		+ "[RT] Launch   •   [LT] Aim   •   [X] Refill   •   [Y] Scorecard"
+		if active
+		else "WASD Move   •   Shift Sprint   •   C / Ctrl Crouch   •   Space Jump\nLMB Launch   •   RMB Aim   •   R Refill   •   TAB Scorecard"
+	)
+	_update_stats_text()
 
 
 func hide_tutorial() -> void:
@@ -120,9 +139,9 @@ func show_tag(paint_color: Color) -> void:
 
 func show_empty_hopper(reserve_remaining: int) -> void:
 	if reserve_remaining > 0:
-		feedback_label.text = "Hopper empty — press R to refill"
+		feedback_label.text = "Hopper empty — press %s to refill" % ("X" if _controller_mode else "R")
 	else:
-		feedback_label.text = "No paintballs left — restart from Escape"
+		feedback_label.text = "No paintballs left — restart from %s" % ("Menu" if _controller_mode else "Escape")
 	feedback_label.modulate = Color("ffd166")
 	feedback_label.visible = true
 	hit_marker.visible = false
@@ -149,7 +168,7 @@ func _update_stats_text() -> void:
 		+ "Tags: %d\n" % _tag_total
 		+ "Paintballs launched: %d\n" % _shots_fired
 		+ "Accuracy: %d%%\n\n" % accuracy
-		+ "Hold TAB to view this card"
+		+ ("Hold Y to view this card" if _controller_mode else "Hold TAB to view this card")
 	)
 
 

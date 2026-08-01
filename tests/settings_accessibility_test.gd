@@ -25,6 +25,19 @@ func _run() -> void:
 	root.add_child(manager)
 	await process_frame
 	manager.reset_to_defaults()
+	_check(_has_joy_button(&"jump", JOY_BUTTON_A) and _has_joy_button(&"crouch", JOY_BUTTON_B), "Standard controller jump and crouch bindings are installed")
+	_check(_has_joy_axis(&"fire", JOY_AXIS_TRIGGER_RIGHT, 1.0) and _has_joy_axis(&"aim", JOY_AXIS_TRIGGER_LEFT, 1.0), "Controller triggers launch and aim")
+	_check(InputMap.has_action(&"look_left") and InputMap.has_action(&"look_right"), "Right-stick look actions are available")
+	var controller_event := InputEventJoypadButton.new()
+	controller_event.button_index = JOY_BUTTON_A
+	controller_event.pressed = true
+	manager.call(&"_input", controller_event)
+	_check(manager.is_controller_active(), "Controller input switches prompt mode")
+	var keyboard_event := InputEventKey.new()
+	keyboard_event.physical_keycode = KEY_W
+	keyboard_event.pressed = true
+	manager.call(&"_input", keyboard_event)
+	_check(not manager.is_controller_active(), "Keyboard input restores keyboard-and-mouse prompts")
 
 	_check(PaintballGraphicsProfile.quality_order().size() == 4, "Graphics ladder exposes four explicit profiles")
 	_check(PaintballGraphicsProfile.quality_name(PaintballGraphicsProfile.VERY_LOW) == "Very Low", "Very Low profile has a family-facing name")
@@ -57,6 +70,9 @@ func _run() -> void:
 	_check(manager.rebind_action(&"crouch", v_key).is_empty(), "A secondary-default action can be deliberately rebound")
 
 	manager.mouse_sensitivity = 0.0041
+	manager.controller_sensitivity = 3.1
+	manager.controller_deadzone = 0.24
+	manager.controller_aim_assist = 0.7
 	manager.master_volume = 0.42
 	manager.graphics_quality = PaintballGraphicsProfile.VERY_LOW
 	manager.toggle_crouch = true
@@ -73,16 +89,19 @@ func _run() -> void:
 	root.add_child(restored)
 	await process_frame
 	_check(is_equal_approx(restored.mouse_sensitivity, 0.0041), "Mouse sensitivity persists")
+	_check(is_equal_approx(restored.controller_sensitivity, 3.1) and is_equal_approx(restored.controller_deadzone, 0.24), "Controller look and deadzone settings persist")
+	_check(is_equal_approx(InputMap.action_get_deadzone(&"look_left"), 0.24) and is_equal_approx(InputMap.action_get_deadzone(&"move_left"), 0.24), "Saved deadzone applies to both controller sticks")
+	_check(is_equal_approx(restored.controller_aim_assist, 0.7), "Controller aim-assistance strength persists")
 	_check(is_equal_approx(restored.master_volume, 0.42), "Audio volume persists")
 	_check(restored.graphics_quality == PaintballGraphicsProfile.VERY_LOW, "Very Low graphics selection persists without changing legacy IDs")
 	_check(restored.toggle_crouch and restored.reduce_motion, "Comfort controls persist")
 	_check(restored.high_contrast_hud and restored.larger_hud_text, "HUD accessibility options persist")
 	_check(is_equal_approx(restored.crosshair_scale, 1.35), "Crosshair scale persists")
 	_check(restored.get_binding_text(&"reload").contains("F"), "Custom key binding reloads")
-	_check(InputMap.action_get_events(&"crouch").size() == 1, "A deliberate crouch rebind replaces the two default keys")
+	_check(_key_event_count(&"crouch") == 1 and _has_joy_button(&"crouch", JOY_BUTTON_B), "A deliberate crouch rebind preserves the standard controller button")
 	restored.reset_to_defaults()
 	_check(restored.graphics_quality == PaintballGraphicsProfile.BALANCED and restored.toggle_crouch, "Reset Defaults restores press-to-toggle crouch and graphics preferences")
-	_check(InputMap.action_get_events(&"crouch").size() == 2, "Reset Defaults restores both C and Ctrl crouch bindings")
+	_check(_key_event_count(&"crouch") == 2 and _has_joy_button(&"crouch", JOY_BUTTON_B), "Reset Defaults restores both crouch keys and the controller button")
 	restored.queue_free()
 	await process_frame
 	_restore_bindings()
@@ -113,9 +132,17 @@ func _run() -> void:
 	_check(panel.visible and panel.is_open(), "Reusable settings overlay opens")
 	var tab_matches := panel.find_children("*", "TabContainer", true, false)
 	var tabs := tab_matches[0] as TabContainer if not tab_matches.is_empty() else null
-	_check(tabs != null and tabs.get_tab_count() == 3, "Settings overlay contains display/audio, controls, and accessibility tabs")
-	panel.close()
-	_check(not panel.visible, "Settings overlay closes cleanly")
+	_check(tabs != null and tabs.get_tab_count() == 4, "Settings overlay includes a dedicated controller tab")
+	var next_tab_event := InputEventAction.new()
+	next_tab_event.action = &"settings_tab_right"
+	next_tab_event.pressed = true
+	panel.call(&"_unhandled_input", next_tab_event)
+	_check(tabs != null and tabs.current_tab == 1, "Controller shoulder input cycles settings tabs")
+	var controller_back_event := InputEventAction.new()
+	controller_back_event.action = &"ui_cancel"
+	controller_back_event.pressed = true
+	panel.call(&"_unhandled_input", controller_back_event)
+	_check(not panel.visible, "Controller B closes the settings overlay cleanly")
 	panel.queue_free()
 	await process_frame
 
@@ -170,6 +197,30 @@ func _restore_bindings() -> void:
 		InputMap.action_erase_events(action)
 		for event in _original_bindings[action]:
 			InputMap.action_add_event(action, event)
+
+
+func _key_event_count(action: StringName) -> int:
+	var count := 0
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			count += 1
+	return count
+
+
+func _has_joy_button(action: StringName, button: JoyButton) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == button:
+			return true
+	return false
+
+
+func _has_joy_axis(action: StringName, axis: JoyAxis, direction: float) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventJoypadMotion:
+			var motion := event as InputEventJoypadMotion
+			if motion.axis == axis and is_equal_approx(signf(motion.axis_value), signf(direction)):
+				return true
+	return false
 
 
 func _check(condition: bool, description: String) -> void:

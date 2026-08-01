@@ -137,13 +137,13 @@ func _exit_tree() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if connection_help_overlay.visible:
-		if event.is_action_pressed(&"pause"):
+		if event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):
 			_close_connection_help()
 			get_viewport().set_input_as_handled()
 		return
 	if settings_panel.is_open():
 		return
-	if not event.is_action_pressed(&"pause"):
+	if not event.is_action_pressed(&"pause") and not event.is_action_pressed(&"ui_cancel"):
 		return
 	if _page == Page.HOST or _page == Page.FIND:
 		_show_page(Page.MAIN)

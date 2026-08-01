@@ -130,6 +130,8 @@ func _ready() -> void:
 	var settings := get_node_or_null("/root/SettingsManager")
 	if settings != null and settings.has_signal(&"settings_changed"):
 		settings.settings_changed.connect(_apply_accessibility)
+	if settings != null and settings.has_signal(&"input_method_changed"):
+		settings.input_method_changed.connect(_on_input_method_changed)
 	_apply_accessibility()
 	var ui_audio := get_node_or_null("/root/UIAudioManager")
 	if ui_audio != null:
@@ -177,7 +179,11 @@ func update_roster(players: Dictionary, stats: Dictionary, server: Dictionary) -
 		player_count_label.text = "SOLO EXPLORATION"
 		leave_button.text = "RETURN TO MAIN MENU"
 		if _events.is_empty():
-			add_event("Explore freely  /  WASD move  /  Space jump  /  C crouch  /  Esc menu")
+			add_event(
+				"Explore freely  /  L Stick move  /  A jump  /  B crouch  /  Menu"
+				if _controller_active()
+				else "Explore freely  /  WASD move  /  Space jump  /  C crouch  /  Esc menu"
+			)
 	else:
 		session_label.text = str(server.get("server_name", "LAN Paintball"))
 		player_count_label.text = "PLAYERS %d/%d" % [players.size(), int(server.get("max_players", 12))]
@@ -214,7 +220,7 @@ func set_crouch_state(crouching: bool, stand_blocked: bool = false) -> void:
 	crouch_status_label.visible = crouching and not _results_open and not out_overlay.visible
 	if not crouching:
 		return
-	crouch_status_label.text = "MOVE CLEAR TO STAND" if stand_blocked else "CROUCHED  /  C TO STAND"
+	crouch_status_label.text = "MOVE CLEAR TO STAND" if stand_blocked else "CROUCHED  /  %s TO STAND" % ("B" if _controller_active() else "C")
 	crouch_status_label.add_theme_color_override(
 		&"font_color",
 		Color("ffd166") if stand_blocked else Color("a6eac6")
@@ -537,8 +543,18 @@ func _rebuild_scoreboard() -> void:
 		_stats,
 		_game_mode,
 		multiplayer.get_unique_id(),
-		_connection_warning_active
+		_connection_warning_active,
+		_controller_active()
 	)
+
+
+func _controller_active() -> bool:
+	var settings := get_node_or_null("/root/SettingsManager")
+	return settings != null and settings.has_method(&"is_controller_active") and bool(settings.call(&"is_controller_active"))
+
+
+func _on_input_method_changed(_controller_now_active: bool) -> void:
+	_rebuild_scoreboard()
 
 
 func _read_server_mode(server: Dictionary) -> String:

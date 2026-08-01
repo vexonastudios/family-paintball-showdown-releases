@@ -3,10 +3,14 @@ extends Node
 
 signal settings_changed
 signal bindings_changed
+signal input_method_changed(controller_active: bool)
 
 const SETTINGS_PATH := "user://paintball_party_settings.cfg"
 
 const DEFAULT_MOUSE_SENSITIVITY := 0.0022
+const DEFAULT_CONTROLLER_SENSITIVITY := 2.35
+const DEFAULT_CONTROLLER_DEADZONE := 0.18
+const DEFAULT_CONTROLLER_AIM_ASSIST := 0.55
 const DEFAULT_MASTER_VOLUME := 0.85
 const DEFAULT_EFFECTS_VOLUME := 0.9
 const DEFAULT_WINDOW_MODE := "windowed"
@@ -38,6 +42,9 @@ const ACTION_LABELS := {
 
 var settings_path: String = SETTINGS_PATH
 var mouse_sensitivity: float = DEFAULT_MOUSE_SENSITIVITY
+var controller_sensitivity: float = DEFAULT_CONTROLLER_SENSITIVITY
+var controller_deadzone: float = DEFAULT_CONTROLLER_DEADZONE
+var controller_aim_assist: float = DEFAULT_CONTROLLER_AIM_ASSIST
 var invert_y: bool = false
 var toggle_crouch: bool = true
 var master_volume: float = DEFAULT_MASTER_VOLUME
@@ -50,12 +57,28 @@ var reduce_motion: bool = false
 var high_contrast_hud: bool = false
 var larger_hud_text: bool = false
 var crosshair_scale: float = 1.0
+var controller_active: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_effects_bus()
 	load_settings()
+	_ensure_controller_bindings()
 	apply_all()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed:
+		_set_controller_active(true)
+	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) >= 0.42:
+		_set_controller_active(true)
+	elif event is InputEventKey and (event as InputEventKey).pressed:
+		_set_controller_active(false)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		_set_controller_active(false)
+	elif event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length_squared() >= 4.0:
+		_set_controller_active(false)
 
 
 func load_settings() -> void:
@@ -63,6 +86,9 @@ func load_settings() -> void:
 	if config.load(settings_path) != OK:
 		return
 	mouse_sensitivity = clampf(float(config.get_value("controls", "mouse_sensitivity", mouse_sensitivity)), 0.0005, 0.008)
+	controller_sensitivity = clampf(float(config.get_value("controls", "controller_sensitivity", controller_sensitivity)), 0.8, 4.2)
+	controller_deadzone = clampf(float(config.get_value("controls", "controller_deadzone", controller_deadzone)), 0.08, 0.35)
+	controller_aim_assist = clampf(float(config.get_value("controls", "controller_aim_assist", controller_aim_assist)), 0.0, 1.0)
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
 	# Crouch originally shipped as hold-only. Migrate those installations once so
 	# a tap of C stays crouched and a second tap reliably stands the player up.
@@ -90,6 +116,9 @@ func save_settings() -> Error:
 	var config := ConfigFile.new()
 	config.set_value("meta", "controls_schema_version", CONTROLS_SCHEMA_VERSION)
 	config.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
+	config.set_value("controls", "controller_sensitivity", controller_sensitivity)
+	config.set_value("controls", "controller_deadzone", controller_deadzone)
+	config.set_value("controls", "controller_aim_assist", controller_aim_assist)
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("controls", "toggle_crouch", toggle_crouch)
 	config.set_value("audio", "master_volume", master_volume)
@@ -116,6 +145,7 @@ func save_settings() -> Error:
 
 func apply_all() -> void:
 	apply_audio_settings()
+	apply_controller_settings()
 	apply_display_settings()
 	settings_changed.emit()
 
@@ -123,6 +153,15 @@ func apply_all() -> void:
 func apply_audio_settings() -> void:
 	_set_bus_linear_volume(&"Master", master_volume)
 	_set_bus_linear_volume(&"Effects", effects_volume)
+
+
+func apply_controller_settings() -> void:
+	for action in [
+		&"move_left", &"move_right", &"move_forward", &"move_backward",
+		&"look_left", &"look_right", &"look_up", &"look_down",
+	]:
+		if InputMap.has_action(action):
+			InputMap.action_set_deadzone(action, controller_deadzone)
 
 
 func apply_display_settings() -> void:
@@ -150,7 +189,12 @@ func apply_display_settings() -> void:
 
 func notify_live_change() -> void:
 	apply_audio_settings()
+	apply_controller_settings()
 	settings_changed.emit()
+
+
+func is_controller_active() -> bool:
+	return controller_active
 
 
 func cycle_graphics_quality() -> int:
@@ -210,6 +254,7 @@ func rebind_action(action: StringName, event: InputEvent) -> String:
 			return "%s is reserved for the pause menu." % _friendly_event_text(event)
 	InputMap.action_erase_events(action)
 	InputMap.action_add_event(action, _clean_event(event))
+	_ensure_controller_binding_for_action(action)
 	bindings_changed.emit()
 	settings_changed.emit()
 	return ""
@@ -217,6 +262,9 @@ func rebind_action(action: StringName, event: InputEvent) -> String:
 
 func reset_to_defaults() -> void:
 	mouse_sensitivity = DEFAULT_MOUSE_SENSITIVITY
+	controller_sensitivity = DEFAULT_CONTROLLER_SENSITIVITY
+	controller_deadzone = DEFAULT_CONTROLLER_DEADZONE
+	controller_aim_assist = DEFAULT_CONTROLLER_AIM_ASSIST
 	invert_y = false
 	toggle_crouch = true
 	master_volume = DEFAULT_MASTER_VOLUME
@@ -296,6 +344,113 @@ func _restore_default_bindings() -> void:
 	_set_default_mouse(&"aim", MOUSE_BUTTON_RIGHT)
 	_set_default_keys(&"reload", [KEY_R])
 	_set_default_keys(&"scoreboard", [KEY_TAB])
+	_ensure_controller_bindings()
+
+
+func _ensure_controller_bindings() -> void:
+	# Standard FPS layout remains present even when a family member customizes the
+	# keyboard on this PC. New actions are created here for seamless migration.
+	_add_joy_axis(&"move_left", JOY_AXIS_LEFT_X, -1.0, 0.18)
+	_add_joy_axis(&"move_right", JOY_AXIS_LEFT_X, 1.0, 0.18)
+	_add_joy_axis(&"move_forward", JOY_AXIS_LEFT_Y, -1.0, 0.18)
+	_add_joy_axis(&"move_backward", JOY_AXIS_LEFT_Y, 1.0, 0.18)
+	_add_joy_axis(&"look_left", JOY_AXIS_RIGHT_X, -1.0, 0.18)
+	_add_joy_axis(&"look_right", JOY_AXIS_RIGHT_X, 1.0, 0.18)
+	_add_joy_axis(&"look_up", JOY_AXIS_RIGHT_Y, -1.0, 0.18)
+	_add_joy_axis(&"look_down", JOY_AXIS_RIGHT_Y, 1.0, 0.18)
+	_add_joy_button(&"jump", JOY_BUTTON_A)
+	_add_joy_button(&"crouch", JOY_BUTTON_B)
+	_add_joy_button(&"reload", JOY_BUTTON_X)
+	_add_joy_button(&"scoreboard", JOY_BUTTON_Y)
+	_add_joy_button(&"sprint", JOY_BUTTON_LEFT_STICK)
+	_add_joy_axis(&"aim", JOY_AXIS_TRIGGER_LEFT, 1.0, 0.22)
+	_add_joy_axis(&"fire", JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.22)
+	_add_joy_button(&"pause", JOY_BUTTON_START)
+	_add_joy_button(&"skip_tutorial", JOY_BUTTON_BACK)
+	_add_key_if_missing(&"skip_tutorial", KEY_F1)
+	_add_joy_button(&"settings_tab_left", JOY_BUTTON_LEFT_SHOULDER)
+	_add_joy_button(&"settings_tab_right", JOY_BUTTON_RIGHT_SHOULDER)
+	_add_joy_button(&"ui_accept", JOY_BUTTON_A)
+	_add_joy_button(&"ui_cancel", JOY_BUTTON_B)
+	_add_joy_button(&"ui_up", JOY_BUTTON_DPAD_UP)
+	_add_joy_button(&"ui_down", JOY_BUTTON_DPAD_DOWN)
+	_add_joy_button(&"ui_left", JOY_BUTTON_DPAD_LEFT)
+	_add_joy_button(&"ui_right", JOY_BUTTON_DPAD_RIGHT)
+	_add_joy_axis(&"ui_left", JOY_AXIS_LEFT_X, -1.0, 0.3)
+	_add_joy_axis(&"ui_right", JOY_AXIS_LEFT_X, 1.0, 0.3)
+	_add_joy_axis(&"ui_up", JOY_AXIS_LEFT_Y, -1.0, 0.3)
+	_add_joy_axis(&"ui_down", JOY_AXIS_LEFT_Y, 1.0, 0.3)
+
+
+func _ensure_controller_binding_for_action(action: StringName) -> void:
+	match action:
+		&"move_left":
+			_add_joy_axis(action, JOY_AXIS_LEFT_X, -1.0, 0.18)
+		&"move_right":
+			_add_joy_axis(action, JOY_AXIS_LEFT_X, 1.0, 0.18)
+		&"move_forward":
+			_add_joy_axis(action, JOY_AXIS_LEFT_Y, -1.0, 0.18)
+		&"move_backward":
+			_add_joy_axis(action, JOY_AXIS_LEFT_Y, 1.0, 0.18)
+		&"jump":
+			_add_joy_button(action, JOY_BUTTON_A)
+		&"crouch":
+			_add_joy_button(action, JOY_BUTTON_B)
+		&"reload":
+			_add_joy_button(action, JOY_BUTTON_X)
+		&"scoreboard":
+			_add_joy_button(action, JOY_BUTTON_Y)
+		&"sprint":
+			_add_joy_button(action, JOY_BUTTON_LEFT_STICK)
+		&"aim":
+			_add_joy_axis(action, JOY_AXIS_TRIGGER_LEFT, 1.0, 0.22)
+		&"fire":
+			_add_joy_axis(action, JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.22)
+
+
+func _add_joy_button(action: StringName, button: JoyButton) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for existing in InputMap.action_get_events(action):
+		if existing is InputEventJoypadButton and (existing as InputEventJoypadButton).button_index == button:
+			return
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	InputMap.action_add_event(action, event)
+
+
+func _add_joy_axis(action: StringName, axis: JoyAxis, axis_value: float, deadzone: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, deadzone)
+	else:
+		InputMap.action_set_deadzone(action, minf(InputMap.action_get_deadzone(action), deadzone))
+	for existing in InputMap.action_get_events(action):
+		if existing is InputEventJoypadMotion:
+			var motion := existing as InputEventJoypadMotion
+			if motion.axis == axis and is_equal_approx(signf(motion.axis_value), signf(axis_value)):
+				return
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = axis_value
+	InputMap.action_add_event(action, event)
+
+
+func _add_key_if_missing(action: StringName, key_code: Key) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for existing in InputMap.action_get_events(action):
+		if _key_code(existing) == key_code:
+			return
+	var event := InputEventKey.new()
+	event.physical_keycode = key_code
+	InputMap.action_add_event(action, event)
+
+
+func _set_controller_active(active: bool) -> void:
+	if controller_active == active:
+		return
+	controller_active = active
+	input_method_changed.emit(controller_active)
 
 
 func _set_default_keys(action: StringName, keys: Array) -> void:

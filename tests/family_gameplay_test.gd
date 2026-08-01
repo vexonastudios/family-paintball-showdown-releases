@@ -24,7 +24,8 @@ func _run() -> void:
 	_check(is_equal_approx(PaintballFamilyProfile.gameplay_height(210, true), 1.85), "Tallest family profile maps to the safe gameplay maximum")
 	_check(is_equal_approx(PaintballFamilyProfile.gameplay_height(100, false), 1.75), "Normalized mode gives every player the standard height")
 	_check(InputMap.has_action(&"crouch"), "Crouch input action is registered")
-	_check(InputMap.action_get_events(&"crouch").size() >= 2, "Crouch supports both C and Ctrl")
+	var crouch_keys := InputMap.action_get_events(&"crouch").filter(func(event: InputEvent) -> bool: return event is InputEventKey)
+	_check(crouch_keys.size() >= 2, "Crouch supports both C and Ctrl alongside controller input")
 
 	var source := Image.create_empty(160, 100, false, Image.FORMAT_RGBA8)
 	source.fill(Color("65c7ff"))

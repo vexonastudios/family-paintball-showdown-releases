@@ -115,7 +115,8 @@ For lobby visual QA at 1280×720:
 
 ## Next production sequence
 
-> Update: item 2 is implemented in Phase 6. See `docs/PHASE_6.md`.
+> Update: items 2 and 3 are implemented. See `docs/PHASE_6.md` for Color
+> Control; controller support is covered by the Phase 1 and settings suites.
 
 1. Run the new bots on the target low-powered family PC and tune the three
    difficulty levels from observed play, not desktop development hardware.
@@ -123,6 +124,8 @@ For lobby visual QA at 1280×720:
    the same map/objective contract on all four arenas. **Completed in Phase 6.**
 3. Add controller navigation, analog look, per-controller sensitivity/deadzone,
    prompt switching, and optional mild controller-only aim assistance.
+   **Completed: standardized gameplay/menu bindings, a dedicated settings tab,
+   input-method-aware prompts, and visible-target-only input-driven assistance.**
 4. Add the short interactive tutorial and optional intro-video playback.
 5. Complete sustained physical LAN acceptance and the signed/versioned Windows
    release package.

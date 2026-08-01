@@ -31,13 +31,16 @@ instead of blood or injuries and uses wording such as **Tagged** and **Out**.
 > adds three-zone Color Control, contested overtime, world/HUD objective feedback,
 > objective-aware bots, and server-owned capture/scoring on every arena. Private
 > one-click practice against three bots and teammate spectating while tagged out
-> keep solo practice and family matches active and engaging.
+> keep solo practice and family matches active and engaging. Standard controllers
+> now work across gameplay and menus with analog movement/look, configurable stick
+> response, controller-only visible-target aim assistance, and automatic prompt
+> switching in guided training and match HUDs.
 
 ## Requirements
 
 - Godot 4.4 or newer (validated with Godot 4.6.3).
 - Windows 10 or Windows 11.
-- Mouse and keyboard.
+- Mouse and keyboard, or a standard Windows-compatible controller.
 - The same game build on every LAN PC.
 - A home Wi-Fi router or Ethernet switch for multiplayer.
 
@@ -121,26 +124,27 @@ separate profile file with an argument after Godot's `--` separator:
 
 ## Controls
 
-| Action | Default input |
-| --- | --- |
-| Move | W, A, S, D |
-| Look | Mouse |
-| Launch paintball | Left mouse button |
-| Aim / tighten accuracy | Right mouse button |
-| Jump | Space |
-| Sprint forward | Shift |
-| Crouch / hide behind low cover | C or Ctrl |
-| Refill hopper | R |
-| Scoreboard | Hold Tab |
-| Local pause menu / release mouse | Escape |
+| Action | Keyboard & mouse | Controller |
+| --- | --- | --- |
+| Move | W, A, S, D | Left stick |
+| Look | Mouse | Right stick |
+| Launch paintball | Left mouse button | RT |
+| Aim / tighten accuracy | Right mouse button | LT |
+| Jump | Space | A |
+| Sprint forward | Shift | Left-stick click |
+| Crouch / hide behind low cover | C or Ctrl | B |
+| Refill hopper | R | X |
+| Scoreboard | Hold Tab | Hold Y |
+| Local pause menu / release mouse | Escape | Menu / Start |
 
 Escape never pauses the listen server for everyone else. **Settings** is
 available from the main menu and both in-game pause menus. Each PC remembers its
 window mode, resolution, VSync, four-tier graphics profile, master/effects
-volume, mouse sensitivity, invert-Y, key bindings, crouch style, reduced motion,
-high-contrast HUD, larger HUD text, and crosshair size. Duplicate bindings are
-rejected and Escape remains reserved for pause/back. LAN settings are local and
-never pause the listen server.
+volume, mouse sensitivity, controller look speed/deadzone/aim assistance,
+invert-Y, key bindings, crouch style, reduced motion, high-contrast HUD, larger
+HUD text, and crosshair size. Duplicate keyboard/mouse bindings are rejected;
+the standard controller layout remains available independently. Escape remains
+reserved for pause/back. LAN settings are local and never pause the listen server.
 
 The graphics choices are Very Low, Performance, Balanced, and Quality; Balanced
 is the default. See [`docs/ENVIRONMENT_ART.md`](docs/ENVIRONMENT_ART.md) for the
@@ -293,7 +297,8 @@ character variants, required animation clips, uniform team materials, hidden
 source weapons, bounded identity plates, per-player mesh/triangle ceilings, aim/fire/reload layers,
 first-person movement, spatial footsteps, and the short Out animation. It also
 runs the Phase 4B settings checks for persistence, conflict-safe rebinding,
-toggle crouch, all three settings tabs, reset behavior, and offline/LAN pause
+toggle crouch, all four settings tabs, controller bindings and prompt detection,
+reset behavior, and offline/LAN pause
 semantics. The Phase 4C audio check validates all 21 production resources,
 decoded lengths, deterministic variations, fixed spatial pooling, tactile UI
 registration, tagged-out feedback, and the sub-224-KiB source budget.

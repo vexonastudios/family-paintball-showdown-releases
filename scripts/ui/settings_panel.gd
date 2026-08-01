@@ -28,6 +28,12 @@ var _effects_slider: HSlider
 var _effects_value: Label
 var _sensitivity_slider: HSlider
 var _sensitivity_value: Label
+var _controller_sensitivity_slider: HSlider
+var _controller_sensitivity_value: Label
+var _controller_deadzone_slider: HSlider
+var _controller_deadzone_value: Label
+var _aim_assist_slider: HSlider
+var _aim_assist_value: Label
 var _invert_check: CheckButton
 var _toggle_crouch_check: CheckButton
 var _reduce_motion_check: CheckButton
@@ -107,7 +113,17 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not event.is_action_pressed(&"pause") or event.is_echo():
+	if not visible or event.is_echo():
+		return
+	if _awaiting_action == &"" and event.is_action_pressed(&"settings_tab_left"):
+		_tab_container.current_tab = posmod(_tab_container.current_tab - 1, _tab_container.get_tab_count())
+		get_viewport().set_input_as_handled()
+		return
+	if _awaiting_action == &"" and event.is_action_pressed(&"settings_tab_right"):
+		_tab_container.current_tab = (_tab_container.current_tab + 1) % _tab_container.get_tab_count()
+		get_viewport().set_input_as_handled()
+		return
+	if not event.is_action_pressed(&"pause") and not event.is_action_pressed(&"ui_cancel"):
 		return
 	if _awaiting_action != &"":
 		_cancel_binding()
@@ -158,7 +174,7 @@ func _build_interface() -> void:
 	title_box.add_child(title)
 	var subtitle := _make_label("Comfortable controls and smooth play for every player", 15, COLOR_MUTED)
 	title_box.add_child(subtitle)
-	var esc_hint := _make_label("ESC  BACK", 14, COLOR_MUTED)
+	var esc_hint := _make_label("LB / RB  TABS     ESC / B  BACK", 14, COLOR_MUTED)
 	esc_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(esc_hint)
 
@@ -168,6 +184,7 @@ func _build_interface() -> void:
 	layout.add_child(_tab_container)
 	_build_gameplay_tab()
 	_build_controls_tab()
+	_build_controller_tab()
 	_build_accessibility_tab()
 
 	_status_label = _make_label("", 14, COLOR_MUTED)
@@ -315,6 +332,44 @@ func _build_accessibility_tab() -> void:
 	_crosshair_slider.value_changed.connect(_on_crosshair_changed)
 
 
+func _build_controller_tab() -> void:
+	var tab := _make_tab("CONTROLLER")
+	var intro := _make_label("STANDARD FPS LAYOUT  /  Controller bindings stay available alongside custom keyboard controls.", 15, COLOR_MUTED)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tab.add_child(intro)
+	var grid := _make_grid()
+	tab.add_child(grid)
+	_controller_sensitivity_slider = _make_slider(0.8, 4.2, 0.1)
+	_controller_sensitivity_value = _make_value_label()
+	_add_setting_row(grid, "Look Speed", "Right-stick turning speed; aiming automatically uses finer control.", _slider_with_value(_controller_sensitivity_slider, _controller_sensitivity_value))
+	_controller_sensitivity_slider.value_changed.connect(_on_controller_sensitivity_changed)
+	_controller_deadzone_slider = _make_slider(0.08, 0.35, 0.01)
+	_controller_deadzone_value = _make_value_label()
+	_add_setting_row(grid, "Stick Deadzone", "Raise this only if an older stick drifts while untouched.", _slider_with_value(_controller_deadzone_slider, _controller_deadzone_value))
+	_controller_deadzone_slider.value_changed.connect(_on_controller_deadzone_changed)
+	_aim_assist_slider = _make_slider(0.0, 1.0, 0.05)
+	_aim_assist_value = _make_value_label()
+	_add_setting_row(grid, "Aim Assistance", "Gentle slowdown and guidance near visible targets; 0% disables it.", _slider_with_value(_aim_assist_slider, _aim_assist_value))
+	_aim_assist_slider.value_changed.connect(_on_aim_assist_changed)
+	var layout_panel := PanelContainer.new()
+	layout_panel.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(Color("0b1b2cd9"), Color("42caff55"), 12))
+	tab.add_child(layout_panel)
+	var layout_margin := MarginContainer.new()
+	for side in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
+		layout_margin.add_theme_constant_override(side, 16)
+	layout_panel.add_child(layout_margin)
+	var layout_copy := _make_label(
+		"[L STICK] MOVE     [L3] SPRINT     [R STICK] LOOK\n"
+		+ "[LT] AIM     [RT] LAUNCH     [A] JUMP     [B] CROUCH\n"
+		+ "[X] REFILL     [Y] SCOREBOARD     [MENU] PAUSE",
+		17,
+		COLOR_TEXT
+	)
+	layout_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layout_copy.add_theme_constant_override(&"line_spacing", 6)
+	layout_margin.add_child(layout_copy)
+
+
 func _make_tab(tab_name: String) -> VBoxContainer:
 	var tab := VBoxContainer.new()
 	tab.name = tab_name
@@ -388,6 +443,9 @@ func _sync_from_settings() -> void:
 	_master_slider.value = float(_settings.get("master_volume"))
 	_effects_slider.value = float(_settings.get("effects_volume"))
 	_sensitivity_slider.value = float(_settings.get("mouse_sensitivity"))
+	_controller_sensitivity_slider.value = float(_settings.get("controller_sensitivity"))
+	_controller_deadzone_slider.value = float(_settings.get("controller_deadzone"))
+	_aim_assist_slider.value = float(_settings.get("controller_aim_assist"))
 	_invert_check.button_pressed = bool(_settings.get("invert_y"))
 	_toggle_crouch_check.button_pressed = bool(_settings.get("toggle_crouch"))
 	_reduce_motion_check.button_pressed = bool(_settings.get("reduce_motion"))
@@ -410,6 +468,9 @@ func _refresh_value_labels() -> void:
 	_master_value.text = "%d%%" % int(round(_master_slider.value * 100.0))
 	_effects_value.text = "%d%%" % int(round(_effects_slider.value * 100.0))
 	_sensitivity_value.text = "%d%%" % int(round(_sensitivity_slider.value / 0.0022 * 100.0))
+	_controller_sensitivity_value.text = "%d%%" % int(round(_controller_sensitivity_slider.value / 2.35 * 100.0))
+	_controller_deadzone_value.text = "%d%%" % int(round(_controller_deadzone_slider.value * 100.0))
+	_aim_assist_value.text = "%d%%" % int(round(_aim_assist_slider.value * 100.0))
 	_crosshair_value.text = "%d%%" % int(round(_crosshair_slider.value * 100.0))
 
 
@@ -500,6 +561,27 @@ func _on_effects_changed(value: float) -> void:
 func _on_sensitivity_changed(value: float) -> void:
 	if _settings != null:
 		_settings.set("mouse_sensitivity", value)
+	_refresh_value_labels()
+	_live_notify()
+
+
+func _on_controller_sensitivity_changed(value: float) -> void:
+	if _settings != null:
+		_settings.set("controller_sensitivity", value)
+	_refresh_value_labels()
+	_live_notify()
+
+
+func _on_controller_deadzone_changed(value: float) -> void:
+	if _settings != null:
+		_settings.set("controller_deadzone", value)
+	_refresh_value_labels()
+	_live_notify()
+
+
+func _on_aim_assist_changed(value: float) -> void:
+	if _settings != null:
+		_settings.set("controller_aim_assist", value)
 	_refresh_value_labels()
 	_live_notify()
 
