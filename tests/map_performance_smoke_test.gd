@@ -38,6 +38,7 @@ func _run() -> void:
 				_machine_openings_are_clear(arena, [&"NorthMachine", &"SouthMachine"]),
 				"%s fortified-machine openings admit players and paintballs" % map_id
 			)
+			_check(_colorworks_depot_contract(arena), "%s has three distinct departments and clear spawn exits" % map_id)
 		if map_id == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE:
 			await physics_frame
 			_check(
@@ -160,6 +161,39 @@ func _warehouse_modules_are_solid(arena: PaintballArena) -> bool:
 		var collision := shape_variant as CollisionShape3D
 		if collision == null or collision.disabled or not (collision.shape is BoxShape3D):
 			return false
+	return true
+
+
+func _colorworks_depot_contract(arena: PaintballArena) -> bool:
+	for wall_name in [&"NorthFacilityWall", &"SouthFacilityWall", &"WestFacilityWall", &"EastFacilityWall"]:
+		var wall := arena.get_node_or_null("Geometry/%s" % wall_name) as StaticBody3D
+		if wall == null or wall.position.y < 2.9:
+			return false
+		var wall_shapes := wall.find_children("*", "CollisionShape3D", false, false)
+		if wall_shapes.size() != 1:
+			return false
+		var shape := wall_shapes[0] as CollisionShape3D
+		if shape == null or not (shape.shape is BoxShape3D) or (shape.shape as BoxShape3D).size.y < 5.9:
+			return false
+	if arena.find_children("SolventTank*", "StaticBody3D", true, false).size() != 3:
+		return false
+	if arena.find_children("PackingStack*", "StaticBody3D", true, false).size() != 3:
+		return false
+	if arena.get_node_or_null("Geometry/MixingGantryWestColumn") == null \
+			or arena.get_node_or_null("Geometry/MixingGantryEastColumn") == null \
+			or arena.get_node_or_null("Geometry/MixingGantryBeam") == null:
+		return false
+	if not arena.find_children("*Catwalk*", "Node3D", true, false).is_empty():
+		return false
+	var space := arena.get_world_3d().direct_space_state
+	for team_index in [2, 3]:
+		for team in [PaintballLobbyRoster.TEAM_RED, PaintballLobbyRoster.TEAM_BLUE]:
+			var spawn := arena.get_match_spawn_transform(team, team_index, PaintballMatchConfig.MODE_TEAM)
+			var start := spawn.origin + Vector3.UP * 1.1
+			var forward := -spawn.basis.z.normalized()
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + forward * 7.0, 1))
+			if not hit.is_empty():
+				return false
 	return true
 
 

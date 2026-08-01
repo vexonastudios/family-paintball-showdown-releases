@@ -22,13 +22,15 @@ lanes, timber cover, boulders, and long flanking routes.
 
 ### Colorworks Depot
 
-A symmetrical industrial yard with crate stacks, processing machines, hoppers,
-angled center walls, safety bunkers, lane markings, pipes, and a modular factory
-backdrop.
+A roof-open paint-production facility divided into three visually distinct
+departments: Solvent Bay, the central Mixing Floor, and Packing Bay. High factory
+walls, open trusses, overhead pipes, containment tanks, fortified mixers, packing
+racks, angled lane dividers, and asymmetric crate stacks give each route a clear
+identity while preserving competitive sightlines.
 
 - Layout role: close-to-medium engagements and hard cover
-- Render content: about 8,000 triangles and 68 mesh instances
-- Collision content: 35 static bodies
+- Render content: about 6,000 triangles and 110 mesh instances
+- Collision content: 37 static bodies
 
 ### Splashworks Warehouse
 

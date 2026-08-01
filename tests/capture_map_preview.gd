@@ -32,16 +32,16 @@ func _capture() -> void:
 	PaintballGraphicsProfile.apply_scene(world)
 	var camera := Camera3D.new()
 	var warehouse := PaintballMatchConfig.normalize_map_id(map_id) == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE
+	var colorworks := PaintballMatchConfig.normalize_map_id(map_id) == PaintballMatchConfig.MAP_COLORWORKS_DEPOT
 	var spawn_view := OS.get_cmdline_user_args().has("--spawn-view")
-	camera.position = (
-		Vector3(0.0, 1.62, arena.team_spawn_depth + 0.55)
-		if spawn_view
-		else (
-			Vector3(arena.arena_half_width * 0.42, 7.2, arena.arena_half_depth - 13.0)
-			if warehouse
-			else Vector3(0.0, maxf(15.0, arena.arena_half_depth * 0.56), arena.arena_half_depth + 27.0)
-		)
-	)
+	if spawn_view:
+		camera.position = Vector3(0.0, 1.62, arena.team_spawn_depth + 0.55)
+	elif colorworks:
+		camera.position = Vector3(0.0, 14.0, 24.0)
+	elif warehouse:
+		camera.position = Vector3(arena.arena_half_width * 0.42, 7.2, arena.arena_half_depth - 13.0)
+	else:
+		camera.position = Vector3(0.0, maxf(15.0, arena.arena_half_depth * 0.56), arena.arena_half_depth + 27.0)
 	camera.fov = 74.0 if spawn_view else (72.0 if warehouse else 68.0)
 	camera.current = true
 	world.add_child(camera)
