@@ -145,8 +145,30 @@ func _run() -> void:
 			(practice_match.get("_ffa_announced_milestones") as Dictionary).size() == milestone_count,
 			"Each FFA leader milestone is announced only once per round"
 		)
+		practice_match.hud.call(&"_clear_feedback")
 		practice_match.hud.show_tag_feedback(Color("32c8ff"))
 		_check(practice_match.hud.tag_confirm_audio.playing, "The shooter immediately hears a clean tag-confirm sound")
+		var compact_top_bar := practice_match.hud.get_node("Root/TopBar") as Control
+		var compact_event_panel := practice_match.hud.get_node("Root/EventPanel") as Control
+		var compact_ammo_panel := practice_match.hud.get_node("Root/AmmoPanel") as Control
+		var hud_viewport_size := practice_match.hud.get_viewport().get_visible_rect().size
+		_check(compact_top_bar.size.y <= 54.0, "Compact match bar preserves substantially more vertical play space")
+		_check(
+			compact_event_panel.size.x <= 314.0 and compact_event_panel.size.y <= 88.0
+				and (practice_match.hud.get("_events") as Array).size() <= 3,
+			"Compact event feed is bounded to three restrained lines"
+		)
+		_check(
+			compact_ammo_panel.size.x <= 194.0 and compact_ammo_panel.size.y <= 88.0,
+			"Compact ammo readout stays in the bottom-right periphery"
+		)
+		_check(
+			practice_match.hud.notification_toast.size.x <= 282.0
+				and practice_match.hud.notification_toast.size.y <= 42.0
+				and practice_match.hud.notification_toast.position.x >= hud_viewport_size.x * 0.7
+				and not practice_match.hud.notification_detail.visible,
+			"Tag confirmation is a small peripheral card that leaves the aiming lane clear"
+		)
 		practice_match.hud.stop_tagged_audio_for_tests()
 	practice_match.queue_free()
 	await process_frame

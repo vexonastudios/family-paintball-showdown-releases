@@ -412,7 +412,7 @@ func show_shot_blocked(message: String) -> void:
 
 
 func show_tag_feedback(paint_color: Color) -> void:
-	_show_notification("PLAYER TAGGED", "Clean hit — that player is out.", _feedback_color(paint_color), 1.45, NOTICE_SUCCESS)
+	_show_notification("TAG CONFIRMED", "", _feedback_color(paint_color), 1.05, NOTICE_SUCCESS)
 	hit_marker.modulate = _feedback_color(paint_color)
 	hit_marker.visible = true
 	tag_confirm_audio.stream = FriendlyAudio.tagged_chime()
@@ -486,8 +486,8 @@ func add_event(message: String) -> void:
 	if clean_message.is_empty():
 		return
 	_events.push_front("•  %s" % clean_message)
-	if _events.size() > 5:
-		_events.resize(5)
+	if _events.size() > 3:
+		_events.resize(3)
 	event_feed.text = "\n".join(_events)
 
 
@@ -535,6 +535,7 @@ func _display_notification(notice: Dictionary) -> void:
 	_notification_priority = int(notice.get("priority", NOTICE_INFO))
 	feedback_label.text = str(notice.get("title", "UPDATE"))
 	notification_detail.text = str(notice.get("detail", ""))
+	_layout_notification(notification_detail.text.is_empty() and _notification_priority == NOTICE_SUCCESS)
 	var accent: Color = notice.get("accent", Color("42caff"))
 	notification_accent.color = accent
 	notification_accent.visible = true
@@ -552,6 +553,17 @@ func _display_notification(notice: Dictionary) -> void:
 	notification_toast.modulate = Color(1, 1, 1, 0)
 	_notification_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_notification_tween.tween_property(notification_toast, "modulate", Color.WHITE, 0.14)
+
+
+func _layout_notification(compact: bool) -> void:
+	notification_toast.offset_top = 72.0
+	notification_toast.offset_bottom = 112.0 if compact else 130.0
+	notification_accent.offset_top = 77.0 if compact else 78.0
+	notification_accent.offset_bottom = 107.0 if compact else 124.0
+	feedback_label.offset_top = 80.0 if compact else 78.0
+	feedback_label.offset_bottom = 105.0 if compact else 101.0
+	notification_detail.offset_top = 101.0
+	notification_detail.offset_bottom = 124.0
 
 
 func set_connection_warning(active: bool) -> void:
@@ -723,13 +735,17 @@ func _apply_accessibility() -> void:
 	crosshair.pivot_offset = crosshair.size * 0.5
 	crosshair.scale = Vector2.ONE * scale_value
 	crosshair.modulate = Color("fff27a") if high_contrast else Color.WHITE
-	ammo_label.add_theme_font_size_override(&"font_size", 37 if large_text else 30)
-	match_timer_label.add_theme_font_size_override(&"font_size", 30 if large_text else 25)
-	local_score_label.add_theme_font_size_override(&"font_size", 22 if large_text else 18)
-	objective_title_label.add_theme_font_size_override(&"font_size", 18 if large_text else 15)
-	objective_status_label.add_theme_font_size_override(&"font_size", 17 if large_text else 14)
-	feedback_label.add_theme_font_size_override(&"font_size", 31 if large_text else 25)
-	notification_detail.add_theme_font_size_override(&"font_size", 18 if large_text else 14)
+	session_label.add_theme_font_size_override(&"font_size", 20 if large_text else 16)
+	round_label.add_theme_font_size_override(&"font_size", 17 if large_text else 13)
+	player_count_label.add_theme_font_size_override(&"font_size", 16 if large_text else 13)
+	event_feed.add_theme_font_size_override(&"font_size", 16 if large_text else 12)
+	ammo_label.add_theme_font_size_override(&"font_size", 32 if large_text else 26)
+	match_timer_label.add_theme_font_size_override(&"font_size", 26 if large_text else 20)
+	local_score_label.add_theme_font_size_override(&"font_size", 20 if large_text else 15)
+	objective_title_label.add_theme_font_size_override(&"font_size", 17 if large_text else 13)
+	objective_status_label.add_theme_font_size_override(&"font_size", 16 if large_text else 12)
+	feedback_label.add_theme_font_size_override(&"font_size", 24 if large_text else 18)
+	notification_detail.add_theme_font_size_override(&"font_size", 16 if large_text else 12)
 
 
 func _feedback_color(paint_color: Color) -> Color:

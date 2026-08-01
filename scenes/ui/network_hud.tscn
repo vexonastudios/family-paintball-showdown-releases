@@ -5,32 +5,32 @@
 
 [sub_resource type="StyleBoxFlat" id="Style_top"]
 bg_color = Color(0.035, 0.071, 0.12, 0.92)
-border_width_bottom = 3
+border_width_bottom = 2
 border_color = Color(0.18, 0.72, 0.95, 0.9)
-corner_radius_bottom_left = 16
-corner_radius_bottom_right = 16
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
 
 [sub_resource type="StyleBoxFlat" id="Style_panel"]
 bg_color = Color(0.035, 0.071, 0.12, 0.94)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
 border_color = Color(0.2, 0.75, 0.95, 0.82)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
 
 [sub_resource type="StyleBoxFlat" id="Style_feed"]
-bg_color = Color(0.035, 0.071, 0.12, 0.76)
+bg_color = Color(0.035, 0.071, 0.12, 0.66)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
 [sub_resource type="StyleBoxFlat" id="Style_toast"]
-bg_color = Color(0.025, 0.065, 0.11, 0.94)
+bg_color = Color(0.025, 0.065, 0.11, 0.9)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -41,7 +41,7 @@ corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 shadow_color = Color(0, 0, 0, 0.55)
-shadow_size = 8
+shadow_size = 4
 
 [sub_resource type="StyleBoxFlat" id="Style_button"]
 bg_color = Color(0.14, 0.6, 0.84, 1)
@@ -76,41 +76,41 @@ mouse_filter = 2
 
 [node name="TopBar" type="PanelContainer" parent="Root"]
 layout_mode = 1
-anchor_left = 0.12
-anchor_right = 0.88
-offset_bottom = 66.0
+anchor_left = 0.14
+anchor_right = 0.86
+offset_bottom = 52.0
 theme_override_styles/panel = SubResource("Style_top")
 
 [node name="Margin" type="MarginContainer" parent="Root/TopBar"]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 7
 
 [node name="HBox" type="HBoxContainer" parent="Root/TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 12
 
 [node name="SessionLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 16
 text = "LAN PAINTBALL"
 
 [node name="RoundLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 13
 text = "ROUND 1/1"
 vertical_alignment = 1
 
 [node name="MatchTimerLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
-custom_minimum_size = Vector2(78, 0)
+custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 20
 text = "8:00"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -118,15 +118,15 @@ vertical_alignment = 1
 [node name="PlayerCountLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.86, 0.95, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 text = "PLAYERS 1/12"
 vertical_alignment = 1
 
 [node name="LocalScoreLabel" type="Label" parent="Root/TopBar/Margin/HBox"]
-custom_minimum_size = Vector2(190, 0)
+custom_minimum_size = Vector2(145, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "RED 00 - 00 BLUE"
 horizontal_alignment = 2
 vertical_alignment = 1
@@ -135,20 +135,20 @@ vertical_alignment = 1
 layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -320.0
-offset_top = 76.0
-offset_right = 320.0
-offset_bottom = 140.0
+offset_left = -260.0
+offset_top = 60.0
+offset_right = 260.0
+offset_bottom = 110.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Style_feed")
 
 [node name="Margin" type="MarginContainer" parent="Root/ObjectivePanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 7
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 5
 
 [node name="VBox" type="VBoxContainer" parent="Root/ObjectivePanel/Margin"]
 layout_mode = 2
@@ -157,14 +157,14 @@ theme_override_constants/separation = 2
 [node name="ObjectiveTitleLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.85, 0.36, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 text = "COLOR CONTROL"
 horizontal_alignment = 1
 
 [node name="ObjectiveStatusLabel" type="Label" parent="Root/ObjectivePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 text = "Left Lane: NEUTRAL   •   Center: NEUTRAL   •   Right Lane: NEUTRAL"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -243,51 +243,61 @@ mouse_filter = 2
 [node name="NotificationToast" type="PanelContainer" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -325.0
-offset_top = 232.0
-offset_right = 325.0
-offset_bottom = 316.0
-grow_horizontal = 2
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -298.0
+offset_top = 72.0
+offset_right = -18.0
+offset_bottom = 130.0
+grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Style_toast")
 
 [node name="Accent" type="ColorRect" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -325.0
-offset_top = 238.0
-offset_right = -319.0
-offset_bottom = 310.0
-grow_horizontal = 2
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -298.0
+offset_top = 78.0
+offset_right = -294.0
+offset_bottom = 124.0
+grow_horizontal = 0
 mouse_filter = 2
 color = Color(0.2824, 0.8157, 1, 1)
 
 [node name="FeedbackLabel" type="Label" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 1
+anchor_left = 1.0
 anchor_right = 1.0
-offset_top = 242.0
-offset_bottom = 280.0
+offset_left = -282.0
+offset_top = 78.0
+offset_right = -30.0
+offset_bottom = 101.0
+grow_horizontal = 0
 theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 0.95)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 25
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
 text = "TAGGED!"
-horizontal_alignment = 1
+horizontal_alignment = 0
+text_overrun_behavior = 3
 
 [node name="NotificationDetail" type="Label" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 1
+anchor_left = 1.0
 anchor_right = 1.0
-offset_top = 280.0
-offset_bottom = 306.0
+offset_left = -282.0
+offset_top = 101.0
+offset_right = -30.0
+offset_bottom = 124.0
+grow_horizontal = 0
 theme_override_colors/font_color = Color(0.72, 0.84, 0.94, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 text = "Nice shot — one point added."
-horizontal_alignment = 1
+horizontal_alignment = 0
+text_overrun_behavior = 3
 
 [node name="IncomingDirection" type="Control" parent="Root"]
 unique_name_in_owner = true
@@ -351,35 +361,35 @@ color = Color(1, 0.25, 0.35, 0.2)
 
 [node name="EventPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
-offset_left = 24.0
-offset_top = 250.0
-offset_right = 430.0
-offset_bottom = 388.0
+offset_left = 18.0
+offset_top = 112.0
+offset_right = 330.0
+offset_bottom = 198.0
 theme_override_styles/panel = SubResource("Style_feed")
 
 [node name="Margin" type="MarginContainer" parent="Root/EventPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
 
 [node name="EventFeed" type="Label" parent="Root/EventPanel/Margin"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 12
 text = "Welcome to LAN practice!"
 vertical_alignment = 2
 
 [node name="ConnectionWarning" type="Label" parent="Root"]
 layout_mode = 1
 anchor_right = 1.0
-offset_top = 146.0
-offset_bottom = 180.0
+offset_top = 116.0
+offset_bottom = 142.0
 theme_override_colors/font_color = Color(1, 0.76, 0.3, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 18
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 14
 text = "Connection is catching up..."
 horizontal_alignment = 1
 
@@ -387,24 +397,24 @@ horizontal_alignment = 1
 layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -150.0
-offset_top = 184.0
-offset_right = 150.0
-offset_bottom = 226.0
+offset_left = -120.0
+offset_top = 120.0
+offset_right = 120.0
+offset_bottom = 154.0
 grow_horizontal = 2
 theme_override_styles/panel = SubResource("Style_feed")
 
 [node name="Margin" type="MarginContainer" parent="Root/SpawnProtectionPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 7
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 7
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
 
 [node name="SpawnProtectionLabel" type="Label" parent="Root/SpawnProtectionPanel/Margin"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.52, 1, 0.7, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 13
 text = "YOU CAN'T BE TAGGED  /  SPAWN PROTECTION"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -413,20 +423,20 @@ vertical_alignment = 1
 layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -260.0
-offset_top = 82.0
-offset_right = 260.0
-offset_bottom = 222.0
+offset_left = -210.0
+offset_top = 64.0
+offset_right = 210.0
+offset_bottom = 172.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Style_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/OutOverlay"]
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="Root/OutOverlay/Margin"]
 layout_mode = 2
@@ -435,28 +445,28 @@ theme_override_constants/separation = 4
 [node name="OutTitleLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 17
 text = "TAGGED OUT"
 horizontal_alignment = 1
 
 [node name="SpectatorLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 20
 text = "TEAMMATE"
 horizontal_alignment = 1
 
 [node name="RespawnLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.95, 1, 1)
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "Respawning in 3"
 horizontal_alignment = 1
 
 [node name="SpectatorHintLabel" type="Label" parent="Root/OutOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 11
 text = "A / D  SWITCH PLAYER"
 horizontal_alignment = 1
 
@@ -466,18 +476,18 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -292.0
-offset_top = -150.0
-offset_right = -24.0
-offset_bottom = -24.0
+offset_left = -210.0
+offset_top = -104.0
+offset_right = -18.0
+offset_bottom = -18.0
 theme_override_styles/panel = SubResource("Style_panel")
 
 [node name="Margin" type="MarginContainer" parent="Root/AmmoPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 7
 
 [node name="VBox" type="VBoxContainer" parent="Root/AmmoPanel/Margin"]
 layout_mode = 2
@@ -485,21 +495,21 @@ layout_mode = 2
 [node name="Title" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 12
 text = "PAINTBALLS"
 horizontal_alignment = 2
 
 [node name="AmmoLabel" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 26
 text = "12  /  48"
 horizontal_alignment = 2
 
 [node name="ReloadLabel" type="Label" parent="Root/AmmoPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 1, 0.7, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 11
 text = "REFILLING HOPPER..."
 horizontal_alignment = 2
 
@@ -509,15 +519,15 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -190.0
-offset_top = -72.0
-offset_right = 190.0
-offset_bottom = -38.0
+offset_left = -160.0
+offset_top = -54.0
+offset_right = 160.0
+offset_bottom = -28.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.651, 0.918, 0.776, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.06, 0.1, 0.96)
-theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 17
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 13
 text = "CROUCHED  /  C TO STAND"
 horizontal_alignment = 1
 vertical_alignment = 1
