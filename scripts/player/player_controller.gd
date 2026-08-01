@@ -14,6 +14,7 @@ signal crouch_state_changed(crouching: bool, stand_blocked: bool)
 @export var maximum_pitch_degrees: float = 82.0
 @export var normal_fov: float = 75.0
 @export var aimed_fov: float = 65.0
+@export var sprint_fov: float = 79.0
 @export var crouch_speed: float = 3.2
 @export_range(0.55, 0.8, 0.01) var crouch_height_ratio: float = 0.64
 
@@ -93,7 +94,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.25
 	move_and_slide()
 	var aiming := Input.is_action_pressed(&"aim")
-	camera.fov = lerpf(camera.fov, aimed_fov if aiming else normal_fov, clampf(delta * 10.0, 0.0, 1.0))
+	camera.fov = lerpf(camera.fov, _camera_fov_target(aiming, sprinting), clampf(delta * 9.0, 0.0, 1.0))
 	if Input.is_action_just_pressed(&"fire"):
 		marker.try_fire(Vector2(velocity.x, velocity.z).length(), aiming)
 	if Input.is_action_just_pressed(&"reload"):
@@ -145,8 +146,28 @@ func _update_presentation(sprinting: bool, aiming: bool, reloading: bool) -> voi
 		aiming,
 		reloading
 	)
-	marker.set_view_state(horizontal_speed, aiming, is_crouching)
+	var relative_velocity := global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	var presentation_move := Vector2(relative_velocity.x, relative_velocity.z)
+	if presentation_move.length_squared() > 0.0001:
+		presentation_move = presentation_move.normalized()
+	marker.set_view_state(
+		horizontal_speed,
+		aiming,
+		is_crouching,
+		presentation_move,
+		is_on_floor(),
+		velocity.y
+	)
 	marker.set_reload_presentation(reloading, marker.reload_duration)
+
+
+func _camera_fov_target(aiming: bool, sprinting: bool) -> float:
+	if aiming:
+		return aimed_fov
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("reduce_motion")):
+		return normal_fov
+	return sprint_fov if sprinting else normal_fov
 
 
 func configure_family_profile(

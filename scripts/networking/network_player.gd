@@ -310,7 +310,7 @@ func _collect_local_input() -> void:
 
 
 func _update_local_camera(delta: float) -> void:
-	camera.fov = lerpf(camera.fov, aimed_fov if _local_aiming else normal_fov, clampf(delta * 10.0, 0.0, 1.0))
+	camera.fov = lerpf(camera.fov, _camera_fov_target(_local_aiming, _local_sprint), clampf(delta * 9.0, 0.0, 1.0))
 
 
 func _send_local_input(delta: float) -> void:

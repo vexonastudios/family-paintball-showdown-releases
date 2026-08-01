@@ -34,6 +34,16 @@ var _rest_rotation: Vector3
 var _view_speed: float = 0.0
 var _view_aiming: bool = false
 var _view_crouching: bool = false
+var _view_move_input: Vector2 = Vector2.ZERO
+var _view_grounded: bool = true
+var _view_vertical_speed: float = 0.0
+var _view_state_initialized: bool = false
+var _aim_blend: float = 0.0
+var _sprint_blend: float = 0.0
+var _crouch_blend: float = 0.0
+var _airborne_blend: float = 0.0
+var _landing_offset: float = 0.0
+var _jump_offset: float = 0.0
 var _recoil_strength: float = 0.0
 var _sway_time: float = 0.0
 var _presentation_reloading: bool = false
@@ -71,21 +81,33 @@ func _process(delta: float) -> void:
 		motion_scale = 0.18
 	_sway_time += delta * (2.0 + minf(_view_speed, 8.0) * 0.45)
 	_recoil_strength = move_toward(_recoil_strength, 0.0, delta * 7.5)
-	var movement_amount := clampf(_view_speed / 7.4, 0.0, 1.0) * motion_scale
+	_aim_blend = lerpf(_aim_blend, 1.0 if _view_aiming else 0.0, clampf(delta * 11.0, 0.0, 1.0))
+	var sprinting := _view_speed > 6.2 and not _view_aiming and not _presentation_reloading
+	_sprint_blend = lerpf(_sprint_blend, 1.0 if sprinting else 0.0, clampf(delta * 8.5, 0.0, 1.0))
+	_crouch_blend = lerpf(_crouch_blend, 1.0 if _view_crouching else 0.0, clampf(delta * 10.0, 0.0, 1.0))
+	_airborne_blend = lerpf(_airborne_blend, 0.0 if _view_grounded else 1.0, clampf(delta * 7.0, 0.0, 1.0))
+	_landing_offset = move_toward(_landing_offset, 0.0, delta * 0.28)
+	_jump_offset = move_toward(_jump_offset, 0.0, delta * 0.18)
+	var movement_amount := clampf(_view_speed / 7.4, 0.0, 1.0) * motion_scale * lerpf(1.0, 0.28, _aim_blend)
 	var bob := Vector3(
 		sin(_sway_time * 1.85) * 0.012 * movement_amount,
 		absf(cos(_sway_time * 3.7)) * 0.009 * movement_amount,
 		0.0
 	)
 	var aim_position := Vector3(0.035, -0.19, -0.64)
-	var target_position := _rest_position.lerp(aim_position, 0.88 if _view_aiming else 0.0)
-	var sprinting := _view_speed > 6.2 and not _view_aiming and not _presentation_reloading
-	if _view_crouching:
-		target_position.y -= 0.018
+	var target_position := _rest_position.lerp(aim_position, _aim_blend * 0.88)
+	target_position.y -= 0.026 * _crouch_blend * motion_scale
 	var target_rotation := _rest_rotation
-	if sprinting:
-		target_position += Vector3(0.085, -0.11, 0.055) * motion_scale
-		target_rotation += Vector3(-0.08, 0.12, 0.2) * motion_scale
+	target_position += Vector3(0.085, -0.11, 0.055) * _sprint_blend * motion_scale
+	target_rotation += Vector3(-0.08, 0.12, 0.2) * _sprint_blend * motion_scale
+	var strafe_amount := clampf(_view_move_input.x, -1.0, 1.0) * movement_amount
+	target_position.x += strafe_amount * 0.018
+	target_rotation.y -= strafe_amount * 0.018
+	target_rotation.z -= strafe_amount * 0.047
+	target_position += Vector3(0.0, -0.022, 0.025) * _airborne_blend * motion_scale
+	target_position.y += (_landing_offset + _jump_offset) * motion_scale
+	target_rotation.x -= _landing_offset * 0.85 * motion_scale
+	target_rotation.z += _jump_offset * 0.35 * motion_scale
 	var reload_arc := 0.0
 	if _presentation_reloading:
 		_presentation_reload_elapsed = minf(
@@ -216,10 +238,38 @@ func emit_ammo_state() -> void:
 	ammo_changed.emit(ammo_in_hopper, reserve_ammo)
 
 
-func set_view_state(horizontal_speed: float, aiming: bool, crouching: bool) -> void:
+func set_view_state(
+		horizontal_speed: float,
+		aiming: bool,
+		crouching: bool,
+		move_input: Vector2 = Vector2.ZERO,
+		grounded: bool = true,
+		vertical_speed: float = 0.0
+	) -> void:
+	if _view_state_initialized:
+		if _view_grounded and not grounded and vertical_speed > 0.35:
+			_jump_offset = maxf(_jump_offset, 0.024)
+		elif not _view_grounded and grounded:
+			var landing_strength := clampf(absf(_view_vertical_speed) / 7.5, 0.35, 1.0)
+			_landing_offset = minf(_landing_offset, -lerpf(0.028, 0.062, landing_strength))
+	_view_state_initialized = true
 	_view_speed = maxf(0.0, horizontal_speed)
 	_view_aiming = aiming
 	_view_crouching = crouching
+	_view_move_input = move_input.limit_length(1.0)
+	_view_grounded = grounded
+	_view_vertical_speed = vertical_speed
+
+
+func get_motion_presentation_state() -> Dictionary:
+	return {
+		"aim_blend": _aim_blend,
+		"sprint_blend": _sprint_blend,
+		"crouch_blend": _crouch_blend,
+		"airborne_blend": _airborne_blend,
+		"landing_offset": _landing_offset,
+		"strafe_input": _view_move_input.x,
+	}
 
 
 func get_crosshair_state() -> Dictionary:
