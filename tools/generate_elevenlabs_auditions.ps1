@@ -19,6 +19,25 @@ if ([string]::IsNullOrWhiteSpace($ApiKey)) {
 if ([string]::IsNullOrWhiteSpace($ApiKey)) {
     throw "An ElevenLabs API key is required."
 }
+if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+    throw "ffmpeg is required to create level-matched review copies."
+}
+
+function New-FootstepReviewCopy {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$SourcePath,
+        [Parameter(Mandatory = $true)]
+        [string]$OptionName
+    )
+
+    $reviewPath = Join-Path $destination ($OptionName + "_review.mp3")
+    & ffmpeg -hide_banner -loglevel error -y -i $SourcePath `
+        -af "loudnorm=I=-24:TP=-4:LRA=5" -ar 44100 -b:a 128k $reviewPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Audio review processing failed for $OptionName."
+    }
+}
 
 $footstepOptions = @(
     @{
@@ -82,6 +101,7 @@ try {
             } | ConvertTo-Json -Compress
             $outputPath = Join-Path $destination ($option.Name + ".mp3")
             Invoke-WebRequest -Method Post -Uri $soundEndpoint -Headers $headers -ContentType "application/json" -Body $request -OutFile $outputPath -TimeoutSec 120 | Out-Null
+            New-FootstepReviewCopy -SourcePath $outputPath -OptionName $option.Name
         }
     }
 
