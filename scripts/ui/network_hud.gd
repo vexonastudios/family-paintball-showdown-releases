@@ -32,6 +32,7 @@ var _map_walkthrough: bool = false
 var _notification_priority: int = -1
 var _notification_queue: Array[Dictionary] = []
 var _notification_tween: Tween = null
+var _last_near_miss_msec: int = -1000
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
@@ -93,6 +94,7 @@ var _notification_tween: Tween = null
 @onready var tagged_impact_audio: AudioStreamPlayer = $TaggedImpactAudio
 @onready var out_stumble_audio: AudioStreamPlayer = $OutStumbleAudio
 @onready var out_stumble_timer: Timer = $OutStumbleTimer
+@onready var near_miss_timer: Timer = $NearMissTimer
 
 
 func _ready() -> void:
@@ -116,6 +118,7 @@ func _ready() -> void:
 	tagged_impact_audio.stream = FriendlyAudio.tagged_impact()
 	out_stumble_audio.stream = FriendlyAudio.out_stumble()
 	out_stumble_timer.timeout.connect(_play_out_stumble)
+	near_miss_timer.timeout.connect(_clear_near_miss)
 	resume_button.pressed.connect(_close_local_menu)
 	settings_button.pressed.connect(_open_settings)
 	leave_button.pressed.connect(leave_requested.emit)
@@ -443,6 +446,19 @@ func show_match_notice(title: String, detail: String = "", category: int = NOTIC
 	_show_notification(title, detail, accent, 2.1, category)
 
 
+func show_nearby_impact(direction_radians: float) -> void:
+	if _notification_priority >= NOTICE_CRITICAL or out_overlay.visible:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_near_miss_msec < 520:
+		return
+	_last_near_miss_msec = now
+	incoming_direction.visible = true
+	incoming_direction.rotation = direction_radians
+	incoming_arrow.color = Color("ffd166e8")
+	near_miss_timer.start()
+
+
 func _show_notification(title: String, detail: String, accent: Color, duration: float, priority: int) -> void:
 	var notice := {
 		"title": title.strip_edges().to_upper(),
@@ -656,3 +672,8 @@ func _set_edge_flash_visible(visible: bool) -> void:
 	edge_flash_bottom.visible = visible
 	edge_flash_left.visible = visible
 	edge_flash_right.visible = visible
+
+
+func _clear_near_miss() -> void:
+	if _notification_priority < NOTICE_CRITICAL:
+		incoming_direction.visible = false

@@ -240,6 +240,7 @@ func _on_server_paintball_impact(
 		return
 	_server_event_id += 1
 	splat_pool.place_splat(world_position, normal, paint_color)
+	_show_local_nearby_impact(world_position)
 	for recipient_id in _admitted_remote_peer_ids():
 		_replicate_impact.rpc_id(recipient_id, _server_event_id, world_position, normal, paint_color)
 	if collider is NetworkPaintballPlayer and shooter is NetworkPaintballPlayer:
@@ -397,6 +398,7 @@ func _receive_accepted_shot(_event_id: int) -> void:
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _replicate_impact(_event_id: int, world_position: Vector3, normal: Vector3, paint_color: Color) -> void:
 	splat_pool.place_splat(world_position, normal, paint_color)
+	_show_local_nearby_impact(world_position)
 
 
 @rpc("authority", "call_remote", "reliable", 1)
@@ -503,6 +505,28 @@ func _handle_tag_local(
 		hud.show_tagged_feedback(paint_color, shooter_name, direction_radians, has_direction)
 		if save_data != null:
 			save_data.call(&"record_local_times_tagged")
+
+
+func _show_local_nearby_impact(world_position: Vector3) -> void:
+	if local_player == null or local_player.is_out:
+		return
+	var distance := local_player.global_position.distance_to(world_position)
+	if distance < 0.75 or distance > 3.2:
+		return
+	var toward_impact := world_position - local_player.global_position
+	toward_impact.y = 0.0
+	var view_forward := -local_player.camera.global_basis.z
+	view_forward.y = 0.0
+	var view_right := local_player.camera.global_basis.x
+	view_right.y = 0.0
+	if toward_impact.length_squared() <= 0.01 or view_forward.length_squared() <= 0.01:
+		return
+	toward_impact = toward_impact.normalized()
+	var direction_radians := atan2(
+		toward_impact.dot(view_right.normalized()),
+		toward_impact.dot(view_forward.normalized())
+	)
+	hud.show_nearby_impact(direction_radians)
 
 
 func _on_menu_open_changed(open: bool) -> void:

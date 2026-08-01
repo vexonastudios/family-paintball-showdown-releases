@@ -113,6 +113,15 @@ func _run() -> void:
 			"Spawn protection clearly explains its benefit and remaining time"
 		)
 		match_scene.hud.set_spawn_protection(false)
+		match_scene.hud.show_nearby_impact(-PI * 0.5)
+		_check(
+			match_scene.hud.incoming_direction.visible
+				and is_equal_approx(match_scene.hud.incoming_direction.rotation, -PI * 0.5)
+				and match_scene.hud.incoming_arrow.color.is_equal_approx(Color("ffd166e8")),
+			"A nearby paint impact produces a short amber direction cue"
+		)
+		match_scene.hud.call(&"_clear_near_miss")
+		_check(not match_scene.hud.incoming_direction.visible, "Near-miss direction clears independently without adding HUD spam")
 		var standing_eye_height := local_player.get_current_eye_height()
 		Input.action_press(&"crouch")
 		await physics_frame

@@ -841,5 +841,9 @@ volume_db = 0.0
 wait_time = 0.11
 one_shot = true
 
+[node name="NearMissTimer" type="Timer" parent="."]
+wait_time = 0.72
+one_shot = true
+
 [node name="SettingsPanel" parent="Root" instance=ExtResource("2_settings_panel")]
 unique_name_in_owner = true
