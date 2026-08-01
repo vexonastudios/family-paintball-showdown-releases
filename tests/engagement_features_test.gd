@@ -24,8 +24,20 @@ func _run() -> void:
 	await process_frame
 	var walkthrough_option := menu.get_node("%WalkthroughMapOption") as OptionButton
 	var walkthrough_button := menu.get_node("%WalkthroughButton") as Button
+	var connection_help_button := menu.get_node("%ConnectionHelpButton") as Button
+	var connection_help_overlay := menu.get_node("%ConnectionHelpOverlay") as Control
 	_check(walkthrough_option.item_count == PaintballMatchConfig.map_ids().size(), "Main menu lists every walkthrough arena")
 	_check(walkthrough_button.text == "WALK THROUGH MAP", "Main menu exposes a clear walkthrough action")
+	_check(connection_help_button.text == "CONNECTION HELP", "Main menu exposes connection help without entering a lobby")
+	menu.call(&"_open_connection_help")
+	var diagnostic_text := str((menu.get_node("%ConnectionDiagnosticsLabel") as Label).text)
+	_check(connection_help_overlay.visible, "Connection help opens as an in-menu overlay")
+	_check(diagnostic_text.contains("LAN address:"), "Connection help reports this PC's usable LAN address state")
+	_check(diagnostic_text.contains("UDP 27840") and diagnostic_text.contains("UDP 27841"), "Connection help identifies both required UDP ports")
+	_check(diagnostic_text.contains("Build:") and diagnostic_text.contains("Network protocol:"), "Connection help identifies build compatibility")
+	_check(not diagnostic_text.contains("127.0.0.1\nBuild:"), "Connection help never recommends loopback as the host address")
+	menu.call(&"_close_connection_help")
+	_check(not connection_help_overlay.visible, "Connection help closes without leaving the main menu")
 	for map_index in walkthrough_option.item_count:
 		walkthrough_option.select(map_index)
 		_check(

@@ -35,6 +35,9 @@ static func apply_network_menu(root: Control) -> void:
 	(root.get_node("%ManualJoinCard") as PanelContainer).add_theme_stylebox_override(
 		&"panel", make_panel_style(Color("101f31dd"), Color("4ac8ff55"), 10)
 	)
+	(root.get_node("%ConnectionHelpPanel") as PanelContainer).add_theme_stylebox_override(
+		&"panel", make_panel_style(Color("091522fa"), Color("4ac8ffaa"), 16)
+	)
 	(root.get_node("%MatchSettingsPanel") as PanelContainer).add_theme_stylebox_override(
 		&"panel", make_panel_style(Color("101f31e8"), Color("5c7fa266"), 12)
 	)
@@ -48,6 +51,9 @@ static func apply_network_menu(root: Control) -> void:
 	style_button(root.get_node("%PracticeBotsButton") as Button, COLOR_GREEN, false, false)
 	style_button(root.get_node("%JoinIpButton") as Button, COLOR_ORANGE, true, true)
 	style_button(root.get_node("%SettingsButton") as Button, COLOR_GREEN, false, false)
+	style_button(root.get_node("%ConnectionHelpButton") as Button, COLOR_BLUE, false, false)
+	style_button(root.get_node("%CopyAddressButton") as Button, COLOR_BLUE, true, true)
+	style_button(root.get_node("%CloseConnectionHelpButton") as Button, Color("7890a8"), false, false)
 	style_button(root.get_node("%QuitButton") as Button, Color("7890a8"), false, false)
 	style_button(root.get_node("%HostNowButton") as Button, COLOR_GREEN, true, true)
 	style_button(root.get_node("%HostBackButton") as Button, Color("7890a8"), false, false)

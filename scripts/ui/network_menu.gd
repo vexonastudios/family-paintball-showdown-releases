@@ -51,8 +51,13 @@ const COLOR_ERROR := PaintballUIStyle.COLOR_ERROR
 @onready var ip_edit: LineEdit = %IpEdit
 @onready var join_ip_button: Button = %JoinIpButton
 @onready var settings_button: Button = %SettingsButton
+@onready var connection_help_button: Button = %ConnectionHelpButton
 @onready var quit_button: Button = %QuitButton
 @onready var settings_panel: PaintballSettingsPanel = %SettingsPanel
+@onready var connection_help_overlay: Control = %ConnectionHelpOverlay
+@onready var connection_diagnostics_label: Label = %ConnectionDiagnosticsLabel
+@onready var copy_address_button: Button = %CopyAddressButton
+@onready var close_connection_help_button: Button = %CloseConnectionHelpButton
 
 @onready var server_name_edit: LineEdit = %ServerNameEdit
 @onready var max_players_spin: SpinBox = %MaxPlayersSpin
@@ -130,6 +135,11 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if connection_help_overlay.visible:
+		if event.is_action_pressed(&"pause"):
+			_close_connection_help()
+			get_viewport().set_input_as_handled()
+		return
 	if settings_panel.is_open():
 		return
 	if not event.is_action_pressed(&"pause"):
@@ -147,6 +157,9 @@ func _connect_controls() -> void:
 	find_page_button.pressed.connect(_on_find_pressed)
 	join_ip_button.pressed.connect(_on_join_ip_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
+	connection_help_button.pressed.connect(_open_connection_help)
+	copy_address_button.pressed.connect(_copy_primary_address)
+	close_connection_help_button.pressed.connect(_close_connection_help)
 	settings_panel.closed.connect(_on_settings_closed)
 	quit_button.pressed.connect(_on_quit_pressed)
 	ip_edit.text_submitted.connect(_on_ip_submitted)
@@ -223,6 +236,46 @@ func _on_settings_closed() -> void:
 	if _settings != null and _settings.has_method(&"get_graphics_quality_name"):
 		quality_name = str(_settings.call(&"get_graphics_quality_name"))
 	_set_status("Settings saved. New arenas will use the %s graphics profile." % quality_name)
+
+
+func _open_connection_help() -> void:
+	var addresses: Array[String] = []
+	if _network != null and _network.has_method(&"get_local_ipv4_addresses"):
+		for raw_address in _network.call(&"get_local_ipv4_addresses"):
+			addresses.append(str(raw_address))
+	var address_text := ", ".join(addresses) if not addresses.is_empty() else "No usable LAN IPv4 address found"
+	var build_version := str(ProjectSettings.get_setting("application/config/version", "unknown"))
+	var protocol := 0
+	if _network != null and _network.has_method(&"get_build_version"):
+		build_version = str(_network.call(&"get_build_version"))
+	if _network != null and _network.has_method(&"get_network_protocol"):
+		protocol = int(_network.call(&"get_network_protocol"))
+	connection_diagnostics_label.text = (
+		"THIS PC\nLAN address: %s\nBuild: %s    Network protocol: %d\n\n"
+		+ "PORTS\nGame traffic: UDP 27840    Discovery: UDP 27841\n\n"
+		+ "QUICK CHECK\n1. Put every PC on the same normal home Wi-Fi or Ethernet.\n"
+		+ "2. Allow Paintball Party LAN on Private networks in Windows Firewall.\n"
+		+ "3. Use exactly the same game ZIP on every PC.\n"
+		+ "4. Avoid guest Wi-Fi, VPN adapters, and router client isolation."
+	) % [address_text, build_version, protocol]
+	copy_address_button.disabled = addresses.is_empty()
+	connection_help_overlay.visible = true
+	close_connection_help_button.grab_focus()
+
+
+func _copy_primary_address() -> void:
+	if _network == null or not _network.has_method(&"get_primary_local_ipv4"):
+		return
+	var address := str(_network.call(&"get_primary_local_ipv4"))
+	DisplayServer.clipboard_set(address)
+	copy_address_button.text = "COPIED: %s" % address
+	_set_status("Host address copied. Paste it into Join by IP on another PC.")
+
+
+func _close_connection_help() -> void:
+	connection_help_overlay.visible = false
+	copy_address_button.text = "COPY HOST ADDRESS"
+	connection_help_button.grab_focus()
 
 
 func _refresh_local_stats() -> void:

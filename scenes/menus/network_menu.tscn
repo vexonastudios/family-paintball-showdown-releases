@@ -384,6 +384,13 @@ layout_mode = 2
 text = "SETTINGS"
 tooltip_text = "Display, graphics, audio, controls, key bindings, and accessibility."
 
+[node name="ConnectionHelpButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(178, 38)
+layout_mode = 2
+text = "CONNECTION HELP"
+tooltip_text = "Show this PC's LAN address, build information, and troubleshooting steps."
+
 [node name="QuitButton" type="Button" parent="SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(110, 38)
@@ -1054,3 +1061,95 @@ one_shot = true
 
 [node name="SettingsPanel" parent="." instance=ExtResource("4_settings_panel")]
 unique_name_in_owner = true
+
+[node name="ConnectionHelpOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Dim" type="ColorRect" parent="ConnectionHelpOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0157, 0.0353, 0.0588, 0.86)
+
+[node name="Center" type="CenterContainer" parent="ConnectionHelpOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ConnectionHelpPanel" type="PanelContainer" parent="ConnectionHelpOverlay/Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(720, 530)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Eyebrow" type="Label" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2824, 0.8157, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "HOME NETWORK CHECK"
+
+[node name="Heading" type="Label" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "CONNECTION HELP"
+
+[node name="ConnectionDiagnosticsLabel" type="Label" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.8627, 0.9294, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "Checking this PC's network information..."
+autowrap_mode = 2
+selectable = true
+
+[node name="Hint" type="Label" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.7608, 0.851, 1)
+theme_override_font_sizes/font_size = 14
+text = "If automatic discovery finds nothing, enter the host address above on the other PCs. Never use 127.0.0.1 on a different PC."
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CopyAddressButton" type="Button" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 48)
+layout_mode = 2
+text = "COPY HOST ADDRESS"
+
+[node name="Spacer" type="Control" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CloseConnectionHelpButton" type="Button" parent="ConnectionHelpOverlay/Center/ConnectionHelpPanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 48)
+layout_mode = 2
+text = "CLOSE"
