@@ -214,6 +214,7 @@ func set_competitive_state(out: bool, protected: bool, enabled: bool = true) -> 
 	collision_layer = 0 if out else 2
 	collision_mask = 0 if out else 5
 	avatar.set_out(out)
+	avatar.set_spawn_protected(spawn_protected)
 	marker.visible = _is_local_player and not out and enabled
 
 

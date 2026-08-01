@@ -124,6 +124,15 @@ func _run() -> void:
 	_check(identity_plate != null and identity_plate.visibility_range_end <= 34.0, "Remote identity uses one bounded distance-fading plate")
 	_check(name_label != null and name_label.text == "Paint Pal 3" and name_label.pixel_size <= 0.0035, "Nameplate is compact and omits redundant team text")
 	_check(portraits.size() == 1 and remote_player.avatar.find_child("PortraitBadge", true, false) == null, "Family portrait appears once inside the identity plate")
+	var readability_ring := remote_player.avatar.get_node_or_null("ReadabilityRing") as MeshInstance3D
+	var protection_shell := remote_player.avatar.get_node_or_null("SpawnProtectionShell") as MeshInstance3D
+	_check(readability_ring != null and readability_ring.visible and readability_ring.visibility_range_end <= 24.0, "Remote players use a bounded team-color grounding cue")
+	remote_player.set_competitive_state(false, true, true)
+	_check(protection_shell != null and protection_shell.visible, "Spawn protection adds a restrained visible shell")
+	remote_player.set_competitive_state(true, false, true)
+	_check(not readability_ring.visible and not protection_shell.visible, "Out players retire readability and protection visuals")
+	remote_player.set_competitive_state(false, false, true)
+	_check(readability_ring.visible and not protection_shell.visible, "Respawning restores only the active readability cue")
 	remote_player.avatar.stop_audio_for_tests()
 	remote_player.marker.action_audio.stop()
 	remote_player.marker.action_audio.stream = null

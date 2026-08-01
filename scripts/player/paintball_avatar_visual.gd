@@ -69,10 +69,20 @@ var _motion_vertical_speed: float = 0.0
 var _motion_initialized: bool = false
 var _step_elapsed: float = 0.0
 var _step_random := RandomNumberGenerator.new()
+var _readability_ring: MeshInstance3D
+var _protection_shell: MeshInstance3D
+var _readability_ring_material: StandardMaterial3D
+var _protection_shell_material: StandardMaterial3D
+var _spawn_protected: bool = false
+var _readability_elapsed: float = 0.0
+var _reduce_motion: bool = false
 
 
 func _ready() -> void:
 	_step_random.randomize()
+	var settings := get_node_or_null("/root/SettingsManager")
+	_reduce_motion = settings != null and bool(settings.get("reduce_motion"))
+	_build_readability_visuals()
 	_movement_audio = AudioStreamPlayer3D.new()
 	_movement_audio.name = "MovementAudio"
 	_movement_audio.bus = &"Effects"
@@ -89,6 +99,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_footsteps(delta)
+	_update_readability_visuals(delta)
 	if _death_hide_remaining > 0.0:
 		_death_hide_remaining = maxf(0.0, _death_hide_remaining - delta)
 		if _death_hide_remaining <= 0.0 and _is_out and is_instance_valid(_model_root):
@@ -111,6 +122,7 @@ func configure(
 	else:
 		_refresh_cosmetics()
 	_apply_render_layer(self)
+	_refresh_readability_state()
 
 
 func update_presentation(
@@ -167,9 +179,11 @@ func play_fire() -> void:
 
 func set_out(out: bool) -> void:
 	if out == _is_out:
+		_refresh_readability_state()
 		return
 	_is_out = out
 	_set_identity_visible(not out)
+	_refresh_readability_state()
 	if not is_instance_valid(_model_root):
 		return
 	if out:
@@ -187,6 +201,12 @@ func set_out(out: bool) -> void:
 			_animation_tree.active = true
 			_current_locomotion = &"idle"
 			_locomotion.start(&"idle", true)
+
+
+func set_spawn_protected(protected: bool) -> void:
+	_spawn_protected = protected and not _is_out
+	_readability_elapsed = 0.0
+	_refresh_readability_state()
 
 
 func register_identity_node(node: Node3D) -> void:
@@ -465,6 +485,90 @@ func _refresh_cosmetics() -> void:
 		var team_mesh := _model_root.find_child(team_mesh_name, true, false) as MeshInstance3D
 		if team_mesh != null:
 			team_mesh.material_override = _material(_team_color.lightened(0.08), 0.58, 0.02)
+	_refresh_readability_materials()
+
+
+func _build_readability_visuals() -> void:
+	_readability_ring = MeshInstance3D.new()
+	_readability_ring.name = "ReadabilityRing"
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = 0.48
+	ring_mesh.bottom_radius = 0.48
+	ring_mesh.height = 0.018
+	ring_mesh.radial_segments = 24
+	_readability_ring.mesh = ring_mesh
+	_readability_ring.position.y = 0.025
+	_readability_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_readability_ring.visibility_range_end = 24.0
+	_readability_ring.visibility_range_end_margin = 4.0
+	_readability_ring.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(_readability_ring)
+
+	_protection_shell = MeshInstance3D.new()
+	_protection_shell.name = "SpawnProtectionShell"
+	var shell_mesh := SphereMesh.new()
+	shell_mesh.radius = 0.64
+	shell_mesh.height = 1.88
+	shell_mesh.radial_segments = 16
+	shell_mesh.rings = 8
+	_protection_shell.mesh = shell_mesh
+	_protection_shell.position.y = 0.94
+	_protection_shell.scale = Vector3(0.86, 1.0, 0.86)
+	_protection_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_protection_shell.visibility_range_end = 28.0
+	_protection_shell.visibility_range_end_margin = 5.0
+	_protection_shell.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(_protection_shell)
+	_refresh_readability_materials()
+	_refresh_readability_state()
+
+
+func _refresh_readability_materials() -> void:
+	if not is_instance_valid(_readability_ring) or not is_instance_valid(_protection_shell):
+		return
+	_readability_ring_material = StandardMaterial3D.new()
+	_readability_ring_material.albedo_color = Color(_team_color, 0.20)
+	_readability_ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_readability_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_readability_ring_material.emission_enabled = true
+	_readability_ring_material.emission = _team_color.lightened(0.08)
+	_readability_ring_material.emission_energy_multiplier = 0.36
+	_readability_ring_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_readability_ring_material.render_priority = -2
+	_readability_ring.material_override = _readability_ring_material
+
+	_protection_shell_material = StandardMaterial3D.new()
+	_protection_shell_material.albedo_color = Color(_team_color.lightened(0.18), 0.105)
+	_protection_shell_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_protection_shell_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_protection_shell_material.emission_enabled = true
+	_protection_shell_material.emission = _team_color.lightened(0.25)
+	_protection_shell_material.emission_energy_multiplier = 0.44
+	_protection_shell_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_protection_shell_material.render_priority = -1
+	_protection_shell.material_override = _protection_shell_material
+
+
+func _refresh_readability_state() -> void:
+	if not is_instance_valid(_readability_ring) or not is_instance_valid(_protection_shell):
+		return
+	var remote_and_active := not _is_local_player and not _is_out
+	_readability_ring.visible = remote_and_active
+	_protection_shell.visible = remote_and_active and _spawn_protected
+	if not _protection_shell.visible:
+		_protection_shell.scale = Vector3(0.86, 1.0, 0.86)
+
+
+func _update_readability_visuals(delta: float) -> void:
+	if not is_instance_valid(_protection_shell) or not _protection_shell.visible:
+		return
+	_readability_elapsed += delta
+	var pulse := 0.5 if _reduce_motion else (sin(_readability_elapsed * 4.6) * 0.5 + 0.5)
+	var shell_alpha := lerpf(0.075, 0.135, pulse)
+	_protection_shell_material.albedo_color = Color(_team_color.lightened(0.18), shell_alpha)
+	if not _reduce_motion:
+		var width := lerpf(0.85, 0.89, pulse)
+		_protection_shell.scale = Vector3(width, lerpf(0.99, 1.015, pulse), width)
 
 
 func _make_bone_socket(socket_name: String, bone_name: StringName) -> BoneAttachment3D:
