@@ -159,6 +159,7 @@ func _build_industrial_scenery() -> void:
 		var x := -40.0 + float(index) * 11.43
 		create_model_prop("NorthWallModule%d" % index, FACTORY_ROOT + ("structure-window-wide.glb" if index % 2 == 0 else "structure-wall.glb"), Vector3(x, 0.0, -35.85), Vector3.ONE * 1.9, Vector3(0.0, PI * 0.5, 0.0), 72.0)
 		create_model_prop("SouthWallModule%d" % index, FACTORY_ROOT + ("structure-doorway-wide.glb" if index in [2, 5] else "structure-wall.glb"), Vector3(x, 0.0, 35.85), Vector3.ONE * 1.9, Vector3(0.0, -PI * 0.5, 0.0), 72.0)
+	_create_perimeter_module_collision()
 	# The procedural ramps already provide clean, exact collision and readable
 	# safety stripes. The old imported stair props occupied the same space at a
 	# different pitch, producing visibly doubled steps and rails.
@@ -169,3 +170,45 @@ func _build_industrial_scenery() -> void:
 	for index in 8:
 		var cone_x := -38.0 + float(index) * 10.86
 		create_model_prop("SafetyCone%d" % index, FACTORY_ROOT + "cone.glb", Vector3(cone_x, 0.0, 34.7), Vector3.ONE * 1.7, Vector3.ZERO, 44.0)
+
+
+func _create_perimeter_module_collision() -> void:
+	# The imported wall modules include substantial steel uprights in front of the
+	# procedural shell. Keep all shapes on one body so those visible supports are
+	# solid without spending sixteen additional StaticBody3D nodes.
+	var body := StaticBody3D.new()
+	body.name = "PerimeterModuleCollision"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	geometry.add_child(body)
+	for index in 8:
+		var x := -40.0 + float(index) * 11.43
+		_add_perimeter_module_shape(
+			body,
+			"NorthWallModuleCollision%d" % index,
+			Vector3(x + 0.95, 2.79, -35.85),
+			3.58 if index % 2 == 0 else 1.79
+		)
+		_add_perimeter_module_shape(
+			body,
+			"SouthWallModuleCollision%d" % index,
+			Vector3(x - 0.95, 2.79, 35.85),
+			3.58 if index in [2, 5] else 1.79
+		)
+
+
+func _add_perimeter_module_shape(
+		body: StaticBody3D,
+		shape_name: String,
+		shape_position: Vector3,
+		depth: float
+	) -> void:
+	var collision := CollisionShape3D.new()
+	collision.name = shape_name
+	collision.position = shape_position
+	var shape := BoxShape3D.new()
+	# Insets follow the same conservative fit used by imported gameplay cover.
+	# X is the visible 3.8 m upright width; depth varies for wide modules.
+	shape.size = Vector3(3.58, 5.58, depth)
+	collision.shape = shape
+	body.add_child(collision)

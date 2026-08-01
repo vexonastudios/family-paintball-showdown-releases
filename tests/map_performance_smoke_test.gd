@@ -32,6 +32,8 @@ func _run() -> void:
 		_check(arena.find_children("*", "Light3D", true, false).is_empty(), "%s adds no per-map lights" % map_id)
 		_check(arena.find_children("*", "GPUParticles3D", true, false).is_empty(), "%s adds no runtime GPU particles" % map_id)
 		_check(_model_cover_collisions_fit(arena), "%s imported cover collisions stay inside visible props" % map_id)
+		if map_id == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE:
+			_check(_warehouse_modules_are_solid(arena), "%s visible perimeter supports have authoritative collision" % map_id)
 		_check(_has_surface_variation(arena), "%s uses subtle repeated surface grain instead of flat primitive color" % map_id)
 		_check(_has_bounded_route_markings(arena), "%s gives both teams a compact three-route navigation vocabulary" % map_id)
 		_check_spawn_contract(arena, map_id)
@@ -78,6 +80,20 @@ func _model_cover_collisions_fit(arena: PaintballArena) -> bool:
 		var visual := body.get_meta(&"visible_cover_bounds") as AABB
 		var fitted := body.get_meta(&"fitted_collision_size") as Vector3
 		if fitted.x > visual.size.x + 0.01 or fitted.y > visual.size.y + 0.01 or fitted.z > visual.size.z + 0.01:
+			return false
+	return true
+
+
+func _warehouse_modules_are_solid(arena: PaintballArena) -> bool:
+	var body := arena.get_node_or_null("Geometry/PerimeterModuleCollision") as StaticBody3D
+	if body == null or body.collision_layer != 1:
+		return false
+	var shapes := body.find_children("*WallModuleCollision*", "CollisionShape3D", false, false)
+	if shapes.size() != 16:
+		return false
+	for shape_variant in shapes:
+		var collision := shape_variant as CollisionShape3D
+		if collision == null or collision.disabled or not (collision.shape is BoxShape3D):
 			return false
 	return true
 

@@ -8,3 +8,5 @@ builds/
 .DS_Store
 Thumbs.db
 
+# Local generated media auditions. Chosen, processed assets move into assets/.
+auditions/
