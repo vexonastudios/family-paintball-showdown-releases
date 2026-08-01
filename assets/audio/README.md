@@ -1,8 +1,8 @@
 # Audio assets
 
-The shipping sound effects are a deliberately small generated set under
-`elevenlabs/final/`. They are short mono Ogg Vorbis files designed together for
-a polished, family-friendly paintball tone and a low memory/streaming footprint.
+The shipping audio is under `elevenlabs/final/`. Gameplay effects are short mono
+Ogg Vorbis cues designed for a low memory footprint. The longer stereo gameplay
+music is a separately mixed, continuously looping stream on its own Music bus.
 
 See `elevenlabs/PROVENANCE.md` for the reproducible prompt and processing record.
 

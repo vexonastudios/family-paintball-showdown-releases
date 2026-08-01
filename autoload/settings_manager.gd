@@ -12,6 +12,7 @@ const DEFAULT_CONTROLLER_SENSITIVITY := 2.35
 const DEFAULT_CONTROLLER_DEADZONE := 0.18
 const DEFAULT_CONTROLLER_AIM_ASSIST := 0.55
 const DEFAULT_MASTER_VOLUME := 0.85
+const DEFAULT_MUSIC_VOLUME := 0.28
 const DEFAULT_EFFECTS_VOLUME := 0.9
 const CONTROLS_SCHEMA_VERSION := 1
 
@@ -41,6 +42,7 @@ var controller_aim_assist: float = DEFAULT_CONTROLLER_AIM_ASSIST
 var invert_y: bool = false
 var toggle_crouch: bool = true
 var master_volume: float = DEFAULT_MASTER_VOLUME
+var music_volume: float = DEFAULT_MUSIC_VOLUME
 var effects_volume: float = DEFAULT_EFFECTS_VOLUME
 var graphics_quality: int = PaintballGraphicsProfile.BALANCED
 var vsync_enabled: bool = true
@@ -53,7 +55,7 @@ var controller_active: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_ensure_effects_bus()
+	_ensure_audio_buses()
 	load_settings()
 	_ensure_controller_bindings()
 	apply_all()
@@ -88,6 +90,7 @@ func load_settings() -> void:
 		config.get_value("controls", "toggle_crouch", toggle_crouch)
 	)
 	master_volume = clampf(float(config.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
+	music_volume = clampf(float(config.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	effects_volume = clampf(float(config.get_value("audio", "effects_volume", effects_volume)), 0.0, 1.0)
 	var saved_quality := int(config.get_value("graphics", "quality", graphics_quality))
 	graphics_quality = saved_quality if PaintballGraphicsProfile.is_valid_quality(saved_quality) else PaintballGraphicsProfile.BALANCED
@@ -109,6 +112,7 @@ func save_settings() -> Error:
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("controls", "toggle_crouch", toggle_crouch)
 	config.set_value("audio", "master_volume", master_volume)
+	config.set_value("audio", "music_volume", music_volume)
 	config.set_value("audio", "effects_volume", effects_volume)
 	config.set_value("graphics", "quality", graphics_quality)
 	config.set_value("display", "vsync", vsync_enabled)
@@ -137,6 +141,7 @@ func apply_all() -> void:
 
 func apply_audio_settings() -> void:
 	_set_bus_linear_volume(&"Master", master_volume)
+	_set_bus_linear_volume(&"Music", music_volume)
 	_set_bus_linear_volume(&"Effects", effects_volume)
 
 
@@ -229,6 +234,7 @@ func reset_to_defaults() -> void:
 	invert_y = false
 	toggle_crouch = true
 	master_volume = DEFAULT_MASTER_VOLUME
+	music_volume = DEFAULT_MUSIC_VOLUME
 	effects_volume = DEFAULT_EFFECTS_VOLUME
 	graphics_quality = PaintballGraphicsProfile.BALANCED
 	vsync_enabled = true
@@ -525,8 +531,9 @@ func _set_bus_linear_volume(bus_name: StringName, value: float) -> void:
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value, 0.0001)))
 
 
-func _ensure_effects_bus() -> void:
-	if AudioServer.get_bus_index(&"Effects") >= 0:
-		return
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(AudioServer.bus_count - 1, &"Effects")
+func _ensure_audio_buses() -> void:
+	for bus_name in [&"Music", &"Effects"]:
+		if AudioServer.get_bus_index(bus_name) >= 0:
+			continue
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus_name)

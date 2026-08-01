@@ -22,6 +22,8 @@ var _graphics_option: OptionButton
 var _vsync_check: CheckButton
 var _master_slider: HSlider
 var _master_value: Label
+var _music_slider: HSlider
+var _music_value: Label
 var _effects_slider: HSlider
 var _effects_value: Label
 var _sensitivity_slider: HSlider
@@ -248,6 +250,10 @@ func _build_gameplay_tab() -> void:
 	_master_value = _make_value_label()
 	_add_setting_row(grid, "Master Volume", "Overall game volume.", _slider_with_value(_master_slider, _master_value))
 	_master_slider.value_changed.connect(_on_master_changed)
+	_music_slider = _make_slider(0.0, 1.0, 0.01)
+	_music_value = _make_value_label()
+	_add_setting_row(grid, "Music Volume", "Subtle background atmosphere during play.", _slider_with_value(_music_slider, _music_value))
+	_music_slider.value_changed.connect(_on_music_changed)
 	_effects_slider = _make_slider(0.0, 1.0, 0.01)
 	_effects_value = _make_value_label()
 	_add_setting_row(grid, "Effects Volume", "Markers, splats, movement, and feedback.", _slider_with_value(_effects_slider, _effects_value))
@@ -429,6 +435,7 @@ func _sync_from_settings() -> void:
 	_select_option_id(_graphics_option, int(_settings.get("graphics_quality")))
 	_vsync_check.button_pressed = bool(_settings.get("vsync_enabled"))
 	_master_slider.value = float(_settings.get("master_volume"))
+	_music_slider.value = float(_settings.get("music_volume"))
 	_effects_slider.value = float(_settings.get("effects_volume"))
 	_sensitivity_slider.value = float(_settings.get("mouse_sensitivity"))
 	_controller_sensitivity_slider.value = float(_settings.get("controller_sensitivity"))
@@ -454,6 +461,7 @@ func _select_option_id(option: OptionButton, id: int) -> void:
 
 func _refresh_value_labels() -> void:
 	_master_value.text = "%d%%" % int(round(_master_slider.value * 100.0))
+	_music_value.text = "%d%%" % int(round(_music_slider.value * 100.0))
 	_effects_value.text = "%d%%" % int(round(_effects_slider.value * 100.0))
 	_sensitivity_value.text = "%d%%" % int(round(_sensitivity_slider.value / 0.0022 * 100.0))
 	_controller_sensitivity_value.text = "%d%%" % int(round(_controller_sensitivity_slider.value / 2.35 * 100.0))
@@ -525,6 +533,13 @@ func _on_vsync_toggled(enabled: bool) -> void:
 func _on_master_changed(value: float) -> void:
 	if _settings != null:
 		_settings.set("master_volume", value)
+	_refresh_value_labels()
+	_live_notify()
+
+
+func _on_music_changed(value: float) -> void:
+	if _settings != null:
+		_settings.set("music_volume", value)
 	_refresh_value_labels()
 	_live_notify()
 

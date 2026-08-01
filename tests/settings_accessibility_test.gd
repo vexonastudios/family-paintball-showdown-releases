@@ -74,6 +74,7 @@ func _run() -> void:
 	manager.controller_deadzone = 0.24
 	manager.controller_aim_assist = 0.7
 	manager.master_volume = 0.42
+	manager.music_volume = 0.23
 	manager.graphics_quality = PaintballGraphicsProfile.VERY_LOW
 	manager.toggle_crouch = true
 	manager.reduce_motion = true
@@ -93,6 +94,7 @@ func _run() -> void:
 	_check(is_equal_approx(InputMap.action_get_deadzone(&"look_left"), 0.24) and is_equal_approx(InputMap.action_get_deadzone(&"move_left"), 0.24), "Saved deadzone applies to both controller sticks")
 	_check(is_equal_approx(restored.controller_aim_assist, 0.7), "Controller aim-assistance strength persists")
 	_check(is_equal_approx(restored.master_volume, 0.42), "Audio volume persists")
+	_check(is_equal_approx(restored.music_volume, 0.23), "Independent music volume persists")
 	_check(restored.graphics_quality == PaintballGraphicsProfile.VERY_LOW, "Very Low graphics selection persists without changing legacy IDs")
 	_check(restored.toggle_crouch and restored.reduce_motion, "Comfort controls persist")
 	_check(restored.high_contrast_hud and restored.larger_hud_text, "HUD accessibility options persist")
@@ -134,6 +136,7 @@ func _run() -> void:
 	var tabs := tab_matches[0] as TabContainer if not tab_matches.is_empty() else null
 	_check(tabs != null and tabs.get_tab_count() == 4, "Settings overlay includes a dedicated controller tab")
 	_check(_has_label_text(panel, "ALWAYS FULLSCREEN"), "Display settings communicate the always-fullscreen product rule")
+	_check(_has_label_text(panel, "Music Volume"), "Audio settings expose an independent music control")
 	_check(not _has_option_item(panel, "Windowed"), "Settings cannot switch the game back to a window")
 	var next_tab_event := InputEventAction.new()
 	next_tab_event.action = &"settings_tab_right"

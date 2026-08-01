@@ -1,6 +1,7 @@
 extends SceneTree
 
 const SplatPoolScript := preload("res://scripts/effects/splat_pool.gd")
+const GAMEPLAY_MUSIC_PATH := "res://assets/audio/elevenlabs/final/gameplay_music_loop.ogg"
 
 var _failures: int = 0
 
@@ -22,6 +23,9 @@ func _run() -> void:
 		_check(stream != null and stream.get_length() > 0.0, "Audio resource decodes: %s" % path.get_file())
 		total_source_bytes += FileAccess.get_file_as_bytes(path).size()
 	_check(total_source_bytes < 224 * 1024, "Production source audio remains below 224 KiB")
+	var gameplay_music := ResourceLoader.load(GAMEPLAY_MUSIC_PATH, "AudioStream") as AudioStream
+	_check(gameplay_music != null and gameplay_music.get_length() >= 330.0, "Approved gameplay music provides a long-form match bed")
+	_check(FileAccess.get_file_as_bytes(GAMEPLAY_MUSIC_PATH).size() < 6 * 1024 * 1024, "Long music remains a compact streamed Ogg asset")
 
 	var first_pop := FriendlyAudio.paint_pop()
 	var second_pop := FriendlyAudio.paint_pop()
@@ -33,6 +37,13 @@ func _run() -> void:
 	var second_step := FriendlyAudio.soft_step()
 	_check(first_step.resource_path != second_step.resource_path, "Footsteps use multiple real variations")
 	_check(first_step.get_length() <= 0.3, "Footstep stride remains short but fully readable")
+	var movement_timbre_is_consistent := true
+	for index in FriendlyAudio.STEP_PATHS.size():
+		movement_timbre_is_consistent = movement_timbre_is_consistent and (
+			FileAccess.get_file_as_bytes(FriendlyAudio.STEP_PATHS[index])
+			== FileAccess.get_file_as_bytes(FriendlyAudio.RUN_STEP_PATHS[index])
+		)
+	_check(movement_timbre_is_consistent, "Walk and sprint share the approved neutral step character")
 	_check(FriendlyAudio.sprinting_step().resource_path.contains("run_step_"), "Sprinting uses its own clean athletic footstep set")
 	_check(FriendlyAudio.crouching_step().resource_path.contains("crouch_step_"), "Crouching uses its own quiet footstep set")
 	_check(FriendlyAudio.jump_takeoff().get_length() <= 0.32, "Jump takeoff cue remains responsive")

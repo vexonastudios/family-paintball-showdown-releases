@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/networking/multiplayer_practice.gd" id="1_match"]
 [ext_resource type="Script" path="res://scripts/maps/map_loader.gd" id="2_map_loader"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://scripts/effects/splat_pool.gd" id="4_splats"]
 [ext_resource type="PackedScene" path="res://scenes/ui/network_hud.tscn" id="5_hud"]
 [ext_resource type="Environment" path="res://resources/environments/paintball_day.tres" id="6_environment"]
+[ext_resource type="AudioStream" path="res://assets/audio/elevenlabs/final/gameplay_music_loop.ogg" id="7_music"]
+[ext_resource type="Script" path="res://scripts/effects/gameplay_music.gd" id="8_music_script"]
 
 [node name="MultiplayerPractice" type="Node3D"]
 script = ExtResource("1_match")
@@ -18,6 +20,12 @@ rotation = Vector3(-0.9, -0.68, -0.12)
 light_color = Color(1, 0.86, 0.67, 1)
 light_energy = 0.88
 shadow_enabled = false
+
+[node name="GameplayMusic" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("7_music")
+volume_db = -5.0
+bus = &"Music"
+script = ExtResource("8_music_script")
 
 [node name="MapLoader" type="Node3D" parent="."]
 script = ExtResource("2_map_loader")

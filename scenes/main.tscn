@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/offline_practice.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/maps/practice_arena.tscn" id="2_arena"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/effects/splat_pool.gd" id="5_splats"]
 [ext_resource type="PackedScene" path="res://scenes/ui/practice_hud.tscn" id="6_hud"]
 [ext_resource type="Environment" path="res://resources/environments/paintball_day.tres" id="7_environment"]
+[ext_resource type="AudioStream" path="res://assets/audio/elevenlabs/final/gameplay_music_loop.ogg" id="8_music"]
+[ext_resource type="Script" path="res://scripts/effects/gameplay_music.gd" id="9_music_script"]
 
 [node name="OfflinePractice" type="Node3D"]
 script = ExtResource("1_main")
@@ -19,6 +21,12 @@ rotation = Vector3(-0.9, -0.68, -0.12)
 light_color = Color(1, 0.86, 0.67, 1)
 light_energy = 0.88
 shadow_enabled = false
+
+[node name="GameplayMusic" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("8_music")
+volume_db = -5.0
+bus = &"Music"
+script = ExtResource("9_music_script")
 
 [node name="PracticeArena" parent="." instance=ExtResource("2_arena")]
 

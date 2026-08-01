@@ -54,7 +54,12 @@ func _run() -> void:
 		settings.call(&"_set_controller_active", false)
 		_check(game.hud.tutorial_text.text.contains("W A S D") and game.hud.instruction_text.text.contains("LMB"), "Keyboard input restores keyboard-and-mouse prompts")
 	_check(AudioServer.get_bus_index(&"Effects") >= 0, "Dedicated Effects audio bus is available")
+	_check(AudioServer.get_bus_index(&"Music") >= 0, "Dedicated Music audio bus is available")
 	_check(game.player.marker.action_audio.bus == &"Effects", "Marker audio uses the Effects bus")
+	var gameplay_music := game.get_node("GameplayMusic") as GameplayMusic
+	_check(gameplay_music.bus == &"Music" and gameplay_music.playing, "Subtle gameplay music starts on its independent bus")
+	_check(gameplay_music.stream.get_length() >= 330.0 and gameplay_music.is_looping(), "Gameplay soundtrack is long-form and loops continuously")
+	_check(gameplay_music.volume_db <= -5.0, "Gameplay soundtrack remains restrained beneath effects")
 	_check(game.projectile_pool.get_pool_size() == 40, "Projectile pool is fixed at 40")
 	_check(game.splat_pool.get_pool_size() == 96, "Splat pool is fixed at 96")
 	_check(game.find_children("*", "Light3D", true, false).size() == 1, "Arena uses only one light")
