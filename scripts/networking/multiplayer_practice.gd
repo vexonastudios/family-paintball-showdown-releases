@@ -117,10 +117,20 @@ func _spawn_roster(roster: Dictionary) -> void:
 			continue
 		var profile := roster[player_peer_id] as Dictionary
 		_spawn_player(player_peer_id, profile, index)
+	# Packed player scenes also serve offline practice and therefore ship with a
+	# current camera. Reassert local ownership after every roster expansion so a
+	# newly added remote body can never leave the viewport on the spectator rig.
+	if is_instance_valid(local_player) and not _spectator_active:
+		local_player.camera.make_current()
 
 
 func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -> void:
 	var player := NETWORK_PLAYER_SCENE.instantiate() as NetworkPaintballPlayer
+	# Disable the packed scene's offline current-camera default before entering
+	# the tree. Otherwise each bot briefly steals the viewport during _ready(),
+	# and clearing it makes Godot fall back to the ground-level spectator camera.
+	var packed_camera := player.get_node("Head/Camera3D") as Camera3D
+	packed_camera.current = false
 	player.name = str(player_peer_id)
 	player.peer_id = player_peer_id
 	player.display_name = str(profile.get("name", "Player"))
@@ -132,9 +142,13 @@ func _spawn_player(player_peer_id: int, profile: Dictionary, spawn_index: int) -
 		_family_heights_enabled(),
 		profile.get("portrait_png", PackedByteArray())
 	)
-	player.transform = _spawn_transform_for_profile(player_peer_id, profile, spawn_index)
+	var initial_spawn := _spawn_transform_for_profile(player_peer_id, profile, spawn_index)
 	players_root.add_child(player, true)
-	player.spawn_transform = player.global_transform
+	# Initial entry must run the same complete body/camera reset as every later
+	# respawn. Merely assigning transform before the CharacterBody entered the
+	# physics world could leave its first collision recovery below the floor;
+	# being tagged appeared to "fix" it because respawn used this full path.
+	player.apply_authoritative_respawn(initial_spawn, false)
 	player_nodes[player_peer_id] = player
 	var network := _network_manager()
 	if network != null:
@@ -700,6 +714,7 @@ func _create_spectator_camera() -> void:
 	_spectator_camera.near = 0.08
 	_spectator_camera.cull_mask = 1
 	add_child(_spectator_camera)
+	_spectator_camera.current = false
 
 
 func _update_spectator(delta: float) -> void:

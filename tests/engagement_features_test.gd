@@ -100,6 +100,11 @@ func _run() -> void:
 	var practice_player := practice_match.local_player
 	_check(practice_player != null, "Bot practice creates the local playable body")
 	if practice_player != null:
+		_check(bool(practice_player.get("_has_snapshot")), "Initial entry uses the complete authoritative respawn path")
+		_check(
+			practice_player.camera.current and practice_player.camera.get_viewport().get_camera_3d() == practice_player.camera,
+			"Local first-person camera owns the viewport before any tag or respawn"
+		)
 		_check(practice_player.camera.global_position.y > 0.8, "Bot-practice camera starts clearly above the arena floor")
 		for activation_frame in 240:
 			if practice_player.competition_enabled:
