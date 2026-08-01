@@ -32,7 +32,18 @@ func _run() -> void:
 		_check(arena.find_children("*", "Light3D", true, false).is_empty(), "%s adds no per-map lights" % map_id)
 		_check(arena.find_children("*", "GPUParticles3D", true, false).is_empty(), "%s adds no runtime GPU particles" % map_id)
 		_check(_model_cover_collisions_fit(arena), "%s imported cover collisions stay inside visible props" % map_id)
+		if map_id == PaintballMatchConfig.MAP_COLORWORKS_DEPOT:
+			await physics_frame
+			_check(
+				_machine_openings_are_clear(arena, [&"NorthMachine", &"SouthMachine"]),
+				"%s fortified-machine openings admit players and paintballs" % map_id
+			)
 		if map_id == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE:
+			await physics_frame
+			_check(
+				_machine_openings_are_clear(arena, [&"NorthwestMachine", &"SoutheastMachine"]),
+				"%s fortified-machine openings admit players and paintballs" % map_id
+			)
 			_check(_warehouse_modules_are_solid(arena), "%s visible perimeter supports have authoritative collision" % map_id)
 		_check(_has_surface_variation(arena), "%s uses subtle repeated surface grain instead of flat primitive color" % map_id)
 		_check(_has_bounded_route_markings(arena), "%s gives both teams a compact three-route navigation vocabulary" % map_id)
@@ -77,10 +88,62 @@ func _model_cover_collisions_fit(arena: PaintballArena) -> bool:
 		var body := child as StaticBody3D
 		if not body.has_meta(&"visible_cover_bounds"):
 			continue
+		if body.get_meta(&"open_frame_cover", false):
+			var frame_size := body.get_meta(&"frame_collision_size", Vector3.ZERO) as Vector3
+			var visual := body.get_meta(&"visible_cover_bounds") as AABB
+			if frame_size.x > visual.size.x + 0.01 or frame_size.y > visual.size.y + 0.01 or frame_size.z > visual.size.z + 0.01:
+				return false
+			continue
 		var visual := body.get_meta(&"visible_cover_bounds") as AABB
 		var fitted := body.get_meta(&"fitted_collision_size") as Vector3
 		if fitted.x > visual.size.x + 0.01 or fitted.y > visual.size.y + 0.01 or fitted.z > visual.size.z + 0.01:
 			return false
+	return true
+
+
+func _machine_openings_are_clear(arena: PaintballArena, body_names: Array[StringName]) -> bool:
+	var space := arena.get_world_3d().direct_space_state
+	for body_name in body_names:
+		var body := arena.get_node_or_null("Geometry/%s" % body_name) as StaticBody3D
+		if body == null or not body.get_meta(&"open_frame_cover", false):
+			return false
+		var shapes := body.find_children("*Collision", "CollisionShape3D", false, false)
+		if shapes.size() != 3:
+			return false
+		for shape_variant in shapes:
+			var collision := shape_variant as CollisionShape3D
+			if collision == null or collision.disabled or not (collision.shape is BoxShape3D):
+				return false
+		var opening_center := body.get_meta(&"clear_opening_center", Vector3.ZERO) as Vector3
+		var opening_size := body.get_meta(&"clear_opening_size", Vector2.ZERO) as Vector2
+		var frame_size := body.get_meta(&"frame_collision_size", Vector3.ZERO) as Vector3
+		if opening_size.x < 2.0 or opening_size.y < 2.0:
+			return false
+		var opening_bottom_y := opening_center.y - opening_size.y * 0.5
+		# A waist-height paintball must travel cleanly through the full depth.
+		var shot_query := PhysicsRayQueryParameters3D.create(
+			body.to_global(Vector3(opening_center.x, opening_bottom_y + 1.05, opening_center.z - frame_size.z * 0.55)),
+			body.to_global(Vector3(opening_center.x, opening_bottom_y + 1.05, opening_center.z + frame_size.z * 0.55)),
+			1
+		)
+		var shot_hit := space.intersect_ray(shot_query)
+		if not shot_hit.is_empty() and shot_hit.get("collider") == body:
+			return false
+		# Even the tallest family-height capsule must fit in the visible doorway.
+		var player_capsule := CapsuleShape3D.new()
+		player_capsule.radius = 0.38
+		player_capsule.height = 1.85
+		var player_query := PhysicsShapeQueryParameters3D.new()
+		player_query.shape = player_capsule
+		player_query.collision_mask = 1
+		player_query.margin = 0.02
+		player_query.transform = Transform3D(
+			Basis.IDENTITY,
+			body.to_global(Vector3(opening_center.x, opening_bottom_y + 0.945, opening_center.z))
+		)
+		for hit in space.intersect_shape(player_query, 32):
+			if hit.get("collider") == body:
+				return false
 	return true
 
 

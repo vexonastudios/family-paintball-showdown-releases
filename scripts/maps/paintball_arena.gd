@@ -314,6 +314,81 @@ func create_model_cover(
 	return body
 
 
+func create_open_frame_model_cover(
+		item_name: String,
+		model_path: String,
+		item_position: Vector3,
+		item_scale: Vector3,
+		collision_size: Vector3,
+		clear_opening: Vector2,
+		item_rotation: Vector3 = Vector3.ZERO
+	) -> StaticBody3D:
+	## Hollow props need a collision silhouette with the same readable opening.
+	## Three inexpensive boxes form two posts and a header while leaving the full
+	## depth of the visible doorway clear for players and paintballs.
+	var body := StaticBody3D.new()
+	body.name = item_name
+	body.position = item_position
+	body.rotation = item_rotation
+	body.collision_layer = 1
+	body.collision_mask = 0
+	geometry.add_child(body)
+	var model := _instantiate_model(model_path)
+	if model == null:
+		return body
+	model.scale = item_scale
+	body.add_child(model)
+	var arena_diagonal := Vector2(arena_half_width * 2.0, arena_half_depth * 2.0).length()
+	_configure_model(model, maxf(60.0, arena_diagonal + 8.0))
+	var visual_bounds := _combined_model_bounds(model, body)
+	var fitted_size := collision_size
+	var fitted_center := Vector3(0.0, collision_size.y * 0.5, 0.0)
+	if visual_bounds.size.length_squared() > 0.0001:
+		fitted_size = Vector3(
+			minf(collision_size.x, maxf(0.2, visual_bounds.size.x * 0.94)),
+			minf(collision_size.y, maxf(0.2, visual_bounds.size.y * 0.98)),
+			minf(collision_size.z, maxf(0.2, visual_bounds.size.z * 0.94))
+		)
+		fitted_center = visual_bounds.get_center()
+	var opening_width := clampf(clear_opening.x, 0.4, fitted_size.x - 0.3)
+	var opening_height := clampf(clear_opening.y, 0.8, fitted_size.y - 0.2)
+	var post_width := (fitted_size.x - opening_width) * 0.5
+	var header_height := fitted_size.y - opening_height
+	var bottom_y := fitted_center.y - fitted_size.y * 0.5
+	var opening_center := Vector3(fitted_center.x, bottom_y + opening_height * 0.5, fitted_center.z)
+	var pieces: Array[Dictionary] = [
+		{
+			"name": "LeftPostCollision",
+			"position": Vector3(fitted_center.x - opening_width * 0.5 - post_width * 0.5, fitted_center.y, fitted_center.z),
+			"size": Vector3(post_width, fitted_size.y, fitted_size.z),
+		},
+		{
+			"name": "RightPostCollision",
+			"position": Vector3(fitted_center.x + opening_width * 0.5 + post_width * 0.5, fitted_center.y, fitted_center.z),
+			"size": Vector3(post_width, fitted_size.y, fitted_size.z),
+		},
+		{
+			"name": "HeaderCollision",
+			"position": Vector3(fitted_center.x, bottom_y + opening_height + header_height * 0.5, fitted_center.z),
+			"size": Vector3(opening_width, header_height, fitted_size.z),
+		},
+	]
+	for piece in pieces:
+		var collision := CollisionShape3D.new()
+		collision.name = str(piece["name"])
+		collision.position = piece["position"] as Vector3
+		var shape := BoxShape3D.new()
+		shape.size = piece["size"] as Vector3
+		collision.shape = shape
+		body.add_child(collision)
+	body.set_meta(&"visible_cover_bounds", visual_bounds)
+	body.set_meta(&"open_frame_cover", true)
+	body.set_meta(&"frame_collision_size", fitted_size)
+	body.set_meta(&"clear_opening_size", Vector2(opening_width, opening_height))
+	body.set_meta(&"clear_opening_center", opening_center)
+	return body
+
+
 func create_label(item_name: String, item_position: Vector3, text: String, color: Color) -> Label3D:
 	var label := Label3D.new()
 	label.name = item_name

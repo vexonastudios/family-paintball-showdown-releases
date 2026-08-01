@@ -46,8 +46,10 @@ func _build_floor_and_shell() -> void:
 func _build_factory_cover() -> void:
 	create_model_cover("WestCrates", FACTORY_ROOT + "box-large.glb", Vector3(-27.0, 0.0, 14.0), Vector3.ONE * 3.8, Vector3(4.2, 2.2, 4.0), Vector3(0.0, 0.25, 0.0))
 	create_model_cover("EastCrates", FACTORY_ROOT + "box-wide.glb", Vector3(27.0, 0.0, -14.0), Vector3.ONE * 3.8, Vector3(3.0, 2.2, 4.0), Vector3(0.0, -0.25, 0.0))
-	create_model_cover("NorthMachine", FACTORY_ROOT + "machine-fortified.glb", Vector3(-18.0, 0.0, -17.0), Vector3.ONE * 2.5, Vector3(3.4, 3.4, 4.2), Vector3(0.0, 0.35, 0.0))
-	create_model_cover("SouthMachine", FACTORY_ROOT + "machine-fortified.glb", Vector3(18.0, 0.0, 17.0), Vector3.ONE * 2.5, Vector3(3.4, 3.4, 4.2), Vector3(0.0, -0.35, 0.0))
+	# These fortified frames have an intentional full-height passage. Preserve it
+	# as both a traversal route and a firing lane instead of filling it with a box.
+	create_open_frame_model_cover("NorthMachine", FACTORY_ROOT + "machine-fortified.glb", Vector3(-18.0, 0.0, -17.0), Vector3.ONE * 2.5, Vector3(3.4, 3.4, 4.2), Vector2(2.2, 2.1), Vector3(0.0, 0.35, 0.0))
+	create_open_frame_model_cover("SouthMachine", FACTORY_ROOT + "machine-fortified.glb", Vector3(18.0, 0.0, 17.0), Vector3.ONE * 2.5, Vector3(3.4, 3.4, 4.2), Vector2(2.2, 2.1), Vector3(0.0, -0.35, 0.0))
 	create_model_cover("WestHopper", FACTORY_ROOT + "hopper-high-round.glb", Vector3(-15.0, 0.0, 4.0), Vector3.ONE * 2.3, Vector3(2.8, 3.5, 2.8))
 	create_model_cover("EastHopper", FACTORY_ROOT + "hopper-high-round.glb", Vector3(15.0, 0.0, -4.0), Vector3.ONE * 2.3, Vector3(2.8, 3.5, 2.8))
 	create_box("CenterWallA", Vector3(-5.5, 1.1, 0.0), Vector3(6.0, 2.2, 0.75), Color("239c9a"), Vector3(0.0, 0.65, 0.0), 0.12)
