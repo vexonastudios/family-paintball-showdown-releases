@@ -50,6 +50,12 @@ var _notification_tween: Tween = null
 @onready var notification_accent: ColorRect = %Accent
 @onready var feedback_label: Label = %FeedbackLabel
 @onready var notification_detail: Label = %NotificationDetail
+@onready var incoming_direction: Control = %IncomingDirection
+@onready var incoming_arrow: Polygon2D = $Root/IncomingDirection/Arrow
+@onready var edge_flash_top: ColorRect = %EdgeFlashTop
+@onready var edge_flash_bottom: ColorRect = $Root/EdgeFlashBottom
+@onready var edge_flash_left: ColorRect = $Root/EdgeFlashLeft
+@onready var edge_flash_right: ColorRect = $Root/EdgeFlashRight
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
 @onready var crosshair_top: ColorRect = $Root/Crosshair/Top
 @onready var crosshair_bottom: ColorRect = $Root/Crosshair/Bottom
@@ -94,6 +100,8 @@ func _ready() -> void:
 	notification_detail.visible = false
 	notification_toast.visible = false
 	notification_accent.visible = false
+	incoming_direction.visible = false
+	_set_edge_flash_visible(false)
 	hit_marker.visible = false
 	reload_label.visible = false
 	crouch_status_label.visible = false
@@ -381,10 +389,20 @@ func show_tag_feedback(paint_color: Color) -> void:
 	hit_marker.visible = true
 
 
-func show_tagged_feedback(paint_color: Color, attacker_name: String = "") -> void:
+func show_tagged_feedback(
+		paint_color: Color,
+		attacker_name: String = "",
+		direction_radians: float = 0.0,
+		has_direction: bool = false
+	) -> void:
 	var clean_name := attacker_name.strip_edges().to_upper()
 	var title := "YOU WERE TAGGED" if clean_name.is_empty() else "TAGGED BY %s" % clean_name
 	_show_notification(title, "You'll be back in the action shortly.", paint_color.lightened(0.4), 2.2, NOTICE_CRITICAL)
+	incoming_direction.visible = has_direction
+	if has_direction:
+		incoming_direction.rotation = direction_radians
+		incoming_arrow.color = Color(paint_color.lightened(0.35), 0.96)
+	_set_edge_flash_visible(true)
 	hit_marker.visible = false
 	tagged_impact_audio.pitch_scale = randf_range(0.97, 1.03)
 	tagged_impact_audio.play()
@@ -619,6 +637,8 @@ func _clear_feedback() -> void:
 	notification_toast.visible = false
 	notification_accent.visible = false
 	hit_marker.visible = false
+	incoming_direction.visible = false
+	_set_edge_flash_visible(false)
 	_notification_priority = -1
 	if not _notification_queue.is_empty():
 		_display_notification(_notification_queue.pop_front())
@@ -629,3 +649,10 @@ func _has_property(source: Object, property_name: StringName) -> bool:
 		if StringName(property.get("name", "")) == property_name:
 			return true
 	return false
+
+
+func _set_edge_flash_visible(visible: bool) -> void:
+	edge_flash_top.visible = visible
+	edge_flash_bottom.visible = visible
+	edge_flash_left.visible = visible
+	edge_flash_right.visible = visible

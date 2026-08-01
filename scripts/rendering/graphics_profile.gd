@@ -48,6 +48,28 @@ static func apply_scene(scene_root: Node3D) -> void:
 		var environment := environment_node.environment
 		environment.fog_enabled = quality == BALANCED or quality == QUALITY
 		environment.ssao_enabled = quality == QUALITY
+		# Preserve readability on old PCs while allowing the shadowed profiles to
+		# use darker contact values and stronger sky reflection for real depth.
+		match quality:
+			VERY_LOW:
+				environment.ambient_light_energy = 0.62
+				environment.ambient_light_sky_contribution = 0.48
+				environment.adjustment_contrast = 1.03
+			PERFORMANCE:
+				environment.ambient_light_energy = 0.54
+				environment.ambient_light_sky_contribution = 0.56
+				environment.adjustment_contrast = 1.05
+			BALANCED:
+				environment.ambient_light_energy = 0.44
+				environment.ambient_light_sky_contribution = 0.7
+				environment.adjustment_contrast = 1.09
+				environment.fog_density = 0.0016
+			_:
+				environment.ambient_light_energy = 0.4
+				environment.ambient_light_sky_contribution = 0.78
+				environment.adjustment_contrast = 1.11
+				environment.fog_density = 0.0019
+				environment.fog_sun_scatter = 0.14
 	for child in scene_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := child as MeshInstance3D
 		var transient_effect := mesh_instance.name in [&"SplatMesh", &"BallMesh", &"PaintPuff"]

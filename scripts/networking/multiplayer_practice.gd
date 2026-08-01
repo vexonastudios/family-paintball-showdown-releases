@@ -486,7 +486,21 @@ func _handle_tag_local(
 		if save_data != null and counts_for_score:
 			save_data.call(&"record_local_tag")
 	elif local_id == tagged_peer_id:
-		hud.show_tagged_feedback(paint_color, shooter_name)
+		var direction_radians := 0.0
+		var has_direction := false
+		var attacker := player_nodes.get(shooter_peer_id) as NetworkPaintballPlayer
+		if attacker != null and local_player != null:
+			var toward_attacker := attacker.global_position - local_player.global_position
+			toward_attacker.y = 0.0
+			var view_forward := -local_player.camera.global_basis.z
+			view_forward.y = 0.0
+			var view_right := local_player.camera.global_basis.x
+			view_right.y = 0.0
+			if toward_attacker.length_squared() > 0.01 and view_forward.length_squared() > 0.01:
+				toward_attacker = toward_attacker.normalized()
+				direction_radians = atan2(toward_attacker.dot(view_right.normalized()), toward_attacker.dot(view_forward.normalized()))
+				has_direction = true
+		hud.show_tagged_feedback(paint_color, shooter_name, direction_radians, has_direction)
 		if save_data != null:
 			save_data.call(&"record_local_times_tagged")
 

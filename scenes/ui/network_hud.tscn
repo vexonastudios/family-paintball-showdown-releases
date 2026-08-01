@@ -289,6 +289,66 @@ theme_override_font_sizes/font_size = 14
 text = "Nice shot — one point added."
 horizontal_alignment = 1
 
+[node name="IncomingDirection" type="Control" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -105.0
+offset_top = -105.0
+offset_right = 105.0
+offset_bottom = 105.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(105, 105)
+mouse_filter = 2
+
+[node name="Arrow" type="Polygon2D" parent="Root/IncomingDirection"]
+position = Vector2(105, 18)
+polygon = PackedVector2Array(-13, 13, 0, -8, 13, 13, 7, 10, 0, 1, -7, 10)
+color = Color(1, 0.42, 0.48, 0.94)
+
+[node name="EdgeFlashTop" type="ColorRect" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+offset_bottom = 9.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.25, 0.35, 0.26)
+
+[node name="EdgeFlashBottom" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -9.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(1, 0.25, 0.35, 0.26)
+
+[node name="EdgeFlashLeft" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_right = 9.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.25, 0.35, 0.2)
+
+[node name="EdgeFlashRight" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -9.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.25, 0.35, 0.2)
+
 [node name="EventPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 24.0

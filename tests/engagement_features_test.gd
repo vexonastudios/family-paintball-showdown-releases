@@ -137,8 +137,14 @@ func _run() -> void:
 		var tag_result := match_scene.match_rules.try_accept_tag(opposing_peer_id, local_player.peer_id)
 		_check(bool(tag_result.get("accepted", false)), "Server authority marks the local player Out")
 		_check(not match_scene.is_spectating(), "A brief local tagged-out presentation happens before spectating")
-		match_scene.hud.show_tagged_feedback(Color("32c8ff"), "Riley")
+		match_scene.hud.show_tagged_feedback(Color("32c8ff"), "Riley", PI * 0.5, true)
 		_check(match_scene.hud.feedback_label.text == "TAGGED BY RILEY", "Tagged feedback identifies who made the tag")
+		_check(
+			match_scene.hud.incoming_direction.visible
+				and is_equal_approx(match_scene.hud.incoming_direction.rotation, PI * 0.5)
+				and match_scene.hud.edge_flash_top.visible,
+			"Tagged feedback points toward the authoritative attack direction and adds a restrained edge flash"
+		)
 		_check(
 			match_scene.hud.notification_toast.visible
 				and match_scene.hud.notification_detail.text.contains("back in the action"),
