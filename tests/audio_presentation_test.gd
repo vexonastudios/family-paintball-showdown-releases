@@ -13,7 +13,7 @@ func _initialize() -> void:
 func _run() -> void:
 	print("[Audio] Starting final presentation-audio checks")
 	var paths := FriendlyAudio.final_asset_paths()
-	_check(paths.size() == 27, "Curated shipping set contains 27 movement-specific and gameplay sounds")
+	_check(paths.size() == 30, "Curated shipping set contains 30 movement, gameplay, and announcer sounds")
 	_check(FriendlyAudio.final_assets_available(), "Every purpose-built production audio resource is imported")
 	FriendlyAudio.prewarm_final_assets()
 	var total_source_bytes := 0
@@ -22,7 +22,7 @@ func _run() -> void:
 		var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
 		_check(stream != null and stream.get_length() > 0.0, "Audio resource decodes: %s" % path.get_file())
 		total_source_bytes += FileAccess.get_file_as_bytes(path).size()
-	_check(total_source_bytes < 224 * 1024, "Production source audio remains below 224 KiB")
+	_check(total_source_bytes < 320 * 1024, "Production source audio remains below 320 KiB")
 	var gameplay_music := ResourceLoader.load(GAMEPLAY_MUSIC_PATH, "AudioStream") as AudioStream
 	_check(gameplay_music != null and gameplay_music.get_length() >= 330.0, "Approved gameplay music provides a long-form match bed")
 	_check(FileAccess.get_file_as_bytes(GAMEPLAY_MUSIC_PATH).size() < 6 * 1024 * 1024, "Long music remains a compact streamed Ogg asset")
@@ -53,6 +53,13 @@ func _run() -> void:
 	_check(FriendlyAudio.ui_hover().resource_path.ends_with("ui_hover.ogg"), "UI hover uses the curated interface cue")
 	_check(FriendlyAudio.tagged_impact().resource_path.ends_with("tagged_impact.ogg"), "Being tagged uses a dedicated close impact cue")
 	_check(FriendlyAudio.out_stumble().resource_path.ends_with("out_stumble.ogg"), "Tagged-out presentation uses a separate soft stumble cue")
+	for remaining in [3, 2, 1]:
+		var announcer := FriendlyAudio.ffa_near_win(remaining)
+		_check(
+			announcer.resource_path.ends_with("ffa_%s_to_win.ogg" % ["one" if remaining == 1 else ("two" if remaining == 2 else "three")]),
+			"FFA %d-tag milestone uses its dedicated selected-voice announcer clip" % remaining
+		)
+		_check(announcer.get_length() >= 1.0 and announcer.get_length() <= 4.0, "FFA %d-tag callout is concise and intelligible" % remaining)
 
 	var pool := SplatPoolScript.new() as PaintSplatPool
 	pool.pool_size = 12

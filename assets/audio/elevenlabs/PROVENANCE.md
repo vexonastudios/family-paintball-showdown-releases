@@ -1,8 +1,16 @@
 # ElevenLabs production sound set
 
-The 27 short runtime cues in `final/` are generated specifically for Paintball
-Party LAN with ElevenLabs Sound Effects (`eleven_text_to_sound_v2`). Generation
-uses the isolated prompts recorded in `tools/generate_elevenlabs_sfx.ps1`.
+The 30 short runtime cues in `final/` are generated specifically for Paintball
+Party LAN. The original gameplay effects use ElevenLabs Sound Effects
+(`eleven_text_to_sound_v2`) and the isolated prompts recorded in
+`tools/generate_elevenlabs_sfx.ps1`.
+
+The three Free-for-All milestone announcements use ElevenLabs Text to Speech
+with the requested voice `QTGiyJvep6bcx4WD1qAq`. Their exact copy, voice
+settings, processing, and API workflow are recorded in
+`tools/generate_elevenlabs_announcer.ps1`. Only the finished one-, two-, and
+three-tags-remaining Ogg clips ship. The live leader name is rendered by the HUD,
+so LAN matches never need an API credential or internet connection at runtime.
 
 The approved walk direction is the quieter `walk_c_barely_there` audition from
 `tools/generate_elevenlabs_auditions.ps1`. Four natural contacts are extracted

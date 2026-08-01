@@ -95,6 +95,8 @@ var _results_tween: Tween = null
 @onready var next_round_button: Button = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions/NextRoundButton
 @onready var return_lobby_button: Button = $Root/ResultsOverlay/Center/ResultsPanel/Margin/VBox/HostActions/ReturnLobbyButton
 @onready var feedback_timer: Timer = $FeedbackTimer
+@onready var tag_confirm_audio: AudioStreamPlayer = $TagConfirmAudio
+@onready var announcer_audio: AudioStreamPlayer = $AnnouncerAudio
 @onready var tagged_impact_audio: AudioStreamPlayer = $TaggedImpactAudio
 @onready var out_stumble_audio: AudioStreamPlayer = $OutStumbleAudio
 @onready var out_stumble_timer: Timer = $OutStumbleTimer
@@ -404,9 +406,30 @@ func show_shot_blocked(message: String) -> void:
 
 
 func show_tag_feedback(paint_color: Color) -> void:
-	_show_notification("PLAYER TAGGED", "Nice shot — your team has the advantage.", _feedback_color(paint_color), 1.45, NOTICE_SUCCESS)
+	_show_notification("PLAYER TAGGED", "Clean hit — that player is out.", _feedback_color(paint_color), 1.45, NOTICE_SUCCESS)
 	hit_marker.modulate = _feedback_color(paint_color)
 	hit_marker.visible = true
+	tag_confirm_audio.stream = FriendlyAudio.tagged_chime()
+	tag_confirm_audio.pitch_scale = randf_range(0.98, 1.02)
+	tag_confirm_audio.play()
+
+
+func show_ffa_near_win(player_name: String, tags_remaining: int) -> void:
+	var remaining := clampi(tags_remaining, 1, 3)
+	var clean_name := player_name.strip_edges().left(18).to_upper()
+	if clean_name.is_empty():
+		clean_name = "THE LEADER"
+	var tag_word := "TAG" if remaining == 1 else "TAGS"
+	_show_notification(
+		"%s NEEDS %d MORE" % [clean_name, remaining],
+		"%d more %s will win the round." % [remaining, tag_word.to_lower()],
+		Color("ffd166"),
+		3.1,
+		NOTICE_WARNING
+	)
+	announcer_audio.stop()
+	announcer_audio.stream = FriendlyAudio.ffa_near_win(remaining)
+	announcer_audio.play()
 
 
 func show_tagged_feedback(
@@ -431,8 +454,12 @@ func show_tagged_feedback(
 
 func stop_tagged_audio_for_tests() -> void:
 	out_stumble_timer.stop()
+	tag_confirm_audio.stop()
+	announcer_audio.stop()
 	tagged_impact_audio.stop()
 	out_stumble_audio.stop()
+	tag_confirm_audio.stream = null
+	announcer_audio.stream = null
 	tagged_impact_audio.stream = null
 	out_stumble_audio.stream = null
 

@@ -26,6 +26,7 @@ var _spectator_active: bool = false
 var _spectator_transition_remaining: float = 0.0
 var _local_out_transition_started: bool = false
 var _map_walkthrough: bool = false
+var _ffa_announced_milestones: Dictionary = {}
 
 @onready var map_loader: PaintballMapLoader = $MapLoader
 @onready var authority_projectiles: PaintballProjectilePool = $AuthorityProjectiles
@@ -274,6 +275,9 @@ func _on_server_paintball_impact(
 		_broadcast_match_snapshot(true)
 		var counts_for_score := bool(tag_result.get("counts_for_score", false))
 		_handle_tag_local(shooting_player.peer_id, tagged_player.peer_id, paint_color, counts_for_score)
+		var ffa_tags_remaining := _ffa_near_win_remaining(tag_result)
+		if ffa_tags_remaining > 0:
+			_show_ffa_near_win(shooting_player.peer_id, ffa_tags_remaining)
 		for recipient_id in _admitted_remote_peer_ids():
 			_replicate_tag.rpc_id(
 				recipient_id,
@@ -283,6 +287,13 @@ func _on_server_paintball_impact(
 				paint_color,
 				counts_for_score
 			)
+			if ffa_tags_remaining > 0:
+				_receive_ffa_near_win.rpc_id(
+					recipient_id,
+					_server_event_id,
+					shooting_player.peer_id,
+					ffa_tags_remaining
+				)
 	elif collider is PaintTarget:
 		(collider as PaintTarget).receive_paintball_hit(world_position, normal, paint_color, shooter)
 		for recipient_id in _admitted_remote_peer_ids():
@@ -427,6 +438,15 @@ func _replicate_tag(
 
 
 @rpc("authority", "call_remote", "reliable", 1)
+func _receive_ffa_near_win(
+		_event_id: int,
+		leader_peer_id: int,
+		tags_remaining: int
+	) -> void:
+	_show_ffa_near_win(leader_peer_id, tags_remaining)
+
+
+@rpc("authority", "call_remote", "reliable", 1)
 func _replicate_target_tag(target_path: NodePath, world_position: Vector3, normal: Vector3, paint_color: Color) -> void:
 	var target := get_tree().root.get_node_or_null(target_path)
 	if target is PaintTarget:
@@ -471,6 +491,7 @@ func _receive_player_respawn(peer_id: int, spawn: Transform3D, protected: bool) 
 
 @rpc("authority", "call_remote", "reliable", 1)
 func _receive_round_reset() -> void:
+	_ffa_announced_milestones.clear()
 	authority_projectiles.recycle_all()
 	cosmetic_projectiles.recycle_all()
 	splat_pool.clear_all()
@@ -519,6 +540,42 @@ func _handle_tag_local(
 		hud.show_tagged_feedback(paint_color, shooter_name, direction_radians, has_direction)
 		if save_data != null:
 			save_data.call(&"record_local_times_tagged")
+
+
+func _ffa_near_win_remaining(tag_result: Dictionary) -> int:
+	if match_rules == null or not bool(tag_result.get("counts_for_score", false)):
+		return 0
+	var settings := match_rules.get_settings()
+	if int(settings.get("mode", PaintballMatchRules.GameMode.TEAM_PAINTBALL)) != PaintballMatchRules.GameMode.FREE_FOR_ALL:
+		return 0
+	var shooter_round_score := int(tag_result.get("shooter_round_score", 0))
+	var shooter_peer_id := int(tag_result.get("shooter_peer_id", 0))
+	var snapshot_players := match_rules.get_snapshot().get("players", {}) as Dictionary
+	for peer_id_variant in snapshot_players:
+		if int(peer_id_variant) == shooter_peer_id:
+			continue
+		var player_state := snapshot_players[peer_id_variant] as Dictionary
+		if int(player_state.get("round_score", 0)) > shooter_round_score:
+			return 0
+	var remaining := int(settings.get("score_limit", 15)) - shooter_round_score
+	return remaining if remaining in [3, 2, 1] else 0
+
+
+func _show_ffa_near_win(leader_peer_id: int, tags_remaining: int) -> void:
+	var remaining := clampi(tags_remaining, 1, 3)
+	var milestone_key := "%d:%d" % [leader_peer_id, remaining]
+	if _ffa_announced_milestones.has(milestone_key):
+		return
+	_ffa_announced_milestones[milestone_key] = true
+	var network := _network_manager()
+	if network == null:
+		return
+	var roster := network.get("players") as Dictionary
+	var leader_profile := roster.get(leader_peer_id, {}) as Dictionary
+	var leader_name := str(leader_profile.get("name", "The leader"))
+	var tag_word := "tag" if remaining == 1 else "tags"
+	hud.add_event("%s needs %d more %s to win" % [leader_name, remaining, tag_word])
+	hud.show_ffa_near_win(leader_name, remaining)
 
 
 func _show_local_nearby_impact(world_position: Vector3) -> void:
@@ -596,6 +653,7 @@ func _on_rules_phase_changed(_previous_phase: int, current_phase: int) -> void:
 
 
 func _on_rules_round_started(_round_number: int) -> void:
+	_ffa_announced_milestones.clear()
 	authority_projectiles.recycle_all()
 	splat_pool.clear_all()
 	for peer_id_variant in player_nodes.keys():

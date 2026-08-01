@@ -122,6 +122,31 @@ func _run() -> void:
 			practice_player.global_position.z - practice_start.z
 		).length()
 		_check(practice_distance > 0.35, "Real forward input moves even when relative mouse capture is unavailable")
+		var near_win_remaining := int(practice_match.call(&"_ffa_near_win_remaining", {
+			"counts_for_score": true,
+			"shooter_peer_id": practice_player.peer_id,
+			"shooter_round_score": int(practice_settings.get("score_limit", 15)) - 3,
+		}))
+		_check(near_win_remaining == 3, "FFA scoring detects the three-tags-to-win milestone from the round score")
+		practice_match.call(&"_show_ffa_near_win", practice_player.peer_id, near_win_remaining)
+		var practice_profile := (network.get("players") as Dictionary).get(practice_player.peer_id, {}) as Dictionary
+		var practice_name := str(practice_profile.get("name", "Player")).strip_edges().left(18).to_upper()
+		_check(
+			practice_match.hud.feedback_label.text.contains(practice_name)
+				and practice_match.hud.notification_detail.text.contains("3 more tags"),
+			"Near-win warning identifies the exact leader and remaining tags on the priority HUD"
+		)
+		_check(practice_match.hud.announcer_audio.playing, "Near-win warning plays the selected ElevenLabs announcer voice")
+		var announced_milestones := practice_match.get("_ffa_announced_milestones") as Dictionary
+		var milestone_count := announced_milestones.size()
+		practice_match.call(&"_show_ffa_near_win", practice_player.peer_id, near_win_remaining)
+		_check(
+			(practice_match.get("_ffa_announced_milestones") as Dictionary).size() == milestone_count,
+			"Each FFA leader milestone is announced only once per round"
+		)
+		practice_match.hud.show_tag_feedback(Color("32c8ff"))
+		_check(practice_match.hud.tag_confirm_audio.playing, "The shooter immediately hears a clean tag-confirm sound")
+		practice_match.hud.stop_tagged_audio_for_tests()
 	practice_match.queue_free()
 	await process_frame
 	network.call(&"leave_session", false)

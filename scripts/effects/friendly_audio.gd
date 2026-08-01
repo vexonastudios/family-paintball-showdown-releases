@@ -46,6 +46,11 @@ const UI_CONFIRM_PATH := AUDIO_ROOT + "ui_confirm.ogg"
 const UI_BACK_PATH := AUDIO_ROOT + "ui_back.ogg"
 const TAGGED_IMPACT_PATH := AUDIO_ROOT + "tagged_impact.ogg"
 const OUT_STUMBLE_PATH := AUDIO_ROOT + "out_stumble.ogg"
+const FFA_NEAR_WIN_PATHS := {
+	1: AUDIO_ROOT + "ffa_one_to_win.ogg",
+	2: AUDIO_ROOT + "ffa_two_to_win.ogg",
+	3: AUDIO_ROOT + "ffa_three_to_win.ogg",
+}
 
 static var _paint_pop_streams: Array[AudioStream] = []
 static var _paint_splat_streams: Array[AudioStream] = []
@@ -156,8 +161,21 @@ static func out_stumble() -> AudioStream:
 	return _single_or_fallback(&"out_stumble", OUT_STUMBLE_PATH, 0.32, 115.0, 58.0, 0.18, 0.66)
 
 
+static func ffa_near_win(tags_remaining: int) -> AudioStream:
+	var remaining := clampi(tags_remaining, 1, 3)
+	return _single_or_fallback(
+		StringName("ffa_%d_to_win" % remaining),
+		str(FFA_NEAR_WIN_PATHS[remaining]),
+		0.24,
+		420.0,
+		690.0,
+		0.12,
+		0.08
+	)
+
+
 static func prewarm_final_assets() -> void:
-	# The production set remains under 192 KiB. Loading it once avoids a first-shot or
+	# The production effects set remains under 320 KiB. Loading it once avoids a first-shot or
 	# first-impact import/cache hitch during live network packet processing.
 	paint_pop()
 	paint_splat()
@@ -175,6 +193,8 @@ static func prewarm_final_assets() -> void:
 	ui_back()
 	tagged_impact()
 	out_stumble()
+	for remaining in [3, 2, 1]:
+		ffa_near_win(remaining)
 	_next_indices.clear()
 
 
@@ -190,6 +210,8 @@ static func final_asset_paths() -> Array[String]:
 		RELOAD_OPEN_PATH, RELOAD_CLOSE_PATH, EMPTY_PATH, JUMP_PATH, LANDING_PATH,
 		UI_HOVER_PATH, UI_CONFIRM_PATH, UI_BACK_PATH, TAGGED_IMPACT_PATH, OUT_STUMBLE_PATH,
 	])
+	for remaining in [3, 2, 1]:
+		paths.append(str(FFA_NEAR_WIN_PATHS[remaining]))
 	return paths
 
 

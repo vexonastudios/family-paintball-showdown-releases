@@ -406,6 +406,7 @@ func _run_direct_rules_cases(script: Script) -> void:
 	_check(not bool(protected_rules.call(&"is_player_invulnerable", 2)), "Protection expires only under server time")
 	var ffa_tag := protected_rules.call(&"try_accept_tag", 1, 2) as Dictionary
 	_check(bool(ffa_tag.get("accepted", false)) and bool(ffa_tag.get("counts_for_score", false)), "FFA awards a personal point after protection expires")
+	_check(int(ffa_tag.get("shooter_round_score", 0)) == 1, "Accepted tags expose the authoritative round score for milestone callouts")
 	var ffa_shooter := protected_rules.call(&"get_player_state", 1) as Dictionary
 	_check(int(ffa_shooter.get("score", 0)) == 1, "FFA changes only the authoritative personal score")
 	protected_rules.call(&"tick", 9.49)

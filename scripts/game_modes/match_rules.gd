@@ -328,6 +328,7 @@ func try_accept_tag(shooter_peer_id: int, tagged_peer_id: int) -> Dictionary:
 		"shooter_peer_id": shooter_peer_id,
 		"tagged_peer_id": tagged_peer_id,
 		"shooter_score": int(shooter["score"]),
+		"shooter_round_score": int(shooter["round_score"]),
 		"team_scores": _team_scores.duplicate(true),
 		"respawn_seconds": float(_settings["respawn_delay_seconds"]),
 	}

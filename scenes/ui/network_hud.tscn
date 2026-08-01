@@ -852,6 +852,14 @@ horizontal_alignment = 1
 wait_time = 1.15
 one_shot = true
 
+[node name="TagConfirmAudio" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
+volume_db = -5.0
+
+[node name="AnnouncerAudio" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
+volume_db = -2.0
+
 [node name="TaggedImpactAudio" type="AudioStreamPlayer" parent="."]
 bus = &"Effects"
 volume_db = -6.0
