@@ -139,6 +139,17 @@ func _run() -> void:
 		_check(not match_scene.is_spectating(), "A brief local tagged-out presentation happens before spectating")
 		match_scene.hud.show_tagged_feedback(Color("32c8ff"), "Riley")
 		_check(match_scene.hud.feedback_label.text == "TAGGED BY RILEY", "Tagged feedback identifies who made the tag")
+		_check(
+			match_scene.hud.notification_toast.visible
+				and match_scene.hud.notification_detail.text.contains("back in the action"),
+			"Tagged feedback uses the professional title-and-detail toast"
+		)
+		match_scene.hud.show_match_notice("Routine update", "Lower priority", NetworkHUD.NOTICE_INFO)
+		_check(
+			match_scene.hud.feedback_label.text == "TAGGED BY RILEY"
+				and match_scene.hud.get("_notification_queue").size() == 1,
+			"Critical player feedback cannot be overwritten by a routine notification"
+		)
 		_check(match_scene.hud.tagged_impact_audio.playing, "The tagged child immediately hears a close paint-and-gear impact")
 		await process_frame
 		await process_frame

@@ -595,7 +595,14 @@ func _receive_objective_event(event: Dictionary) -> void:
 
 
 func _show_objective_event(event: Dictionary) -> void:
-	hud.add_event("%s captured %s!" % [str(event.get("team_name", "A team")), str(event.get("zone_name", "a control zone"))])
+	var team_name := str(event.get("team_name", "A team"))
+	var zone_name := str(event.get("zone_name", "a control zone"))
+	hud.add_event("%s captured %s" % [team_name, zone_name])
+	hud.show_match_notice(
+		"%s CAPTURED" % zone_name,
+		"%s now controls this zone." % team_name,
+		NetworkHUD.NOTICE_SUCCESS
+	)
 
 
 func _server_respawn_player(peer_id: int, protected: bool) -> void:
@@ -833,8 +840,10 @@ func _on_local_phase_changed(phase: int, round_number: int) -> void:
 	match phase:
 		PaintballMatchRules.Phase.COUNTDOWN:
 			hud.add_event("Round %d starts soon - find a colorful lane!" % round_number)
+			hud.show_match_notice("ROUND %d" % round_number, "Get ready — the match starts soon.", NetworkHUD.NOTICE_INFO)
 		PaintballMatchRules.Phase.PLAYING:
 			hud.add_event("Round %d started - tag safely and have fun!" % round_number)
+			hud.show_match_notice("GO!", "Tag opponents and play the objective.", NetworkHUD.NOTICE_SUCCESS)
 		PaintballMatchRules.Phase.ROUND_OVER:
 			hud.add_event("Round Over")
 		PaintballMatchRules.Phase.MATCH_OVER:

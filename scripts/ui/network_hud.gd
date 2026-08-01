@@ -12,6 +12,10 @@ signal return_to_lobby_requested
 const MODE_TEAM := "team"
 const MODE_FFA := "ffa"
 const MODE_COLOR_CONTROL := "color_control"
+const NOTICE_INFO := 0
+const NOTICE_SUCCESS := 1
+const NOTICE_WARNING := 2
+const NOTICE_CRITICAL := 3
 
 var _menu_open: bool = false
 var _results_open: bool = false
@@ -25,6 +29,9 @@ var _connection_warning_active: bool = false
 var _spectator_name: String = ""
 var _spectator_team_only: bool = true
 var _map_walkthrough: bool = false
+var _notification_priority: int = -1
+var _notification_queue: Array[Dictionary] = []
+var _notification_tween: Tween = null
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
@@ -39,7 +46,10 @@ var _map_walkthrough: bool = false
 @onready var ammo_label: Label = $Root/AmmoPanel/Margin/VBox/AmmoLabel
 @onready var reload_label: Label = $Root/AmmoPanel/Margin/VBox/ReloadLabel
 @onready var crouch_status_label: Label = $Root/CrouchStatusLabel
-@onready var feedback_label: Label = $Root/FeedbackLabel
+@onready var notification_toast: PanelContainer = %NotificationToast
+@onready var notification_accent: ColorRect = %Accent
+@onready var feedback_label: Label = %FeedbackLabel
+@onready var notification_detail: Label = %NotificationDetail
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
 @onready var event_feed: Label = $Root/EventPanel/Margin/EventFeed
 @onready var connection_warning: Label = $Root/ConnectionWarning
@@ -77,6 +87,9 @@ var _map_walkthrough: bool = false
 
 func _ready() -> void:
 	feedback_label.visible = false
+	notification_detail.visible = false
+	notification_toast.visible = false
+	notification_accent.visible = false
 	hit_marker.visible = false
 	reload_label.visible = false
 	crouch_status_label.visible = false
@@ -353,29 +366,21 @@ func hide_match_results() -> void:
 
 
 func show_shot_blocked(message: String) -> void:
-	feedback_label.text = message
-	feedback_label.modulate = Color("ffd166")
-	feedback_label.visible = true
+	_show_notification("SHOT BLOCKED", message.capitalize(), Color("ffd166"), 1.8, NOTICE_WARNING)
 	hit_marker.visible = false
-	feedback_timer.start()
 
 
 func show_tag_feedback(paint_color: Color) -> void:
-	feedback_label.text = "TAGGED!"
-	feedback_label.modulate = _feedback_color(paint_color)
-	feedback_label.visible = true
+	_show_notification("PLAYER TAGGED", "Nice shot — your team has the advantage.", _feedback_color(paint_color), 1.45, NOTICE_SUCCESS)
 	hit_marker.modulate = _feedback_color(paint_color)
 	hit_marker.visible = true
-	feedback_timer.start()
 
 
 func show_tagged_feedback(paint_color: Color, attacker_name: String = "") -> void:
 	var clean_name := attacker_name.strip_edges().to_upper()
-	feedback_label.text = "YOU WERE TAGGED" if clean_name.is_empty() else "TAGGED BY %s" % clean_name
-	feedback_label.modulate = paint_color.lightened(0.4)
-	feedback_label.visible = true
+	var title := "YOU WERE TAGGED" if clean_name.is_empty() else "TAGGED BY %s" % clean_name
+	_show_notification(title, "You'll be back in the action shortly.", paint_color.lightened(0.4), 2.2, NOTICE_CRITICAL)
 	hit_marker.visible = false
-	feedback_timer.start()
 	tagged_impact_audio.pitch_scale = randf_range(0.97, 1.03)
 	tagged_impact_audio.play()
 	out_stumble_timer.start()
@@ -395,10 +400,63 @@ func _play_out_stumble() -> void:
 
 
 func add_event(message: String) -> void:
-	_events.push_front(message)
+	var clean_message := message.strip_edges()
+	if clean_message.is_empty():
+		return
+	_events.push_front("•  %s" % clean_message)
 	if _events.size() > 5:
 		_events.resize(5)
 	event_feed.text = "\n".join(_events)
+
+
+func show_match_notice(title: String, detail: String = "", category: int = NOTICE_INFO) -> void:
+	var accent := Color("42caff")
+	if category == NOTICE_SUCCESS:
+		accent = Color("66e0a3")
+	elif category == NOTICE_WARNING:
+		accent = Color("ffd166")
+	elif category == NOTICE_CRITICAL:
+		accent = Color("ff7b88")
+	_show_notification(title, detail, accent, 2.1, category)
+
+
+func _show_notification(title: String, detail: String, accent: Color, duration: float, priority: int) -> void:
+	var notice := {
+		"title": title.strip_edges().to_upper(),
+		"detail": detail.strip_edges(),
+		"accent": accent,
+		"duration": clampf(duration, 0.8, 3.5),
+		"priority": priority,
+	}
+	if notification_toast.visible and priority < _notification_priority:
+		_notification_queue.append(notice)
+		if _notification_queue.size() > 3:
+			_notification_queue.pop_front()
+		return
+	_display_notification(notice)
+
+
+func _display_notification(notice: Dictionary) -> void:
+	_notification_priority = int(notice.get("priority", NOTICE_INFO))
+	feedback_label.text = str(notice.get("title", "UPDATE"))
+	notification_detail.text = str(notice.get("detail", ""))
+	var accent: Color = notice.get("accent", Color("42caff"))
+	notification_accent.color = accent
+	notification_accent.visible = true
+	feedback_label.modulate = accent
+	feedback_label.visible = true
+	notification_detail.visible = not notification_detail.text.is_empty()
+	notification_toast.visible = true
+	feedback_timer.start(float(notice.get("duration", 1.8)))
+	if _notification_tween != null and _notification_tween.is_valid():
+		_notification_tween.kill()
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null and bool(settings.get("reduce_motion")):
+		notification_toast.modulate = Color.WHITE
+		return
+	notification_toast.modulate = Color(1, 1, 1, 0)
+	_notification_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_notification_tween.tween_property(notification_toast, "modulate", Color.WHITE, 0.14)
 
 
 func set_connection_warning(active: bool) -> void:
@@ -511,7 +569,8 @@ func _apply_accessibility() -> void:
 	local_score_label.add_theme_font_size_override(&"font_size", 22 if large_text else 18)
 	objective_title_label.add_theme_font_size_override(&"font_size", 18 if large_text else 15)
 	objective_status_label.add_theme_font_size_override(&"font_size", 17 if large_text else 14)
-	feedback_label.add_theme_font_size_override(&"font_size", 48 if large_text else 42)
+	feedback_label.add_theme_font_size_override(&"font_size", 31 if large_text else 25)
+	notification_detail.add_theme_font_size_override(&"font_size", 18 if large_text else 14)
 
 
 func _feedback_color(paint_color: Color) -> Color:
@@ -523,4 +582,10 @@ func _feedback_color(paint_color: Color) -> Color:
 
 func _clear_feedback() -> void:
 	feedback_label.visible = false
+	notification_detail.visible = false
+	notification_toast.visible = false
+	notification_accent.visible = false
 	hit_marker.visible = false
+	_notification_priority = -1
+	if not _notification_queue.is_empty():
+		_display_notification(_notification_queue.pop_front())
