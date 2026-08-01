@@ -33,7 +33,7 @@ static func default_lobby_settings() -> Dictionary:
 		"mode": MODE_TEAM,
 		"time_limit_seconds": 480,
 		"score_limit": 30,
-		"respawn_delay": 3.0,
+		"respawn_delay": 5.0,
 		"infinite_paintballs": false,
 		"friendly_fire": false,
 		"round_count": 1,
@@ -54,7 +54,7 @@ static func sanitize_lobby_settings(value: Dictionary) -> Dictionary:
 		"mode": mode,
 		"time_limit_seconds": clampi(int(value.get("time_limit_seconds", 480)), 60, 1800),
 		"score_limit": clampi(int(value.get("score_limit", default_score)), 1, 100),
-		"respawn_delay": clampf(float(value.get("respawn_delay", 3.0)), 1.0, 10.0),
+		"respawn_delay": clampf(float(value.get("respawn_delay", 5.0)), 1.0, 10.0),
 		"infinite_paintballs": bool(value.get("infinite_paintballs", false)),
 		"friendly_fire": bool(value.get("friendly_fire", false)) if is_team_mode(mode) else false,
 		"round_count": clampi(int(value.get("round_count", 1)), 1, 7),
@@ -184,7 +184,7 @@ static func preset_settings(
 			settings.merge({
 				"time_limit_seconds": 360,
 				"score_limit": 15,
-				"respawn_delay": 2.0,
+				"respawn_delay": 4.0,
 				"infinite_paintballs": true,
 				"spawn_invulnerability_seconds": 3.0,
 			}, true)
@@ -192,7 +192,7 @@ static func preset_settings(
 			settings.merge({
 				"time_limit_seconds": 480,
 				"score_limit": 30,
-				"respawn_delay": 4.0,
+				"respawn_delay": 6.0,
 				"spawn_invulnerability_seconds": 1.5,
 				"family_heights": false,
 			}, true)
@@ -200,7 +200,7 @@ static func preset_settings(
 			settings.merge({
 				"time_limit_seconds": 480,
 				"score_limit": 25,
-				"respawn_delay": 3.0,
+				"respawn_delay": 5.0,
 				"round_count": 3,
 				"spawn_invulnerability_seconds": 2.0,
 				"family_heights": false,
@@ -209,7 +209,7 @@ static func preset_settings(
 			settings.merge({
 				"time_limit_seconds": 360,
 				"score_limit": 20,
-				"respawn_delay": 3.0,
+				"respawn_delay": 5.0,
 				"spawn_invulnerability_seconds": 2.5,
 			}, true)
 	if settings["mode"] == MODE_COLOR_CONTROL:

@@ -93,6 +93,7 @@ func _run() -> void:
 	_check(str(practice_settings.get("map", "")) == PaintballMatchConfig.MAP_SPLASHWORKS_WAREHOUSE, "Bot practice honors the arena selected on the main menu")
 	_check(int(practice_settings.get("bot_count", 0)) == 3, "Bot practice creates the promised three opponents")
 	_check(bool(practice_settings.get("infinite_paintballs", false)), "Bot practice removes refill-supply pressure")
+	_check(is_equal_approx(float(practice_settings.get("respawn_delay", 0.0)), 4.0), "Bot practice leaves four seconds to read who made the tag")
 	var practice_match := MATCH_SCENE.instantiate() as MultiplayerPractice
 	root.add_child(practice_match)
 	for frame in 8:
@@ -233,6 +234,11 @@ func _run() -> void:
 		var tag_result := match_scene.match_rules.try_accept_tag(opposing_peer_id, local_player.peer_id)
 		_check(bool(tag_result.get("accepted", false)), "Server authority marks the local player Out")
 		_check(not match_scene.is_spectating(), "A brief local tagged-out presentation happens before spectating")
+		_check(
+			float(match_scene.get("_spectator_transition_remaining")) >= 2.4,
+			"Attacker identification remains in first person for roughly two extra seconds"
+		)
+		match_scene.hud.show_out_state(4.0)
 		match_scene.hud.show_tagged_feedback(Color("32c8ff"), "Riley", PI * 0.5, true)
 		_check(match_scene.hud.feedback_label.text == "TAGGED BY RILEY", "Tagged feedback identifies who made the tag")
 		_check(
@@ -253,6 +259,7 @@ func _run() -> void:
 			"Critical player feedback cannot be overwritten by a routine notification"
 		)
 		_check(match_scene.hud.tagged_impact_audio.playing, "The tagged child immediately hears a close paint-and-gear impact")
+		_check(match_scene.hud.feedback_timer.time_left >= 3.9, "The attacker card remains readable through the longer tagged-out window")
 		await process_frame
 		await process_frame
 		_check(local_player.camera.position.y < 0.0, "The local camera communicates a harmless stumble instead of cutting instantly")

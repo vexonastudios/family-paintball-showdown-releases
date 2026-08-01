@@ -37,7 +37,7 @@ func _test_presets_and_ready_contract() -> void:
 			"%s remains family-safe with friendly fire off" % PaintballMatchConfig.preset_display_name(preset_id))
 	var young := PaintballMatchConfig.preset_settings(PaintballMatchConfig.PRESET_YOUNG_PLAYERS)
 	_check(bool(young.get("infinite_paintballs", false)), "Young Players preset removes refill pressure")
-	_check(float(young.get("respawn_delay", 99.0)) <= 2.0, "Young Players preset returns children quickly")
+	_check(is_equal_approx(float(young.get("respawn_delay", 0.0)), 4.0), "Young Players preset leaves time to read tagged-out feedback")
 	var competitive := PaintballMatchConfig.preset_settings(PaintballMatchConfig.PRESET_COMPETITIVE)
 	_check(not bool(competitive.get("family_heights", true)), "Competitive preset normalizes player height")
 	var sanitized := PaintballMatchConfig.sanitize_lobby_settings({

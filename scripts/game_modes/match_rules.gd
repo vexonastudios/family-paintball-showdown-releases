@@ -71,7 +71,7 @@ func configure(raw_settings: Dictionary) -> Dictionary:
 		"mode_name": _mode_name(mode),
 		"time_limit_seconds": _safe_float(raw_settings.get("time_limit_seconds", 480.0), 480.0, 10.0, 1800.0),
 		"score_limit": _safe_int(raw_settings.get("score_limit", default_score), default_score, 1, 100),
-		"respawn_delay_seconds": _safe_float(raw_settings.get("respawn_delay_seconds", raw_settings.get("respawn_delay", 3.0)), 3.0, 0.25, 15.0),
+		"respawn_delay_seconds": _safe_float(raw_settings.get("respawn_delay_seconds", raw_settings.get("respawn_delay", 5.0)), 5.0, 0.25, 15.0),
 		"infinite_paintballs": _safe_bool(raw_settings.get("infinite_paintballs", false), false),
 		"friendly_fire": _safe_bool(raw_settings.get("friendly_fire", false), false) if mode != GameMode.FREE_FOR_ALL else false,
 		"round_count": _safe_int(raw_settings.get("round_count", 1), 1, 1, 9),

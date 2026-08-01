@@ -53,7 +53,7 @@ func _ready() -> void:
 		bot_difficulty_option.set_item_metadata(bot_difficulty_option.item_count - 1, difficulty_id)
 	time_limit_spin.value = 8.0
 	score_limit_spin.value = float(DEFAULT_TEAM_SCORE_LIMIT)
-	respawn_delay_spin.value = 3.0
+	respawn_delay_spin.value = 5.0
 	round_count_spin.value = 1.0
 	infinite_paintballs_check.button_pressed = false
 	friendly_fire_check.button_pressed = false
@@ -87,7 +87,7 @@ func apply_server_settings(server_data: Dictionary, host: bool, map_name: String
 		time_seconds = float(settings.get("time_limit_minutes", 8.0)) * 60.0
 	var default_score := _default_score_for_mode(PaintballMatchConfig.normalize_mode(raw_mode))
 	var score_limit := int(settings.get("score_limit", server_data.get("score_limit", default_score)))
-	var respawn_delay := float(settings.get("respawn_delay", server_data.get("respawn_delay", 3.0)))
+	var respawn_delay := float(settings.get("respawn_delay", server_data.get("respawn_delay", 5.0)))
 	var rounds := int(settings.get("round_count", server_data.get("round_count", 1)))
 	var infinite_paintballs := bool(settings.get("infinite_paintballs", server_data.get("infinite_paintballs", false)))
 	var friendly_fire := bool(settings.get("friendly_fire", server_data.get("friendly_fire", false)))

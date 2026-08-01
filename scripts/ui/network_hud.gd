@@ -34,6 +34,7 @@ var _notification_queue: Array[Dictionary] = []
 var _notification_tween: Tween = null
 var _last_near_miss_msec: int = -1000
 var _results_tween: Tween = null
+var _tagged_notice_duration_seconds: float = 2.2
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
@@ -298,6 +299,7 @@ func set_round(current_round: int, total_rounds: int) -> void:
 
 func show_out_state(respawn_seconds: float, waits_for_round: bool = false) -> void:
 	out_overlay.visible = true
+	_tagged_notice_duration_seconds = clampf(respawn_seconds, 2.2, 5.0)
 	crouch_status_label.visible = false
 	ammo_panel.visible = false
 	crosshair.visible = false
@@ -324,6 +326,10 @@ func clear_out_state() -> void:
 	out_stumble_timer.stop()
 	tagged_impact_audio.stop()
 	out_stumble_audio.stop()
+	if _notification_priority == NOTICE_CRITICAL:
+		feedback_timer.stop()
+		_clear_feedback()
+	_tagged_notice_duration_seconds = 2.2
 
 
 func _refresh_spectator_copy() -> void:
@@ -440,7 +446,13 @@ func show_tagged_feedback(
 	) -> void:
 	var clean_name := attacker_name.strip_edges().to_upper()
 	var title := "YOU WERE TAGGED" if clean_name.is_empty() else "TAGGED BY %s" % clean_name
-	_show_notification(title, "You'll be back in the action shortly.", paint_color.lightened(0.4), 2.2, NOTICE_CRITICAL)
+	_show_notification(
+		title,
+		"You'll be back in the action shortly.",
+		paint_color.lightened(0.4),
+		_tagged_notice_duration_seconds,
+		NOTICE_CRITICAL
+	)
 	incoming_direction.visible = has_direction
 	if has_direction:
 		incoming_direction.rotation = direction_radians
@@ -508,7 +520,7 @@ func _show_notification(title: String, detail: String, accent: Color, duration: 
 		"title": title.strip_edges().to_upper(),
 		"detail": detail.strip_edges(),
 		"accent": accent,
-		"duration": clampf(duration, 0.8, 3.5),
+		"duration": clampf(duration, 0.8, 5.0),
 		"priority": priority,
 	}
 	if notification_toast.visible and priority < _notification_priority:

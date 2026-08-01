@@ -218,7 +218,7 @@ func start_bot_practice(
 		"bot_difficulty": difficulty,
 		"time_limit_seconds": 360,
 		"score_limit": 15,
-		"respawn_delay": 2.0,
+		"respawn_delay": 4.0,
 		"infinite_paintballs": true,
 		"friendly_fire": false,
 		"round_count": 1,

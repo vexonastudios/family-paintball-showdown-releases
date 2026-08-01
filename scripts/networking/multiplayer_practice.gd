@@ -4,7 +4,7 @@ extends Node3D
 ## time, Out/respawn state, scores, rounds, and results. Clients render snapshots.
 
 const NETWORK_PLAYER_SCENE: PackedScene = preload("res://scenes/player/network_player.tscn")
-const TAGGED_OUT_TRANSITION_SECONDS := 0.5
+const TAGGED_OUT_TRANSITION_SECONDS := 2.5
 const REDUCED_MOTION_TRANSITION_SECONDS := 0.16
 
 var player_nodes: Dictionary = {}
