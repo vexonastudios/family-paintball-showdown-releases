@@ -38,7 +38,7 @@ func _check_version_ordering() -> void:
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1"), "The current release never updates itself")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.0", "0.7.1"), "Older releases are rejected")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("not-a-version", "0.7.1"), "Malformed release versions are rejected")
-	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.3", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.4", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
 
 
 func _check_release_contract() -> void:

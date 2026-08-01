@@ -673,7 +673,13 @@ func _run_match_client() -> void:
 	)
 	_check(saw_out, "Client converges on the server-owned remote Out state and first score")
 	_check(not hud.out_overlay.visible, "Shooter does not receive the target's Out overlay")
-	_check(hud.event_feed.text.to_lower().contains("tagged"), "Client event feed uses Tagged wording")
+	# The authoritative snapshot and reliable presentation RPC use independent
+	# network messages; either may arrive first on a loaded CI runner.
+	var saw_tagged_wording := await _wait_until(
+		func() -> bool: return hud.event_feed.text.to_lower().contains("tagged"),
+		1500
+	)
+	_check(saw_tagged_wording, "Client event feed uses Tagged wording")
 	_touch_coordination_marker("client-first-out-captured", "client saw first out")
 
 	if not await _wait_for_coordination_marker("first-respawn-triggered", 7000):

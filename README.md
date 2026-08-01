@@ -410,7 +410,7 @@ The first updater-enabled build must be downloaded normally. After that, the
 packaged game checks the repository's latest normal release at startup,
 downloads the new EXE silently, verifies its separate checksum, and offers a
 safe one-click restart. The previous EXE is retained for rollback. Pushing a
-matching version tag such as `v0.7.2` runs all three test phases, builds the
+matching version tag such as `v0.7.3` runs all three test phases, builds the
 Windows package, validates both checksums, and publishes it as the normal latest
 GitHub release through `.github/workflows/windows-release.yml`.
 
