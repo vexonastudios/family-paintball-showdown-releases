@@ -293,7 +293,7 @@ theme_override_constants/margin_bottom = 7
 layout_mode = 2
 theme_override_colors/font_color = Color(0.52, 1, 0.7, 1)
 theme_override_font_sizes/font_size = 16
-text = "SPAWN PROTECTION"
+text = "YOU CAN'T BE TAGGED  /  SPAWN PROTECTION"
 horizontal_alignment = 1
 vertical_alignment = 1
 

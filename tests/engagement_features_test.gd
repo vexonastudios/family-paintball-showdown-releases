@@ -96,6 +96,23 @@ func _run() -> void:
 	var local_player := match_scene.local_player
 	_check(local_player != null, "Local player exists for spectator handoff")
 	if local_player != null:
+		var local_scoreboard := PaintballMatchHUDFormatter.scoreboard(
+			network.get("players") as Dictionary,
+			network.get("network_stats") as Dictionary,
+			PaintballMatchConfig.MODE_TEAM,
+			local_player.peer_id,
+			false
+		)
+		_check(local_scoreboard.contains("<YOU>"), "Scoreboard explicitly marks the player on this PC")
+		_check(local_scoreboard.contains("<YOU> = This PC"), "Scoreboard explains its local-player marker")
+		match_scene.hud.set_spawn_protection(true, 2.4)
+		_check(
+			match_scene.hud.spawn_protection_panel.visible
+				and match_scene.hud.spawn_protection_label.text.contains("CAN'T BE TAGGED")
+				and match_scene.hud.spawn_protection_label.text.contains("2.4"),
+			"Spawn protection clearly explains its benefit and remaining time"
+		)
+		match_scene.hud.set_spawn_protection(false)
 		var standing_eye_height := local_player.get_current_eye_height()
 		Input.action_press(&"crouch")
 		await physics_frame
@@ -120,7 +137,8 @@ func _run() -> void:
 		var tag_result := match_scene.match_rules.try_accept_tag(opposing_peer_id, local_player.peer_id)
 		_check(bool(tag_result.get("accepted", false)), "Server authority marks the local player Out")
 		_check(not match_scene.is_spectating(), "A brief local tagged-out presentation happens before spectating")
-		match_scene.hud.show_tagged_feedback(Color("32c8ff"))
+		match_scene.hud.show_tagged_feedback(Color("32c8ff"), "Riley")
+		_check(match_scene.hud.feedback_label.text == "TAGGED BY RILEY", "Tagged feedback identifies who made the tag")
 		_check(match_scene.hud.tagged_impact_audio.playing, "The tagged child immediately hears a close paint-and-gear impact")
 		await process_frame
 		await process_frame

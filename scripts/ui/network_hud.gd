@@ -305,9 +305,9 @@ func set_spawn_protection(active: bool, seconds_remaining: float = -1.0) -> void
 	if not active:
 		return
 	if seconds_remaining >= 0.0:
-		spawn_protection_label.text = "SPAWN PROTECTION  %.1fs" % seconds_remaining
+		spawn_protection_label.text = "YOU CAN'T BE TAGGED  /  %.1fs" % seconds_remaining
 	else:
-		spawn_protection_label.text = "SPAWN PROTECTION"
+		spawn_protection_label.text = "YOU CAN'T BE TAGGED  /  SPAWN PROTECTION"
 
 
 func show_match_results(results: Dictionary, host_controls: bool) -> void:
@@ -369,8 +369,9 @@ func show_tag_feedback(paint_color: Color) -> void:
 	feedback_timer.start()
 
 
-func show_tagged_feedback(paint_color: Color) -> void:
-	feedback_label.text = "YOU WERE TAGGED"
+func show_tagged_feedback(paint_color: Color, attacker_name: String = "") -> void:
+	var clean_name := attacker_name.strip_edges().to_upper()
+	feedback_label.text = "YOU WERE TAGGED" if clean_name.is_empty() else "TAGGED BY %s" % clean_name
 	feedback_label.modulate = paint_color.lightened(0.4)
 	feedback_label.visible = true
 	hit_marker.visible = false

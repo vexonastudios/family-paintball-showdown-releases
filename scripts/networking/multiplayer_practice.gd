@@ -251,7 +251,7 @@ func _on_server_paintball_impact(
 		if not bool(tag_result.get("accepted", false)):
 			var rejection_reason := str(tag_result.get("reason", ""))
 			if rejection_reason == "Spawn protection":
-				_send_shot_blocked(shooting_player.peer_id, "That player has spawn protection")
+				_send_shot_blocked(shooting_player.peer_id, "SPAWN PROTECTED - TRY AGAIN IN A MOMENT")
 			elif rejection_reason == "Friendly paint only":
 				_send_shot_blocked(shooting_player.peer_id, "Friendly paint - teammates stay in")
 			return
@@ -486,7 +486,7 @@ func _handle_tag_local(
 		if save_data != null and counts_for_score:
 			save_data.call(&"record_local_tag")
 	elif local_id == tagged_peer_id:
-		hud.show_tagged_feedback(paint_color)
+		hud.show_tagged_feedback(paint_color, shooter_name)
 		if save_data != null:
 			save_data.call(&"record_local_times_tagged")
 

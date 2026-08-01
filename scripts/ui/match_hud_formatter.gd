@@ -39,6 +39,9 @@ static func scoreboard(
 		var stats_variant: Variant = stats.get(raw_id, {})
 		var player_stats: Dictionary = stats_variant if stats_variant is Dictionary else {}
 		var host_mark := "H " if player_id == 1 else "  "
+		var display_name := str(profile.get("name", "Player"))
+		if player_id == local_peer_id:
+			display_name = "%s <YOU>" % display_name
 		var team := str(profile.get(
 			"team",
 			profile.get("preferred_team", profile.get("team_preference", PaintballLobbyRoster.TEAM_AUTO))
@@ -50,7 +53,7 @@ static func scoreboard(
 		var ready := "YES" if bool(profile.get("ready", true)) else "WAIT"
 		lines.append("%s%-16s %-6s  %3d    %3d    %3d  %-4s  %s" % [
 			host_mark,
-			str(profile.get("name", "Player")).left(16),
+			display_name.left(16),
 			team,
 			tags,
 			int(player_stats.get("times_tagged", 0)),
@@ -59,7 +62,7 @@ static func scoreboard(
 			ready,
 		])
 	lines.append("")
-	lines.append("Hold TAB to view   |   H = Host")
+	lines.append("Hold TAB to view   |   <YOU> = This PC   |   H = Host")
 	return "\n".join(lines)
 
 
