@@ -76,9 +76,21 @@ func _run() -> void:
 	_check(avatar.is_action_animation_active(&"reload"), "Reload presentation triggers the filtered upper-body one-shot")
 
 	var original_marker_position := player.marker.position
+	_check(player.marker.get_node_or_null("RightForearm") != null and player.marker.get_node_or_null("LeftForearm") != null, "First-person viewmodel includes both gloved arms")
+	_check(player.marker.get_node_or_null("HopperLid") != null and player.marker.get_node_or_null("Trigger") != null, "First-person marker includes readable mechanical details")
 	player.marker.set_view_state(7.0, true, false)
 	player.marker.call(&"_process", 0.12)
 	_check(player.marker.position.distance_to(original_marker_position) > 0.01, "First-person marker responds to aim and movement state")
+	var aimed_crosshair := player.marker.get_crosshair_state()
+	_check(is_zero_approx(float(aimed_crosshair.get("spread", 1.0))), "Aiming tightens the dynamic crosshair")
+	player.marker.set_view_state(7.4, false, false)
+	var sprint_crosshair := player.marker.get_crosshair_state()
+	_check(float(sprint_crosshair.get("spread", 0.0)) > 0.9 and bool(sprint_crosshair.get("sprinting", false)), "Sprinting expands the crosshair and selects sprint posture")
+	player.marker.set_reload_presentation(true, 1.0)
+	player.marker.call(&"_process", 0.5)
+	_check(player.marker.hopper_lid.rotation.x < -0.2, "Reload presentation visibly opens the hopper lid")
+	_check(bool(player.marker.get_crosshair_state().get("reloading", false)), "Reload state gives the HUD a warning reticle state")
+	player.marker.set_reload_presentation(false)
 	var presentation_fire_count := [0]
 	player.marker.presentation_fired.connect(func() -> void: presentation_fire_count[0] += 1)
 	player.marker.play_remote_fire_effect(Color("ff4f87"))

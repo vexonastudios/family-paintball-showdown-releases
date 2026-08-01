@@ -45,6 +45,10 @@ var _presentation_reload_duration: float = 1.35
 @onready var puff_timer: Timer = $PuffTimer
 @onready var reload_timer: Timer = $ReloadTimer
 @onready var action_audio: AudioStreamPlayer = $ActionAudio
+@onready var hopper_lid: MeshInstance3D = $HopperLid
+@onready var trigger: MeshInstance3D = $Trigger
+@onready var right_forearm: MeshInstance3D = $RightForearm
+@onready var left_forearm: MeshInstance3D = $LeftForearm
 
 
 func _ready() -> void:
@@ -56,6 +60,8 @@ func _ready() -> void:
 	paint_puff.visible = false
 	reload_timer.timeout.connect(_on_reload_timer_timeout)
 	puff_timer.timeout.connect(_on_puff_timer_timeout)
+	_align_forearm(right_forearm, Vector3(0.34, -0.58, 0.34), Vector3(0.055, -0.19, 0.055))
+	_align_forearm(left_forearm, Vector3(-0.37, -0.58, 0.18), Vector3(-0.075, -0.145, -0.245))
 
 
 func _process(delta: float) -> void:
@@ -73,16 +79,21 @@ func _process(delta: float) -> void:
 	)
 	var aim_position := Vector3(0.035, -0.19, -0.64)
 	var target_position := _rest_position.lerp(aim_position, 0.88 if _view_aiming else 0.0)
+	var sprinting := _view_speed > 6.2 and not _view_aiming and not _presentation_reloading
 	if _view_crouching:
 		target_position.y -= 0.018
 	var target_rotation := _rest_rotation
+	if sprinting:
+		target_position += Vector3(0.085, -0.11, 0.055) * motion_scale
+		target_rotation += Vector3(-0.08, 0.12, 0.2) * motion_scale
+	var reload_arc := 0.0
 	if _presentation_reloading:
 		_presentation_reload_elapsed = minf(
 			_presentation_reload_elapsed + delta,
 			_presentation_reload_duration
 		)
 		var reload_phase := _presentation_reload_elapsed / maxf(_presentation_reload_duration, 0.01)
-		var reload_arc := sin(reload_phase * PI)
+		reload_arc = sin(reload_phase * PI)
 		target_position += Vector3(0.06, -0.17, 0.08) * reload_arc * lerpf(0.4, 1.0, motion_scale)
 		target_rotation += Vector3(0.18, -0.12, 0.72) * reload_arc * lerpf(0.4, 1.0, motion_scale)
 	target_position += bob
@@ -90,6 +101,8 @@ func _process(delta: float) -> void:
 	target_rotation.x += _recoil_strength * 0.12 * lerpf(0.45, 1.0, motion_scale)
 	position = position.lerp(target_position, clampf(delta * 17.0, 0.0, 1.0))
 	rotation = rotation.lerp(target_rotation, clampf(delta * 19.0, 0.0, 1.0))
+	hopper_lid.rotation.x = lerpf(hopper_lid.rotation.x, -1.15 * reload_arc, clampf(delta * 18.0, 0.0, 1.0))
+	trigger.position.z = lerpf(trigger.position.z, 0.012 if _recoil_strength > 0.35 else -0.035, clampf(delta * 24.0, 0.0, 1.0))
 	if paint_puff.visible:
 		paint_puff.scale = paint_puff.scale.lerp(Vector3.ONE * 0.18, clampf(delta * 24.0, 0.0, 1.0))
 
@@ -209,6 +222,20 @@ func set_view_state(horizontal_speed: float, aiming: bool, crouching: bool) -> v
 	_view_crouching = crouching
 
 
+func get_crosshair_state() -> Dictionary:
+	var spread := 0.28 + clampf(_view_speed / 7.4, 0.0, 1.0) * 0.72
+	if _view_aiming:
+		spread = 0.0
+	if _presentation_reloading:
+		spread = 1.0
+	return {
+		"spread": spread,
+		"aiming": _view_aiming,
+		"reloading": _presentation_reloading,
+		"sprinting": _view_speed > 6.2 and not _view_aiming,
+	}
+
+
 func set_reload_presentation(reloading: bool, duration: float = 1.35) -> void:
 	if reloading == _presentation_reloading:
 		return
@@ -250,3 +277,14 @@ func _on_reload_timer_timeout() -> void:
 
 func _on_puff_timer_timeout() -> void:
 	paint_puff.visible = false
+
+
+func _align_forearm(arm: MeshInstance3D, shoulder: Vector3, hand: Vector3) -> void:
+	var direction := (hand - shoulder).normalized()
+	var side := Vector3.UP.cross(direction)
+	if side.length_squared() < 0.001:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var forward := side.cross(direction).normalized()
+	arm.position = (shoulder + hand) * 0.5
+	arm.basis = Basis(side, direction, forward).scaled(Vector3(1.0, shoulder.distance_to(hand) / 0.46, 1.0))

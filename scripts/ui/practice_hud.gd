@@ -16,6 +16,10 @@ var _shots_fired: int = 0
 @onready var feedback_label: Label = $Root/FeedbackLabel
 @onready var crosshair: Control = $Root/Crosshair
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
+@onready var crosshair_top: ColorRect = $Root/Crosshair/Top
+@onready var crosshair_bottom: ColorRect = $Root/Crosshair/Bottom
+@onready var crosshair_left: ColorRect = $Root/Crosshair/Left
+@onready var crosshair_right: ColorRect = $Root/Crosshair/Right
 @onready var feedback_timer: Timer = $FeedbackTimer
 @onready var tutorial_panel: PanelContainer = %TutorialPanel
 @onready var tutorial_text: Label = %TutorialText
@@ -55,6 +59,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	stats_overlay.visible = not get_tree().paused and Input.is_action_pressed(&"scoreboard")
+	_update_dynamic_crosshair()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -211,6 +216,42 @@ func _feedback_color(paint_color: Color) -> Color:
 	if settings != null and bool(settings.get("high_contrast_hud")):
 		return Color("fff27a")
 	return paint_color.lightened(0.35)
+
+
+func _update_dynamic_crosshair() -> void:
+	var local_player := get_tree().get_first_node_in_group(&"local_player")
+	if local_player == null or not _has_property(local_player, &"marker"):
+		return
+	var marker_variant: Variant = local_player.get("marker")
+	if not marker_variant is PaintballMarker:
+		return
+	var state := (marker_variant as PaintballMarker).get_crosshair_state()
+	_apply_crosshair_state(state)
+
+
+func _apply_crosshair_state(state: Dictionary) -> void:
+	var spread_pixels := float(state.get("spread", 0.0)) * 8.0
+	crosshair_top.position.y = 5.0 - spread_pixels
+	crosshair_bottom.position.y = 25.0 + spread_pixels
+	crosshair_left.position.x = 5.0 - spread_pixels
+	crosshair_right.position.x = 25.0 + spread_pixels
+	var settings := get_node_or_null("/root/SettingsManager")
+	var high_contrast := settings != null and bool(settings.get("high_contrast_hud"))
+	if high_contrast:
+		crosshair.modulate = Color("fff27a")
+	elif bool(state.get("reloading", false)):
+		crosshair.modulate = Color("ffd166")
+	elif bool(state.get("aiming", false)):
+		crosshair.modulate = Color("7de6ff")
+	else:
+		crosshair.modulate = Color.WHITE
+
+
+func _has_property(source: Object, property_name: StringName) -> bool:
+	for property in source.get_property_list():
+		if StringName(property.get("name", "")) == property_name:
+			return true
+	return false
 
 
 func _on_feedback_timer_timeout() -> void:

@@ -51,6 +51,10 @@ var _notification_tween: Tween = null
 @onready var feedback_label: Label = %FeedbackLabel
 @onready var notification_detail: Label = %NotificationDetail
 @onready var hit_marker: Control = $Root/Crosshair/HitMarker
+@onready var crosshair_top: ColorRect = $Root/Crosshair/Top
+@onready var crosshair_bottom: ColorRect = $Root/Crosshair/Bottom
+@onready var crosshair_left: ColorRect = $Root/Crosshair/Left
+@onready var crosshair_right: ColorRect = $Root/Crosshair/Right
 @onready var event_feed: Label = $Root/EventPanel/Margin/EventFeed
 @onready var connection_warning: Label = $Root/ConnectionWarning
 @onready var spawn_protection_panel: PanelContainer = $Root/SpawnProtectionPanel
@@ -129,6 +133,7 @@ func _process(_delta: float) -> void:
 		and not _results_open
 		and Input.is_action_pressed(&"scoreboard")
 	)
+	_update_dynamic_crosshair()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -580,6 +585,34 @@ func _feedback_color(paint_color: Color) -> Color:
 	return paint_color.lightened(0.35)
 
 
+func _update_dynamic_crosshair() -> void:
+	var local_player := get_tree().get_first_node_in_group(&"local_network_player")
+	if local_player == null or not _has_property(local_player, &"marker"):
+		return
+	var marker_variant: Variant = local_player.get("marker")
+	if not marker_variant is PaintballMarker:
+		return
+	_apply_crosshair_state((marker_variant as PaintballMarker).get_crosshair_state())
+
+
+func _apply_crosshair_state(state: Dictionary) -> void:
+	var spread_pixels := float(state.get("spread", 0.0)) * 8.0
+	crosshair_top.position.y = 5.0 - spread_pixels
+	crosshair_bottom.position.y = 25.0 + spread_pixels
+	crosshair_left.position.x = 5.0 - spread_pixels
+	crosshair_right.position.x = 25.0 + spread_pixels
+	var settings := get_node_or_null("/root/SettingsManager")
+	var high_contrast := settings != null and bool(settings.get("high_contrast_hud"))
+	if high_contrast:
+		crosshair.modulate = Color("fff27a")
+	elif bool(state.get("reloading", false)):
+		crosshair.modulate = Color("ffd166")
+	elif bool(state.get("aiming", false)):
+		crosshair.modulate = Color("7de6ff")
+	else:
+		crosshair.modulate = Color.WHITE
+
+
 func _clear_feedback() -> void:
 	feedback_label.visible = false
 	notification_detail.visible = false
@@ -589,3 +622,10 @@ func _clear_feedback() -> void:
 	_notification_priority = -1
 	if not _notification_queue.is_empty():
 		_display_notification(_notification_queue.pop_front())
+
+
+func _has_property(source: Object, property_name: StringName) -> bool:
+	for property in source.get_property_list():
+		if StringName(property.get("name", "")) == property_name:
+			return true
+	return false
