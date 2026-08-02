@@ -157,7 +157,11 @@ func _run() -> void:
 	_check(name_label != null and name_label.text == "Paint Pal 3" and name_label.pixel_size <= 0.0035, "Nameplate is compact and omits redundant team text")
 	var portrait := portraits[0] as Sprite3D if portraits.size() == 1 else null
 	_check(portrait != null and portrait.position.x == 0.0 and portrait.position.y >= 2.35, "Family portrait floats directly above the player's head")
-	_check(portrait != null and portrait.pixel_size * 96.0 >= 0.38, "Family portrait remains clearly readable at gameplay distance")
+	_check(portrait != null and portrait.pixel_size * 96.0 >= 0.45, "Family portrait remains clearly readable at gameplay distance")
+	_check(portrait != null and portrait.visible, "A replicated family portrait is visible during normal play")
+	remote_player.avatar.set_spectator_focus(true)
+	_check(portrait != null and portrait.visible, "A family portrait remains visible while spectating that player")
+	remote_player.avatar.set_spectator_focus(false)
 	_check(remote_player.avatar.find_child("PortraitBadge", true, false) == null, "Family portrait appears exactly once without a duplicate badge")
 	var readability_ring := remote_player.avatar.get_node_or_null("ReadabilityRing") as MeshInstance3D
 	var protection_shell := remote_player.avatar.get_node_or_null("SpawnProtectionShell") as MeshInstance3D
@@ -172,6 +176,24 @@ func _run() -> void:
 	remote_player.marker.action_audio.stop()
 	remote_player.marker.action_audio.stream = null
 	remote_player.queue_free()
+
+	var local_showcase := NETWORK_PLAYER_SCENE.instantiate() as NetworkPaintballPlayer
+	local_showcase.peer_id = 1
+	local_showcase.display_name = "Local Winner"
+	local_showcase.configure_family_profile(175, true, portrait_image.save_png_to_buffer())
+	root.add_child(local_showcase)
+	await process_frame
+	local_showcase.set_physics_process(false)
+	var local_portrait := local_showcase.avatar.get_node_or_null("FamilyPortrait") as Sprite3D
+	_check(local_portrait != null and not local_portrait.visible, "The local portrait stays out of the normal first-person camera")
+	local_showcase.avatar.set_cinematic_focus(true)
+	_check(local_portrait != null and local_portrait.visible and local_portrait.layers == 1, "The local portrait appears when the winner camera reveals the player")
+	local_showcase.avatar.set_cinematic_focus(false)
+	_check(local_portrait != null and not local_portrait.visible, "Returning to first person hides only the local overhead portrait")
+	local_showcase.avatar.stop_audio_for_tests()
+	local_showcase.marker.action_audio.stop()
+	local_showcase.marker.action_audio.stream = null
+	local_showcase.queue_free()
 	movement_audio.stop()
 	movement_audio.stream = null
 	action_audio.stop()

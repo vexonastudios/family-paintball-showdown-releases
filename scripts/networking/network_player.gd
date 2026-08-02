@@ -19,8 +19,8 @@ const TAGGED_CAMERA_STUMBLE := Vector3(0.12, -0.58, 0.1)
 const SPEED_BURST_MULTIPLIER := 1.25
 const RAPID_INPUT_INTERVAL_MSEC := 92
 const IDENTITY_NAME_HEIGHT := 2.08
-const PORTRAIT_BADGE_HEIGHT := 2.39
-const PORTRAIT_PIXEL_SIZE := 0.00415
+const PORTRAIT_BADGE_HEIGHT := 2.43
+const PORTRAIT_PIXEL_SIZE := 0.0048
 
 var peer_id: int = 1
 var display_name: String = "Player"

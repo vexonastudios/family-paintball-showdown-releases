@@ -58,7 +58,7 @@ var _team_color: Color = Color("29b6f6")
 var _portrait_texture: Texture2D
 var _marker_socket: Node3D
 var _floating_identity_nodes: Array[Node3D] = []
-var _identity_suppressed: bool = false
+var _cinematic_focus: bool = false
 var _movement_audio: AudioStreamPlayer3D
 var _action_audio: AudioStreamPlayer3D
 var _motion_speed: float = 0.0
@@ -212,18 +212,19 @@ func set_spawn_protected(protected: bool) -> void:
 func register_identity_node(node: Node3D) -> void:
 	if not _floating_identity_nodes.has(node):
 		_floating_identity_nodes.append(node)
-	node.visible = not _is_local_player and not _is_out and not _identity_suppressed
+	node.visible = not _is_out and (not _is_local_player or _cinematic_focus)
 
 
-func set_spectator_focus(focused: bool) -> void:
-	_identity_suppressed = focused
+func set_spectator_focus(_focused: bool) -> void:
+	# A spectator is explicitly looking at this avatar, so its identity—including
+	# the family portrait—must remain visible above the player.
 	_set_identity_visible(not _is_out)
 
 
 func set_cinematic_focus(focused: bool) -> void:
 	# The local body normally uses a hidden render layer so it cannot clip into
-	# first person. Reveal it only while the shared winner camera is active.
-	_identity_suppressed = focused
+	# first person. Reveal it, including its portrait, while the winner camera is active.
+	_cinematic_focus = focused
 	if _is_local_player:
 		_render_layer = 1 if focused else 2
 		_apply_render_layer(self)
@@ -630,7 +631,7 @@ func _apply_render_layer(node: Node) -> void:
 func _set_identity_visible(visible_now: bool) -> void:
 	for identity_node in _floating_identity_nodes:
 		if is_instance_valid(identity_node):
-			identity_node.visible = visible_now and not _is_local_player and not _identity_suppressed
+			identity_node.visible = visible_now and (not _is_local_player or _cinematic_focus)
 
 
 func _update_footsteps(delta: float) -> void:
