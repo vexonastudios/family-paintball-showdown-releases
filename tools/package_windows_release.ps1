@@ -40,7 +40,7 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw "Automated checks failed with exit code $LASTEXITCODE." }
 }
 
-Write-Host "Exporting Paintball Party LAN $version..."
+Write-Host "Exporting Family Paintball Showdown $version..."
 & $GodotPath --headless --path $projectPath --export-release "Windows Desktop" $executablePath
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $executablePath)) {
     throw "Windows export failed. Install matching templates via Editor > Manage Export Templates, then retry."
@@ -49,15 +49,16 @@ $executableHash = (Get-FileHash -LiteralPath $executablePath -Algorithm SHA256).
 Set-Content -LiteralPath $executableChecksumPath -Value "$executableHash  $([System.IO.Path]::GetFileName($executablePath))" -Encoding ASCII
 
 $releaseNotes = @"
-Paintball Party LAN $version
+Family Paintball Showdown $version — portable edition
 
 1. Extract this ZIP on every Windows PC.
 2. Run PaintballPartyLAN.exe.
 3. Allow the game on Private networks when Windows Firewall asks.
-4. Use this same ZIP on every PC. No internet account or installer is required.
+4. Use this same ZIP on every PC. No internet account is required.
 
-After this updater-enabled build is installed once, future releases are checked
-and downloaded automatically. Internet is optional and is never required for LAN play.
+The Windows installer is the recommended download because it adds Start Menu and
+uninstall entries. This portable edition also supports in-game updates. Open
+Settings > Updates to check manually. Internet is never required for LAN play.
 
 LAN gameplay: UDP 27840
 LAN discovery: UDP 27841

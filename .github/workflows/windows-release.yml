@@ -73,6 +73,14 @@ jobs:
         run: |
           & .\tools\package_windows_release.ps1 -GodotPath "${{ steps.godot.outputs.path }}" -SkipTests
 
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: choco install innosetup --no-progress --yes
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: .\tools\build_windows_installer.ps1
+
       - name: Verify release assets
         id: assets
         shell: pwsh
@@ -83,7 +91,9 @@ jobs:
           $exeChecksum = "$exe.sha256"
           $zip = "$directory.zip"
           $zipChecksum = "$zip.sha256"
-          foreach ($pair in @(@($exe, $exeChecksum), @($zip, $zipChecksum))) {
+          $installer = "builds\FamilyPaintballShowdown-Setup-$version.exe"
+          $installerChecksum = "$installer.sha256"
+          foreach ($pair in @(@($exe, $exeChecksum), @($zip, $zipChecksum), @($installer, $installerChecksum))) {
               $expected = ((Get-Content -LiteralPath $pair[1] -Raw).Trim() -split '\s+')[0]
               $actual = (Get-FileHash -LiteralPath $pair[0] -Algorithm SHA256).Hash.ToLowerInvariant()
               if ($expected -ne $actual) { throw "Checksum mismatch for $($pair[0])." }
@@ -93,6 +103,8 @@ jobs:
           "exe_checksum=$exeChecksum" >> $env:GITHUB_OUTPUT
           "zip=$zip" >> $env:GITHUB_OUTPUT
           "zip_checksum=$zipChecksum" >> $env:GITHUB_OUTPUT
+          "installer=$installer" >> $env:GITHUB_OUTPUT
+          "installer_checksum=$installerChecksum" >> $env:GITHUB_OUTPUT
 
       - name: Publish normal latest GitHub release
         shell: pwsh
@@ -100,12 +112,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ steps.release.outputs.tag }}"
-          $title = "Paintball Party LAN ${{ steps.release.outputs.version }}"
+          $title = "Family Paintball Showdown ${{ steps.release.outputs.version }}"
           $assets = @(
               "${{ steps.assets.outputs.exe }}",
               "${{ steps.assets.outputs.exe_checksum }}",
               "${{ steps.assets.outputs.zip }}",
-              "${{ steps.assets.outputs.zip_checksum }}"
+              "${{ steps.assets.outputs.zip_checksum }}",
+              "${{ steps.assets.outputs.installer }}",
+              "${{ steps.assets.outputs.installer_checksum }}"
           )
           gh release view $tag --repo "${{ github.repository }}" *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -113,4 +127,30 @@ jobs:
               gh release edit $tag --repo "${{ github.repository }}" --title $title --prerelease=false --latest
           } else {
               gh release create $tag @assets --repo "${{ github.repository }}" --verify-tag --title $title --generate-notes --prerelease=false --latest
+          }
+
+      - name: Publish public installer and update channel
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASES_TOKEN }}
+        run: |
+          $tag = "${{ steps.release.outputs.tag }}"
+          $version = "${{ steps.release.outputs.version }}"
+          $repo = "vexonastudios/family-paintball-showdown-releases"
+          $title = "Family Paintball Showdown $version"
+          $notes = "Official Windows release of Family Paintball Showdown $version.`n`nInstall with FamilyPaintballShowdown-Setup-$version.exe. Existing installations can update from inside the game. The portable executable remains available for compatibility.`n`nBuild: ${{ github.sha }}"
+          $assets = @(
+              "${{ steps.assets.outputs.exe }}",
+              "${{ steps.assets.outputs.exe_checksum }}",
+              "${{ steps.assets.outputs.zip }}",
+              "${{ steps.assets.outputs.zip_checksum }}",
+              "${{ steps.assets.outputs.installer }}",
+              "${{ steps.assets.outputs.installer_checksum }}"
+          )
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+              gh release upload $tag @assets --repo $repo --clobber
+              gh release edit $tag --repo $repo --title $title --notes $notes --prerelease=false --latest
+          } else {
+              gh release create $tag @assets --repo $repo --target main --title $title --notes $notes --prerelease=false --latest
           }

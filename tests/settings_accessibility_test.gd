@@ -134,9 +134,12 @@ func _run() -> void:
 	_check(panel.visible and panel.is_open(), "Reusable settings overlay opens")
 	var tab_matches := panel.find_children("*", "TabContainer", true, false)
 	var tabs := tab_matches[0] as TabContainer if not tab_matches.is_empty() else null
-	_check(tabs != null and tabs.get_tab_count() == 4, "Settings overlay includes a dedicated controller tab")
+	_check(tabs != null and tabs.get_tab_count() == 5, "Settings overlay includes dedicated controller and update tabs")
 	_check(_has_label_text(panel, "ALWAYS FULLSCREEN"), "Display settings communicate the always-fullscreen product rule")
 	_check(_has_label_text(panel, "Music Volume"), "Audio settings expose an independent music control")
+	_check(_has_label_text(panel, "Installed Version"), "Settings visibly report the installed game version")
+	_check(_has_button_text(panel, "CHECK NOW"), "Settings provide an explicit update check")
+	_check(_has_button_text(panel, "VIEW RELEASES"), "Settings provide direct access to release notes and downloads")
 	_check(not _has_option_item(panel, "Windowed"), "Settings cannot switch the game back to a window")
 	var next_tab_event := InputEventAction.new()
 	next_tab_event.action = &"settings_tab_right"
@@ -231,6 +234,13 @@ func _has_joy_axis(action: StringName, axis: JoyAxis, direction: float) -> bool:
 func _has_label_text(parent: Node, expected: String) -> bool:
 	for child in parent.find_children("*", "Label", true, false):
 		if str((child as Label).text) == expected:
+			return true
+	return false
+
+
+func _has_button_text(parent: Node, expected: String) -> bool:
+	for child in parent.find_children("*", "Button", true, false):
+		if str((child as Button).text) == expected:
 			return true
 	return false
 

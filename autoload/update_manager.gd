@@ -16,9 +16,9 @@ const STATE_APPLYING := "applying"
 const STATE_OFFLINE := "offline"
 const STATE_ERROR := "error"
 
-const RELEASE_API_URL := "https://api.github.com/repos/vexonastudios/fps-multi-paintball/releases/latest"
-const RELEASE_DOWNLOAD_PREFIX := "https://github.com/vexonastudios/fps-multi-paintball/releases/download/"
-const RELEASE_PAGE_URL := "https://github.com/vexonastudios/fps-multi-paintball/releases/latest"
+const RELEASE_API_URL := "https://api.github.com/repos/vexonastudios/family-paintball-showdown-releases/releases/latest"
+const RELEASE_DOWNLOAD_PREFIX := "https://github.com/vexonastudios/family-paintball-showdown-releases/releases/download/"
+const RELEASE_PAGE_URL := "https://github.com/vexonastudios/family-paintball-showdown-releases/releases/latest"
 const EXECUTABLE_ASSET_NAME := "PaintballPartyLAN.exe"
 const CHECKSUM_ASSET_NAME := "PaintballPartyLAN.exe.sha256"
 const INITIAL_CHECK_DELAY_SECONDS := 1.25
@@ -177,7 +177,7 @@ func apply_ready_update() -> bool:
 	if helper_process_id <= 0:
 		_set_state(STATE_ERROR, "Windows could not start the safe update helper.")
 		return false
-	_set_state(STATE_APPLYING, "Restarting into Paintball Party LAN %s..." % available_version)
+	_set_state(STATE_APPLYING, "Restarting into Family Paintball Showdown %s..." % available_version)
 	get_tree().quit()
 	return true
 
@@ -205,7 +205,7 @@ func _on_release_check_completed(
 		_set_state(STATE_ERROR, "GitHub returned a release without a valid version.")
 		return
 	if not is_version_newer(released_version, current_version):
-		_set_state(STATE_UP_TO_DATE, "Paintball Party LAN %s is up to date." % current_version)
+		_set_state(STATE_UP_TO_DATE, "Family Paintball Showdown %s is up to date." % current_version)
 		return
 	var manifest := release_manifest(payload)
 	if manifest.is_empty():
@@ -220,7 +220,7 @@ func _on_release_check_completed(
 
 func _download_checksum() -> void:
 	_download_phase = "checksum"
-	_set_state(STATE_DOWNLOADING, "Preparing Paintball Party LAN %s..." % available_version)
+	_set_state(STATE_DOWNLOADING, "Preparing Family Paintball Showdown %s..." % available_version)
 	_download_request.download_file = ""
 	var error := _download_request.request(_checksum_download_url, _github_headers())
 	if error != OK:
@@ -234,7 +234,7 @@ func _download_executable() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(staged_executable_path))
 	_download_phase = "executable"
 	_download_request.download_file = staged_executable_path
-	_set_state(STATE_DOWNLOADING, "Downloading Paintball Party LAN %s..." % available_version)
+	_set_state(STATE_DOWNLOADING, "Downloading Family Paintball Showdown %s..." % available_version)
 	var error := _download_request.request(_executable_download_url, _github_headers())
 	if error != OK:
 		_download_request.download_file = ""
@@ -267,7 +267,7 @@ func _on_download_completed(
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(staged_executable_path))
 		_set_state(STATE_ERROR, "The update failed its safety check and was discarded.")
 		return
-	_set_state(STATE_READY, "Paintball Party LAN %s is ready. Restart once to install it." % available_version)
+	_set_state(STATE_READY, "Family Paintball Showdown %s is ready. Restart once to install it." % available_version)
 	update_ready.emit(available_version)
 
 
@@ -286,7 +286,7 @@ func _github_headers() -> PackedStringArray:
 	return PackedStringArray([
 		"Accept: application/vnd.github+json",
 		"X-GitHub-Api-Version: 2022-11-28",
-		"User-Agent: PaintballPartyLAN/%s" % current_version,
+		"User-Agent: FamilyPaintballShowdown/%s" % current_version,
 	])
 
 

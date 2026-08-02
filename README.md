@@ -392,27 +392,31 @@ No router port forwarding is needed or recommended.
 
 ## Windows export
 
-The repository includes a Windows x86_64 export preset and a reproducible
-packaging script. Install export templates matching the Godot editor version,
-then run:
+The repository includes a Windows x86_64 export preset plus reproducible portable
+and installer packaging scripts. Install export templates matching the Godot
+editor version, then run:
 
 ```powershell
 .\tools\package_windows_release.ps1
+.\tools\build_windows_installer.ps1
 ```
 
-The command runs the local/content suite, exports one portable executable with
-its PCK embedded, adds `START_HERE.txt`, and creates a versioned ZIP plus
-separate EXE and ZIP SHA-256 checksums under `builds/`. Use `-SkipTests` only
-when the same revision has already passed. Supply a custom editor with
-`-GodotPath` when needed.
+The first command runs the local/content suite, exports one portable executable
+with its PCK embedded, adds `START_HERE.txt`, and creates a versioned ZIP plus
+separate EXE and ZIP SHA-256 checksums under `builds/`. The second command builds
+the recommended per-user Windows installer with Start Menu and uninstall entries.
+It requires Inno Setup 6. Use `-SkipTests` only when the same revision has already
+passed. Supply a custom editor with `-GodotPath` when needed.
 
-The first updater-enabled build must be downloaded normally. After that, the
-packaged game checks the repository's latest normal release at startup,
-downloads the new EXE silently, verifies its separate checksum, and offers a
-safe one-click restart. The previous EXE is retained for rollback. Pushing a
-matching version tag such as `v0.7.3` runs all three test phases, builds the
-Windows package, validates both checksums, and publishes it as the normal latest
-GitHub release through `.github/workflows/windows-release.yml`.
+Version 0.8.0 is the one-time transition to the public binary update channel.
+After installing it, the packaged game checks that channel at startup, downloads
+new releases silently, verifies the separate checksum, and offers a safe
+one-click restart. Players can also use **Settings > Updates** to check manually,
+restart into a downloaded update, or open the release page. The previous EXE is
+retained for rollback. Pushing a matching version tag such as `v0.8.0` runs all
+three test phases, builds the portable package and installer, validates every
+checksum, and publishes the normal latest release to both the private source
+repository and the public binary-only channel.
 
 For a manual editor export instead:
 

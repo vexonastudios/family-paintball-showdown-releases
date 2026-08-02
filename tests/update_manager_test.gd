@@ -38,26 +38,26 @@ func _check_version_ordering() -> void:
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1"), "The current release never updates itself")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.0", "0.7.1"), "Older releases are rejected")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("not-a-version", "0.7.1"), "Malformed release versions are rejected")
-	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.5", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.1", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
 
 
 func _check_release_contract() -> void:
 	var digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	_check(UPDATE_MANAGER_SCRIPT.parse_sha256("%s  PaintballPartyLAN.exe\n" % digest) == digest, "EXE checksum files use the standard SHA-256 format")
 	_check(UPDATE_MANAGER_SCRIPT.parse_sha256("unsafe") == "", "Malformed update checksums are rejected")
-	var release_download_root := "https://github.com/vexonastudios/fps-multi-paintball/releases/download/v0.7.1/"
+	var release_download_root := "https://github.com/vexonastudios/family-paintball-showdown-releases/releases/download/v0.8.0/"
 	var payload := {
 		"draft": false,
 		"prerelease": false,
-		"tag_name": "v0.7.1",
-		"html_url": "https://github.com/vexonastudios/fps-multi-paintball/releases/tag/v0.7.1",
+		"tag_name": "v0.8.0",
+		"html_url": "https://github.com/vexonastudios/family-paintball-showdown-releases/releases/tag/v0.8.0",
 		"assets": [
 			{"name": "PaintballPartyLAN.exe", "browser_download_url": release_download_root + "PaintballPartyLAN.exe"},
 			{"name": "PaintballPartyLAN.exe.sha256", "browser_download_url": release_download_root + "PaintballPartyLAN.exe.sha256"},
 		],
 	}
 	var manifest: Dictionary = UPDATE_MANAGER_SCRIPT.release_manifest(payload)
-	_check(manifest.get("version", "") == "0.7.1", "A normal GitHub release resolves to an update manifest")
+	_check(manifest.get("version", "") == "0.8.0", "A normal public GitHub release resolves to an update manifest")
 	_check(str(manifest.get("executable_url", "")).ends_with("PaintballPartyLAN.exe"), "The updater selects the standalone Windows EXE")
 	_check(str(manifest.get("checksum_url", "")).ends_with("PaintballPartyLAN.exe.sha256"), "The updater requires a separate EXE checksum")
 	var unsafe_payload := payload.duplicate(true)
@@ -100,12 +100,12 @@ func _check_menu_presentation() -> void:
 	await process_frame
 	var update_panel := menu.get_node("%UpdatePanel") as PanelContainer
 	_check(not update_panel.visible, "Routine and offline update states do not obstruct the LAN menu")
-	updater.set("available_version", "0.7.2")
-	updater.call(&"_set_state", "downloading", "Downloading Paintball Party LAN 0.7.2...")
+	updater.set("available_version", "0.8.1")
+	updater.call(&"_set_state", "downloading", "Downloading Family Paintball Showdown 0.8.1...")
 	await process_frame
 	_check(update_panel.visible, "A background update uses a compact dedicated menu card")
 	_check((menu.get_node("%UpdateProgressBar") as ProgressBar).visible, "The update card communicates download progress")
-	updater.call(&"_set_state", "ready", "Paintball Party LAN 0.7.2 is ready. Restart once to install it.")
+	updater.call(&"_set_state", "ready", "Family Paintball Showdown 0.8.1 is ready. Restart once to install it.")
 	await process_frame
 	_check((menu.get_node("%UpdateActionButton") as Button).text == "RESTART & UPDATE", "A verified update offers one clear restart action")
 	_check((menu.get_node("%QuitButton") as Button).text == "EXIT & UPDATE", "Normal exit can finish an already verified update")
@@ -125,6 +125,8 @@ func _check_release_pipeline() -> void:
 	_check(workflow.contains("tags:") and workflow.contains("v*"), "Version tags automatically start the Windows release pipeline")
 	_check(workflow.contains("run_phase1_tests.ps1") and workflow.contains("run_phase2_tests.ps1") and workflow.contains("run_phase3_tests.ps1"), "A release must pass all three canonical test phases")
 	_check(workflow.contains("exeChecksum") and workflow.contains("Checksum mismatch"), "CI validates updater assets before publishing")
+	_check(workflow.contains("build_windows_installer.ps1") and workflow.contains("FamilyPaintballShowdown-Setup"), "CI builds and validates a normal Windows installer")
+	_check(workflow.contains("family-paintball-showdown-releases") and workflow.contains("PUBLIC_RELEASES_TOKEN"), "CI publishes a public binaries-only update channel")
 	_check(workflow.contains("gh release create") and workflow.contains("--prerelease=false") and workflow.contains("--latest"), "CI publishes a normal latest release rather than a prerelease")
 
 

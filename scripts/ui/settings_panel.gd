@@ -12,6 +12,7 @@ const COLOR_GREEN := PaintballUIStyle.COLOR_GREEN
 const COLOR_YELLOW := PaintballUIStyle.COLOR_YELLOW
 
 var _settings: Node = null
+var _update_manager: Node = null
 var _return_focus: Control = null
 var _awaiting_action: StringName = &""
 var _binding_buttons: Dictionary = {}
@@ -41,6 +42,12 @@ var _contrast_check: CheckButton
 var _large_text_check: CheckButton
 var _crosshair_slider: HSlider
 var _crosshair_value: Label
+var _update_version_label: Label
+var _update_status_label: Label
+var _update_progress: ProgressBar
+var _update_check_button: Button
+var _update_install_button: Button
+var _update_release_button: Button
 var _status_label: Label
 var _done_button: Button
 var _reset_dialog: ConfirmationDialog
@@ -49,7 +56,10 @@ var _reset_dialog: ConfirmationDialog
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_settings = get_node_or_null("/root/SettingsManager")
+	_update_manager = get_node_or_null("/root/UpdateManager")
 	_build_interface()
+	if _update_manager != null and _update_manager.has_signal(&"state_changed"):
+		_update_manager.connect(&"state_changed", _on_update_state_changed)
 	var ui_audio := get_node_or_null("/root/UIAudioManager")
 	if ui_audio != null:
 		ui_audio.call(&"register_control_tree", self)
@@ -61,6 +71,7 @@ func open(return_focus: Control = null) -> void:
 	_awaiting_action = &""
 	visible = true
 	_sync_from_settings()
+	_refresh_update_controls()
 	_status("Changes save on this PC. Graphics quality applies when the next arena loads.")
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -83,6 +94,11 @@ func close() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+func _process(_delta: float) -> void:
+	if visible and _update_manager != null and str(_update_manager.get("state")) == "downloading":
+		_refresh_update_progress()
 
 
 func _input(event: InputEvent) -> void:
@@ -186,6 +202,7 @@ func _build_interface() -> void:
 	_build_controls_tab()
 	_build_controller_tab()
 	_build_accessibility_tab()
+	_build_updates_tab()
 
 	_status_label = _make_label("", 14, COLOR_MUTED)
 	_status_label.custom_minimum_size.y = 22.0
@@ -366,6 +383,78 @@ func _build_controller_tab() -> void:
 	layout_margin.add_child(layout_copy)
 
 
+func _build_updates_tab() -> void:
+	var tab := _make_tab("UPDATES")
+	var intro := _make_label(
+		"Installed Windows builds check the public release channel automatically. LAN and offline play never require internet access.",
+		15,
+		COLOR_MUTED
+	)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tab.add_child(intro)
+
+	var grid := _make_grid()
+	tab.add_child(grid)
+	_update_version_label = _make_label("VERSION --", 18, COLOR_YELLOW)
+	_update_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_add_setting_row(grid, "Installed Version", "The version currently running on this PC.", _update_version_label)
+	var channel := _make_label("VERIFIED PUBLIC RELEASES", 16, COLOR_GREEN)
+	channel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_add_setting_row(grid, "Update Channel", "Downloads are checksum-verified before installation.", channel)
+
+	var status_panel := PanelContainer.new()
+	status_panel.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(Color("0b1b2ce8"), Color("42caff66"), 12))
+	tab.add_child(status_panel)
+	var status_margin := MarginContainer.new()
+	for side in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
+		status_margin.add_theme_constant_override(side, 16)
+	status_panel.add_child(status_margin)
+	var status_box := VBoxContainer.new()
+	status_box.add_theme_constant_override(&"separation", 10)
+	status_margin.add_child(status_box)
+	_update_status_label = _make_label("Update service is starting...", 16, COLOR_TEXT)
+	_update_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_update_status_label.custom_minimum_size.y = 54.0
+	status_box.add_child(_update_status_label)
+	_update_progress = ProgressBar.new()
+	_update_progress.show_percentage = true
+	_update_progress.custom_minimum_size.y = 22.0
+	status_box.add_child(_update_progress)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override(&"separation", 12)
+	tab.add_child(buttons)
+	_update_check_button = Button.new()
+	_update_check_button.text = "CHECK NOW"
+	_update_check_button.custom_minimum_size = Vector2(190, 46)
+	PaintballUIStyle.style_button(_update_check_button, COLOR_BLUE, true, false)
+	_update_check_button.pressed.connect(_on_check_update_pressed)
+	buttons.add_child(_update_check_button)
+	_update_install_button = Button.new()
+	_update_install_button.text = "RESTART & UPDATE"
+	_update_install_button.custom_minimum_size = Vector2(220, 46)
+	PaintballUIStyle.style_button(_update_install_button, COLOR_GREEN, true, true)
+	_update_install_button.pressed.connect(_on_install_update_pressed)
+	buttons.add_child(_update_install_button)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(spacer)
+	_update_release_button = Button.new()
+	_update_release_button.text = "VIEW RELEASES"
+	_update_release_button.custom_minimum_size = Vector2(190, 46)
+	PaintballUIStyle.style_button(_update_release_button, COLOR_YELLOW, false, false)
+	_update_release_button.pressed.connect(_on_view_releases_pressed)
+	buttons.add_child(_update_release_button)
+
+	var transition_note := _make_label(
+		"Portable builds can update too, but installing is recommended so shortcuts, uninstall, and a writable update location are configured automatically.",
+		13,
+		COLOR_MUTED
+	)
+	transition_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tab.add_child(transition_note)
+
+
 func _make_tab(tab_name: String) -> VBoxContainer:
 	var tab := VBoxContainer.new()
 	tab.name = tab_name
@@ -475,6 +564,66 @@ func _refresh_binding_buttons() -> void:
 		var action := StringName(action_variant)
 		var button := _binding_buttons[action] as Button
 		button.text = "PRESS A KEY..." if action == _awaiting_action else _binding_text(action).to_upper()
+
+
+func _refresh_update_controls() -> void:
+	if _update_version_label == null:
+		return
+	var current_version := str(ProjectSettings.get_setting("application/config/version", "unknown"))
+	_update_version_label.text = "VERSION %s" % current_version.to_upper()
+	if _update_manager == null:
+		_update_status_label.text = "The update service is unavailable in this build."
+		_update_status_label.add_theme_color_override(&"font_color", PaintballUIStyle.COLOR_ERROR)
+		_update_check_button.disabled = true
+		_update_install_button.visible = false
+		_update_progress.visible = false
+		return
+	var update_state := str(_update_manager.get("state"))
+	var message := str(_update_manager.get("status_message"))
+	_update_status_label.text = message
+	_update_status_label.add_theme_color_override(
+		&"font_color",
+		PaintballUIStyle.COLOR_ERROR if update_state == "error" else COLOR_MUTED if update_state == "offline" else COLOR_GREEN
+	)
+	var busy := update_state in ["checking", "downloading", "applying"]
+	_update_check_button.disabled = busy or update_state == "disabled"
+	_update_check_button.text = "CHECKING..." if update_state == "checking" else "DOWNLOADING..." if update_state == "downloading" else "CHECK NOW"
+	_update_install_button.visible = update_state == "ready"
+	_update_release_button.disabled = false
+	_refresh_update_progress()
+
+
+func _refresh_update_progress() -> void:
+	if _update_progress == null or _update_manager == null:
+		return
+	var downloading := str(_update_manager.get("state")) == "downloading"
+	_update_progress.visible = downloading
+	if not downloading:
+		return
+	var progress := float(_update_manager.call(&"get_download_progress"))
+	_update_progress.indeterminate = progress < 0.0
+	if progress >= 0.0:
+		_update_progress.value = progress * 100.0
+
+
+func _on_update_state_changed(_state_name: String, _message: String) -> void:
+	_refresh_update_controls()
+
+
+func _on_check_update_pressed() -> void:
+	if _update_manager != null:
+		_update_manager.call(&"check_for_updates", true)
+		_refresh_update_controls()
+
+
+func _on_install_update_pressed() -> void:
+	if _update_manager != null:
+		_update_manager.call(&"apply_ready_update")
+
+
+func _on_view_releases_pressed() -> void:
+	if _update_manager != null:
+		_update_manager.call(&"open_release_page")
 
 
 func _begin_binding(action: StringName) -> void:
