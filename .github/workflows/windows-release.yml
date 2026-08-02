@@ -89,11 +89,9 @@ jobs:
           $directory = "builds\PaintballPartyLAN-$version-windows-x86_64"
           $exe = "$directory\PaintballPartyLAN.exe"
           $exeChecksum = "$exe.sha256"
-          $zip = "$directory.zip"
-          $zipChecksum = "$zip.sha256"
-          $installer = "builds\FamilyPaintballShowdown-Setup-$version.exe"
+          $installer = "builds\FamilyPaintballShowdown-Setup.exe"
           $installerChecksum = "$installer.sha256"
-          foreach ($pair in @(@($exe, $exeChecksum), @($zip, $zipChecksum), @($installer, $installerChecksum))) {
+          foreach ($pair in @(@($exe, $exeChecksum), @($installer, $installerChecksum))) {
               $expected = ((Get-Content -LiteralPath $pair[1] -Raw).Trim() -split '\s+')[0]
               $actual = (Get-FileHash -LiteralPath $pair[0] -Algorithm SHA256).Hash.ToLowerInvariant()
               if ($expected -ne $actual) { throw "Checksum mismatch for $($pair[0])." }
@@ -101,8 +99,6 @@ jobs:
           "directory=$directory" >> $env:GITHUB_OUTPUT
           "exe=$exe" >> $env:GITHUB_OUTPUT
           "exe_checksum=$exeChecksum" >> $env:GITHUB_OUTPUT
-          "zip=$zip" >> $env:GITHUB_OUTPUT
-          "zip_checksum=$zipChecksum" >> $env:GITHUB_OUTPUT
           "installer=$installer" >> $env:GITHUB_OUTPUT
           "installer_checksum=$installerChecksum" >> $env:GITHUB_OUTPUT
 
@@ -114,12 +110,9 @@ jobs:
           $tag = "${{ steps.release.outputs.tag }}"
           $title = "Family Paintball Showdown ${{ steps.release.outputs.version }}"
           $assets = @(
-              "${{ steps.assets.outputs.exe }}",
-              "${{ steps.assets.outputs.exe_checksum }}",
-              "${{ steps.assets.outputs.zip }}",
-              "${{ steps.assets.outputs.zip_checksum }}",
-              "${{ steps.assets.outputs.installer }}",
-              "${{ steps.assets.outputs.installer_checksum }}"
+              "${{ steps.assets.outputs.installer }}#DOWNLOAD THIS - Windows Installer",
+              "${{ steps.assets.outputs.exe }}#Automatic updater component (do not download manually)",
+              "${{ steps.assets.outputs.exe_checksum }}#Automatic updater checksum (do not download manually)"
           )
           gh release view $tag --repo "${{ github.repository }}" *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -138,14 +131,11 @@ jobs:
           $version = "${{ steps.release.outputs.version }}"
           $repo = "vexonastudios/family-paintball-showdown-releases"
           $title = "Family Paintball Showdown $version"
-          $notes = "Official Windows release of Family Paintball Showdown $version.`n`nInstall with FamilyPaintballShowdown-Setup-$version.exe. Existing installations can update from inside the game. The portable executable remains available for compatibility.`n`nBuild: ${{ github.sha }}"
+          $notes = "## Download`n`n**Download FamilyPaintballShowdown-Setup.exe below. That is the only file a player needs.**`n`nThe other two assets are used internally by automatic updates and should not be downloaded manually.`n`nBuild: ${{ github.sha }}"
           $assets = @(
-              "${{ steps.assets.outputs.exe }}",
-              "${{ steps.assets.outputs.exe_checksum }}",
-              "${{ steps.assets.outputs.zip }}",
-              "${{ steps.assets.outputs.zip_checksum }}",
-              "${{ steps.assets.outputs.installer }}",
-              "${{ steps.assets.outputs.installer_checksum }}"
+              "${{ steps.assets.outputs.installer }}#DOWNLOAD THIS - Windows Installer",
+              "${{ steps.assets.outputs.exe }}#Automatic updater component (do not download manually)",
+              "${{ steps.assets.outputs.exe_checksum }}#Automatic updater checksum (do not download manually)"
           )
           gh release view $tag --repo $repo *> $null
           if ($LASTEXITCODE -eq 0) {

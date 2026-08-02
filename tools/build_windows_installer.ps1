@@ -57,7 +57,7 @@ Write-Host "Building Family Paintball Showdown installer $version..."
 & $InnoCompilerPath @arguments
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE." }
 
-$installerPath = Join-Path $OutputRoot "FamilyPaintballShowdown-Setup-$version.exe"
+$installerPath = Join-Path $OutputRoot "FamilyPaintballShowdown-Setup.exe"
 if (-not (Test-Path -LiteralPath $installerPath)) { throw "Installer output was not created: $installerPath" }
 $checksumPath = "$installerPath.sha256"
 $hash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
