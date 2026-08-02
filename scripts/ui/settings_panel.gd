@@ -4,12 +4,15 @@ extends Control
 
 signal closed
 
-const COLOR_BG := Color("050b15e8")
+const COLOR_BG := Color("020710e6")
 const COLOR_TEXT := PaintballUIStyle.COLOR_TEXT
 const COLOR_MUTED := PaintballUIStyle.COLOR_MUTED
 const COLOR_BLUE := PaintballUIStyle.COLOR_BLUE
 const COLOR_GREEN := PaintballUIStyle.COLOR_GREEN
 const COLOR_YELLOW := PaintballUIStyle.COLOR_YELLOW
+const COLOR_SURFACE := Color("0b1827f2")
+const COLOR_SURFACE_RAISED := Color("102235e8")
+const COLOR_LINE := Color("496b8970")
 
 var _settings: Node = null
 var _update_manager: Node = null
@@ -151,6 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_interface() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_settings_theme()
 
 	var shade := ColorRect.new()
 	shade.color = COLOR_BG
@@ -160,43 +164,58 @@ func _build_interface() -> void:
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.offset_left = 18.0
-	center.offset_top = 18.0
-	center.offset_right = -18.0
-	center.offset_bottom = -18.0
+	center.offset_left = 22.0
+	center.offset_top = 20.0
+	center.offset_right = -22.0
+	center.offset_bottom = -20.0
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1030, 650)
-	panel.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(Color("081422fa"), Color("42caff99"), 18))
+	panel.name = "SettingsShell"
+	panel.custom_minimum_size = Vector2(1120, 650)
+	var shell_style := PaintballUIStyle.make_panel_style(Color("06111efa"), Color("338ab0d9"), 10)
+	shell_style.border_width_top = 3
+	shell_style.shadow_color = Color("000000a6")
+	shell_style.shadow_size = 24
+	panel.add_theme_stylebox_override(&"panel", shell_style)
 	center.add_child(panel)
 
 	var margin := MarginContainer.new()
 	for side in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
-		margin.add_theme_constant_override(side, 24)
+		margin.add_theme_constant_override(side, 22)
 	panel.add_child(margin)
 
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override(&"separation", 12)
+	layout.add_theme_constant_override(&"separation", 10)
 	margin.add_child(layout)
 
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override(&"separation", 12)
+	header.custom_minimum_size.y = 58.0
+	header.add_theme_constant_override(&"separation", 16)
 	layout.add_child(header)
+	var title_accent := ColorRect.new()
+	title_accent.color = COLOR_YELLOW
+	title_accent.custom_minimum_size = Vector2(4, 44)
+	title_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(title_accent)
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override(&"separation", 0)
 	header.add_child(title_box)
-	var title := _make_label("GAME SETTINGS", 30, COLOR_YELLOW)
+	var eyebrow := _make_label("FAMILY PAINTBALL SHOWDOWN  /  OPTIONS", 11, COLOR_BLUE)
+	eyebrow.add_theme_constant_override(&"letter_spacing", 1)
+	title_box.add_child(eyebrow)
+	var title := _make_label("GAME SETTINGS", 28, COLOR_TEXT)
 	title_box.add_child(title)
-	var subtitle := _make_label("Comfortable controls and smooth play for every player", 15, COLOR_MUTED)
-	title_box.add_child(subtitle)
-	var esc_hint := _make_label("LB / RB  TABS     ESC / B  BACK", 14, COLOR_MUTED)
+	var esc_hint := _make_label("LB / RB  SWITCH TAB     ESC / B  CLOSE", 13, COLOR_MUTED)
 	esc_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	esc_hint.add_theme_stylebox_override(&"normal", _make_key_hint_style())
 	header.add_child(esc_hint)
 
 	_tab_container = TabContainer.new()
 	_tab_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tab_container.add_theme_font_size_override(&"font_size", 17)
+	_tab_container.add_theme_font_size_override(&"font_size", 15)
+	_style_tab_container(_tab_container)
 	layout.add_child(_tab_container)
 	_build_gameplay_tab()
 	_build_controls_tab()
@@ -204,17 +223,33 @@ func _build_interface() -> void:
 	_build_accessibility_tab()
 	_build_updates_tab()
 
-	_status_label = _make_label("", 14, COLOR_MUTED)
-	_status_label.custom_minimum_size.y = 22.0
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layout.add_child(_status_label)
+	var status_panel := PanelContainer.new()
+	status_panel.custom_minimum_size.y = 34.0
+	status_panel.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(Color("091827d9"), Color("35556e66"), 6))
+	layout.add_child(status_panel)
+	var status_margin := MarginContainer.new()
+	status_margin.add_theme_constant_override(&"margin_left", 12)
+	status_margin.add_theme_constant_override(&"margin_right", 12)
+	status_panel.add_child(status_margin)
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override(&"separation", 10)
+	status_margin.add_child(status_row)
+	var status_dot := ColorRect.new()
+	status_dot.color = COLOR_BLUE
+	status_dot.custom_minimum_size = Vector2(3, 16)
+	status_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_row.add_child(status_dot)
+	_status_label = _make_label("", 13, COLOR_MUTED)
+	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_row.add_child(_status_label)
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override(&"separation", 12)
 	layout.add_child(footer)
 	var reset := Button.new()
-	reset.text = "RESET DEFAULTS"
-	reset.custom_minimum_size = Vector2(190, 46)
+	reset.text = "RESTORE DEFAULTS"
+	reset.custom_minimum_size = Vector2(190, 44)
 	PaintballUIStyle.style_button(reset, Color("8397aa"), false, false)
 	reset.pressed.connect(_confirm_reset)
 	footer.add_child(reset)
@@ -222,8 +257,8 @@ func _build_interface() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
 	_done_button = Button.new()
-	_done_button.text = "SAVE & BACK"
-	_done_button.custom_minimum_size = Vector2(210, 46)
+	_done_button.text = "APPLY & CLOSE"
+	_done_button.custom_minimum_size = Vector2(220, 44)
 	PaintballUIStyle.style_button(_done_button, COLOR_GREEN, true, true)
 	_done_button.pressed.connect(close)
 	footer.add_child(_done_button)
@@ -238,10 +273,12 @@ func _build_interface() -> void:
 
 
 func _build_gameplay_tab() -> void:
-	var tab := _make_tab("DISPLAY & AUDIO")
+	var tab := _make_tab("VIDEO & AUDIO")
+	tab.add_child(_make_section_heading("DISPLAY", "PERFORMANCE & PRESENTATION"))
 	var grid := _make_grid()
 	tab.add_child(grid)
 	_graphics_option = OptionButton.new()
+	PaintballUIStyle.style_compact_button(_graphics_option, COLOR_BLUE)
 	for quality in PaintballGraphicsProfile.quality_order():
 		_graphics_option.add_item(PaintballGraphicsProfile.quality_name(quality), quality)
 	_add_setting_row(grid, "Graphics Quality", "Very Low favors older PCs; Balanced is recommended.", _graphics_option)
@@ -251,34 +288,36 @@ func _build_gameplay_tab() -> void:
 	fullscreen_value.text = "ALWAYS FULLSCREEN"
 	fullscreen_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fullscreen_value.add_theme_color_override(&"font_color", COLOR_GREEN)
-	fullscreen_value.add_theme_font_size_override(&"font_size", 16)
+	fullscreen_value.add_theme_font_size_override(&"font_size", 14)
+	fullscreen_value.add_theme_stylebox_override(&"normal", _make_value_badge_style(Color("66e0a32e"), Color("66e0a377")))
 	_add_setting_row(grid, "Display Mode", "Uses the current monitor for uninterrupted play.", fullscreen_value)
 
 	_vsync_check = CheckButton.new()
 	_vsync_check.text = "Prevent screen tearing"
+	_style_check_button(_vsync_check)
 	_add_setting_row(grid, "Vertical Sync", "Recommended for a smoother picture.", _vsync_check)
 	_vsync_check.toggled.connect(_on_vsync_toggled)
 
-	var audio_separator := HSeparator.new()
-	audio_separator.custom_minimum_size.y = 8.0
-	grid.add_child(audio_separator)
-	grid.add_child(HSeparator.new())
+	tab.add_child(_make_section_heading("AUDIO", "MIX LEVELS"))
+	var audio_grid := _make_grid()
+	tab.add_child(audio_grid)
 	_master_slider = _make_slider(0.0, 1.0, 0.01)
 	_master_value = _make_value_label()
-	_add_setting_row(grid, "Master Volume", "Overall game volume.", _slider_with_value(_master_slider, _master_value))
+	_add_setting_row(audio_grid, "Master Volume", "Overall game volume.", _slider_with_value(_master_slider, _master_value))
 	_master_slider.value_changed.connect(_on_master_changed)
 	_music_slider = _make_slider(0.0, 1.0, 0.01)
 	_music_value = _make_value_label()
-	_add_setting_row(grid, "Music Volume", "Subtle background atmosphere during play.", _slider_with_value(_music_slider, _music_value))
+	_add_setting_row(audio_grid, "Music Volume", "Subtle background atmosphere during play.", _slider_with_value(_music_slider, _music_value))
 	_music_slider.value_changed.connect(_on_music_changed)
 	_effects_slider = _make_slider(0.0, 1.0, 0.01)
 	_effects_value = _make_value_label()
-	_add_setting_row(grid, "Effects Volume", "Markers, splats, movement, and feedback.", _slider_with_value(_effects_slider, _effects_value))
+	_add_setting_row(audio_grid, "Effects Volume", "Markers, splats, movement, and feedback.", _slider_with_value(_effects_slider, _effects_value))
 	_effects_slider.value_changed.connect(_on_effects_changed)
 
 
 func _build_controls_tab() -> void:
-	var tab := _make_tab("CONTROLS")
+	var tab := _make_tab("KEYBOARD")
+	tab.add_child(_make_section_heading("MOUSE & MOVEMENT", "LOCAL PLAYER PREFERENCES"))
 	var top_grid := _make_grid()
 	tab.add_child(top_grid)
 	_sensitivity_slider = _make_slider(0.0005, 0.008, 0.0001)
@@ -287,33 +326,33 @@ func _build_controls_tab() -> void:
 	_sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	_invert_check = CheckButton.new()
 	_invert_check.text = "Invert vertical look"
+	_style_check_button(_invert_check)
 	_add_setting_row(top_grid, "Invert Y Axis", "Up moves the view down, and down moves it up.", _invert_check)
 	_invert_check.toggled.connect(_on_invert_toggled)
 	_toggle_crouch_check = CheckButton.new()
 	_toggle_crouch_check.text = "Press once to crouch"
+	_style_check_button(_toggle_crouch_check)
 	_add_setting_row(top_grid, "Crouch Style", "On by default: press C again to stand.", _toggle_crouch_check)
 	_toggle_crouch_check.toggled.connect(_on_toggle_crouch_toggled)
 
-	var binding_heading := _make_label("KEY BINDINGS", 17, COLOR_BLUE)
-	binding_heading.custom_minimum_size.y = 28.0
-	tab.add_child(binding_heading)
+	tab.add_child(_make_section_heading("KEY BINDINGS", "SELECT A CONTROL TO REBIND"))
 	var binding_grid := GridContainer.new()
-	# Two action/button pairs per row keep every binding readable at 1280x720
-	# without allowing the content to push the shared header off-screen.
-	binding_grid.columns = 4
+	# Three compact action/button pairs per row keep the full keyboard map inside
+	# the 720p safe frame without requiring a scroll hunt.
+	binding_grid.columns = 6
 	binding_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	binding_grid.add_theme_constant_override(&"h_separation", 18)
-	binding_grid.add_theme_constant_override(&"v_separation", 6)
+	binding_grid.add_theme_constant_override(&"h_separation", 12)
+	binding_grid.add_theme_constant_override(&"v_separation", 5)
 	tab.add_child(binding_grid)
 	if _settings != null:
 		for action_variant in _settings.call(&"get_rebindable_actions"):
 			var action := StringName(action_variant)
-			var label := _make_label(_action_label(action), 15, COLOR_TEXT)
+			var label := _make_label(_action_label(action), 13, COLOR_TEXT)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			binding_grid.add_child(label)
 			var button := Button.new()
-			button.custom_minimum_size = Vector2(205, 34)
+			button.custom_minimum_size = Vector2(145, 31)
 			PaintballUIStyle.style_compact_button(button, COLOR_BLUE)
 			button.pressed.connect(_begin_binding.bind(action))
 			binding_grid.add_child(button)
@@ -322,21 +361,23 @@ func _build_controls_tab() -> void:
 
 func _build_accessibility_tab() -> void:
 	var tab := _make_tab("ACCESSIBILITY")
-	var intro := _make_label("These options change presentation only. Everyone still plays by the same match rules.", 15, COLOR_MUTED)
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tab.add_child(intro)
+	tab.add_child(_make_note_card("PLAYER COMFORT", "These options change presentation only. Everyone still plays by the same match rules."))
+	tab.add_child(_make_section_heading("VISIBILITY & MOTION", "PERSONAL DISPLAY OPTIONS"))
 	var grid := _make_grid()
 	tab.add_child(grid)
 	_reduce_motion_check = CheckButton.new()
 	_reduce_motion_check.text = "Reduce camera and menu motion"
+	_style_check_button(_reduce_motion_check)
 	_add_setting_row(grid, "Reduced Motion", "Minimizes bobbing and animated transitions.", _reduce_motion_check)
 	_reduce_motion_check.toggled.connect(_on_reduce_motion_toggled)
 	_contrast_check = CheckButton.new()
 	_contrast_check.text = "Brighter aim and hit feedback"
+	_style_check_button(_contrast_check)
 	_add_setting_row(grid, "High-Contrast HUD", "Makes the crosshair and feedback easier to see.", _contrast_check)
 	_contrast_check.toggled.connect(_on_contrast_toggled)
 	_large_text_check = CheckButton.new()
 	_large_text_check.text = "Increase important HUD text"
+	_style_check_button(_large_text_check)
 	_add_setting_row(grid, "Larger HUD Text", "Enlarges ammo, score, and feedback text.", _large_text_check)
 	_large_text_check.toggled.connect(_on_large_text_toggled)
 	_crosshair_slider = _make_slider(0.75, 1.5, 0.05)
@@ -346,10 +387,9 @@ func _build_accessibility_tab() -> void:
 
 
 func _build_controller_tab() -> void:
-	var tab := _make_tab("CONTROLLER")
-	var intro := _make_label("STANDARD FPS LAYOUT  /  Controller bindings stay available alongside custom keyboard controls.", 15, COLOR_MUTED)
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tab.add_child(intro)
+	var tab := _make_tab("GAMEPAD")
+	tab.add_child(_make_note_card("STANDARD FPS LAYOUT", "Gamepad bindings stay active alongside your custom keyboard controls."))
+	tab.add_child(_make_section_heading("LOOK & AIM", "GAMEPAD RESPONSE"))
 	var grid := _make_grid()
 	tab.add_child(grid)
 	_controller_sensitivity_slider = _make_slider(0.8, 4.2, 0.1)
@@ -385,13 +425,11 @@ func _build_controller_tab() -> void:
 
 func _build_updates_tab() -> void:
 	var tab := _make_tab("UPDATES")
-	var intro := _make_label(
-		"Installed Windows builds check the public release channel automatically. LAN and offline play never require internet access.",
-		15,
-		COLOR_MUTED
-	)
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tab.add_child(intro)
+	tab.add_child(_make_note_card(
+		"AUTOMATIC UPDATES",
+		"Installed Windows builds check the verified public release channel. LAN and offline play never require internet access."
+	))
+	tab.add_child(_make_section_heading("INSTALLATION", "VERSION & RELEASE CHANNEL"))
 
 	var grid := _make_grid()
 	tab.add_child(grid)
@@ -455,33 +493,200 @@ func _build_updates_tab() -> void:
 	tab.add_child(transition_note)
 
 
+func _apply_settings_theme() -> void:
+	var settings_theme := Theme.new()
+	var interface_font := SystemFont.new()
+	interface_font.font_names = PackedStringArray(["Bahnschrift", "Segoe UI Semibold", "Segoe UI"])
+	settings_theme.default_font = interface_font
+	settings_theme.default_font_size = 15
+	theme = settings_theme
+
+
+func _style_tab_container(container: TabContainer) -> void:
+	var content_style := PaintballUIStyle.make_panel_style(Color("07131fee"), Color("31516a80"), 7)
+	content_style.content_margin_left = 14.0
+	content_style.content_margin_top = 13.0
+	content_style.content_margin_right = 14.0
+	content_style.content_margin_bottom = 13.0
+	content_style.shadow_size = 0
+	container.add_theme_stylebox_override(&"panel", content_style)
+
+	var selected := PaintballUIStyle.make_button_style(Color("12324bd9"), COLOR_BLUE, 1)
+	selected.border_width_bottom = 3
+	selected.content_margin_left = 22.0
+	selected.content_margin_right = 22.0
+	selected.content_margin_top = 10.0
+	selected.content_margin_bottom = 9.0
+	selected.corner_radius_bottom_left = 0
+	selected.corner_radius_bottom_right = 0
+	selected.shadow_size = 0
+	container.add_theme_stylebox_override(&"tab_selected", selected)
+
+	var unselected := PaintballUIStyle.make_button_style(Color("050d17e8"), Color("263f5366"), 1)
+	unselected.content_margin_left = 22.0
+	unselected.content_margin_right = 22.0
+	unselected.content_margin_top = 10.0
+	unselected.content_margin_bottom = 9.0
+	unselected.corner_radius_bottom_left = 0
+	unselected.corner_radius_bottom_right = 0
+	unselected.shadow_size = 0
+	container.add_theme_stylebox_override(&"tab_unselected", unselected)
+
+	var hovered := unselected.duplicate() as StyleBoxFlat
+	hovered.bg_color = Color("10283bd9")
+	hovered.border_color = Color(COLOR_BLUE, 0.55)
+	container.add_theme_stylebox_override(&"tab_hovered", hovered)
+	container.add_theme_stylebox_override(&"tab_focus", PaintballUIStyle.make_button_style(Color.TRANSPARENT, COLOR_TEXT, 2))
+	container.add_theme_color_override(&"font_selected_color", COLOR_TEXT)
+	container.add_theme_color_override(&"font_unselected_color", COLOR_MUTED)
+	container.add_theme_color_override(&"font_hovered_color", Color.WHITE)
+	container.add_theme_color_override(&"font_outline_color", Color("02060bcc"))
+	container.add_theme_constant_override(&"outline_size", 2)
+	container.add_theme_constant_override(&"side_margin", 0)
+
+
+func _make_section_heading(title: String, detail: String) -> HBoxContainer:
+	var heading := HBoxContainer.new()
+	heading.custom_minimum_size.y = 21.0
+	heading.add_theme_constant_override(&"separation", 10)
+	var title_label := _make_label(title, 12, COLOR_BLUE)
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heading.add_child(title_label)
+	var line := ColorRect.new()
+	line.color = COLOR_LINE
+	line.custom_minimum_size.y = 1.0
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_child(line)
+	if not detail.is_empty():
+		var detail_label := _make_label(detail, 10, Color(COLOR_MUTED, 0.82))
+		detail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		heading.add_child(detail_label)
+	return heading
+
+
+func _make_note_card(title: String, detail: String) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size.y = 48.0
+	card.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(Color("0d2031db"), Color("42caff55"), 6))
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override(&"margin_left", 13)
+	margin.add_theme_constant_override(&"margin_top", 7)
+	margin.add_theme_constant_override(&"margin_right", 13)
+	margin.add_theme_constant_override(&"margin_bottom", 7)
+	card.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 12)
+	margin.add_child(row)
+	var accent := ColorRect.new()
+	accent.color = COLOR_BLUE
+	accent.custom_minimum_size = Vector2(3, 28)
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(accent)
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.add_theme_constant_override(&"separation", 0)
+	row.add_child(copy)
+	copy.add_child(_make_label(title, 12, COLOR_TEXT))
+	var detail_label := _make_label(detail, 11, COLOR_MUTED)
+	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	copy.add_child(detail_label)
+	return card
+
+
+func _make_key_hint_style() -> StyleBoxFlat:
+	var style := PaintballUIStyle.make_panel_style(Color("0a1724d9"), Color("41617b66"), 6)
+	style.content_margin_left = 13.0
+	style.content_margin_right = 13.0
+	style.content_margin_top = 7.0
+	style.content_margin_bottom = 7.0
+	style.shadow_size = 0
+	return style
+
+
+func _make_value_badge_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := PaintballUIStyle.make_panel_style(background, border, 5)
+	style.content_margin_left = 9.0
+	style.content_margin_right = 9.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+	style.shadow_size = 0
+	return style
+
+
+func _style_check_button(button: CheckButton) -> void:
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.add_theme_font_size_override(&"font_size", 14)
+	button.add_theme_color_override(&"font_color", COLOR_TEXT)
+	button.add_theme_color_override(&"font_hover_color", Color.WHITE)
+	button.add_theme_color_override(&"font_pressed_color", COLOR_GREEN)
+	button.add_theme_color_override(&"font_focus_color", COLOR_TEXT)
+
+
+func _style_slider(slider: HSlider) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("030b14e6")
+	track.corner_radius_top_left = 4
+	track.corner_radius_top_right = 4
+	track.corner_radius_bottom_left = 4
+	track.corner_radius_bottom_right = 4
+	track.content_margin_top = 4.0
+	track.content_margin_bottom = 4.0
+	slider.add_theme_stylebox_override(&"slider", track)
+	var fill := track.duplicate() as StyleBoxFlat
+	fill.bg_color = Color(COLOR_BLUE, 0.72)
+	slider.add_theme_stylebox_override(&"grabber_area", fill)
+	var highlight := fill.duplicate() as StyleBoxFlat
+	highlight.bg_color = COLOR_BLUE
+	slider.add_theme_stylebox_override(&"grabber_area_highlight", highlight)
+
+
 func _make_tab(tab_name: String) -> VBoxContainer:
 	var tab := VBoxContainer.new()
 	tab.name = tab_name
-	tab.add_theme_constant_override(&"separation", 10)
+	tab.add_theme_constant_override(&"separation", 7)
 	_tab_container.add_child(tab)
 	return tab
 
 
-func _make_grid() -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 28)
-	grid.add_theme_constant_override(&"v_separation", 8)
+func _make_grid() -> VBoxContainer:
+	var grid := VBoxContainer.new()
+	grid.add_theme_constant_override(&"separation", 5)
 	return grid
 
 
-func _add_setting_row(grid: GridContainer, title: String, hint: String, control: Control) -> void:
+func _add_setting_row(grid: VBoxContainer, title: String, hint: String, control: Control) -> void:
+	var row_panel := PanelContainer.new()
+	row_panel.custom_minimum_size.y = 51.0
+	row_panel.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(COLOR_SURFACE_RAISED, Color("36546d55"), 6))
+	grid.add_child(row_panel)
+	var row_margin := MarginContainer.new()
+	row_margin.add_theme_constant_override(&"margin_left", 11)
+	row_margin.add_theme_constant_override(&"margin_top", 6)
+	row_margin.add_theme_constant_override(&"margin_right", 11)
+	row_margin.add_theme_constant_override(&"margin_bottom", 6)
+	row_panel.add_child(row_margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 12)
+	row_margin.add_child(row)
+	var accent := ColorRect.new()
+	accent.color = Color(COLOR_BLUE, 0.62)
+	accent.custom_minimum_size = Vector2(3, 30)
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(accent)
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	copy.add_child(_make_label(title, 16, COLOR_TEXT))
-	var hint_label := _make_label(hint, 12, COLOR_MUTED)
+	copy.add_theme_constant_override(&"separation", 0)
+	copy.add_child(_make_label(title, 15, COLOR_TEXT))
+	var hint_label := _make_label(hint, 11, COLOR_MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	copy.add_child(hint_label)
-	grid.add_child(copy)
-	control.custom_minimum_size.x = maxf(control.custom_minimum_size.x, 330.0)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_child(control)
+	row.add_child(copy)
+	control.custom_minimum_size.x = maxf(control.custom_minimum_size.x, 410.0)
+	control.size_flags_horizontal = Control.SIZE_SHRINK_END
+	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(control)
 
 
 func _make_label(text_value: String, size: int, color: Color) -> Label:
@@ -498,14 +703,16 @@ func _make_slider(minimum: float, maximum: float, step_value: float) -> HSlider:
 	slider.max_value = maximum
 	slider.step = step_value
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_slider(slider)
 	return slider
 
 
 func _make_value_label() -> Label:
-	var label := _make_label("100%", 14, COLOR_YELLOW)
-	label.custom_minimum_size.x = 65.0
+	var label := _make_label("100%", 13, COLOR_YELLOW)
+	label.custom_minimum_size = Vector2(60.0, 28.0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_stylebox_override(&"normal", _make_value_badge_style(Color("ffd45e18"), Color("ffd45e4d")))
 	return label
 
 

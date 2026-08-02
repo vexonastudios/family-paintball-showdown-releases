@@ -30,6 +30,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "Phase 1 integration smoke test failed with exit code $LASTEXITCODE."
 }
 
+Write-Host "Validating the opening player-profile and LAN menu hierarchy..."
+& $GodotPath --headless --path $projectPath --script res://tests/network_menu_layout_test.gd
+if ($LASTEXITCODE -ne 0) {
+    throw "Network menu layout test failed with exit code $LASTEXITCODE."
+}
+
 Write-Host "Validating selected CC0 model assets..."
 & $GodotPath --headless --path $projectPath --script res://tests/model_asset_smoke_test.gd
 if ($LASTEXITCODE -ne 0) {

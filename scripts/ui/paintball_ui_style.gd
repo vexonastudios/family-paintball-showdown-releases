@@ -25,7 +25,10 @@ static func apply_network_menu(root: Control) -> void:
 	var profile_panel := root.get_node("%ProfilePanel") as PanelContainer
 	var status_panel := root.get_node("%StatusPanel") as PanelContainer
 	var update_panel := root.get_node("%UpdatePanel") as PanelContainer
-	profile_panel.add_theme_stylebox_override(&"panel", make_panel_style(Color("091522dc"), Color("4fcaff88"), 12))
+	var profile_style := make_panel_style(Color("081728f7"), Color("ffd45ed9"), 14)
+	profile_style.border_width_left = 3
+	profile_style.shadow_size = 14
+	profile_panel.add_theme_stylebox_override(&"panel", profile_style)
 	status_panel.add_theme_stylebox_override(&"panel", make_panel_style(COLOR_PANEL_DARK, Color("7998b84d"), 10))
 	update_panel.add_theme_stylebox_override(&"panel", make_panel_style(Color("091522f5"), Color("66e0a399"), 14))
 	(root.get_node("%MainCard") as PanelContainer).add_theme_stylebox_override(
@@ -76,6 +79,9 @@ static func apply_network_menu(root: Control) -> void:
 
 	for edit_name in [&"PlayerNameEdit", &"IpEdit", &"ServerNameEdit"]:
 		style_line_edit(root.get_node("%%%s" % edit_name) as LineEdit)
+	var player_name_edit := root.get_node("%PlayerNameEdit") as LineEdit
+	player_name_edit.add_theme_stylebox_override(&"normal", make_input_style(Color("07121ff7"), Color("ffd45e99")))
+	player_name_edit.add_theme_stylebox_override(&"focus", make_input_style(Color("152237fa"), COLOR_YELLOW))
 	for spin_name in [&"MaxPlayersSpin", &"TimeLimitSpin", &"ScoreLimitSpin", &"RespawnDelaySpin", &"RoundCountSpin"]:
 		var spin := root.get_node("%%%s" % spin_name) as SpinBox
 		style_line_edit(spin.get_line_edit())

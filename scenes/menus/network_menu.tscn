@@ -96,16 +96,17 @@ vertical_alignment = 1
 
 [node name="ProfilePanel" type="PanelContainer" parent="SafeMargin/Layout"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(760, 142)
+z_index = 2
+custom_minimum_size = Vector2(820, 146)
 layout_mode = 2
 size_flags_horizontal = 0
 
 [node name="Margin" type="MarginContainer" parent="SafeMargin/Layout/ProfilePanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 9
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 9
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
 
 [node name="VBox" type="VBoxContainer" parent="SafeMargin/Layout/ProfilePanel/Margin"]
 layout_mode = 2
@@ -116,16 +117,16 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="NameLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
-custom_minimum_size = Vector2(118, 0)
+custom_minimum_size = Vector2(142, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9608, 0.8471, 0.3569, 1)
-theme_override_font_sizes/font_size = 14
-text = "PLAYER CALLSIGN"
+theme_override_font_sizes/font_size = 13
+text = "YOUR PLAYER\nCALLSIGN / NAME"
 vertical_alignment = 1
 
 [node name="PlayerNameEdit" type="LineEdit" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 42)
+custom_minimum_size = Vector2(330, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Enter a name"
@@ -134,11 +135,11 @@ select_all_on_focus = true
 
 [node name="ProfileSavedLabel" type="Label" parent="SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 0)
+custom_minimum_size = Vector2(154, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.3882, 0.8275, 0.5412, 1)
-theme_override_font_sizes/font_size = 13
-text = "SAVED LOCALLY"
+theme_override_font_sizes/font_size = 12
+text = "EDIT ANY TIME\nSAVED ON THIS PC"
 horizontal_alignment = 2
 vertical_alignment = 1
 
@@ -221,6 +222,7 @@ use_native_dialog = true
 
 [node name="Pages" type="Control" parent="SafeMargin/Layout"]
 unique_name_in_owner = true
+z_index = 0
 custom_minimum_size = Vector2(0, 350)
 layout_mode = 2
 size_flags_vertical = 3

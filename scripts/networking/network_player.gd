@@ -18,6 +18,9 @@ const VISUAL_FLAG_RELOADING := 4
 const TAGGED_CAMERA_STUMBLE := Vector3(0.12, -0.58, 0.1)
 const SPEED_BURST_MULTIPLIER := 1.25
 const RAPID_INPUT_INTERVAL_MSEC := 92
+const IDENTITY_NAME_HEIGHT := 2.08
+const PORTRAIT_BADGE_HEIGHT := 2.39
+const PORTRAIT_PIXEL_SIZE := 0.00415
 
 var peer_id: int = 1
 var display_name: String = "Player"
@@ -559,14 +562,13 @@ func _configure_avatar() -> void:
 
 func _create_name_label() -> void:
 	var render_layer := 2 if _is_local_player else 1
-	var has_portrait := not portrait_png.is_empty()
-	var plate_width := clampf(0.46 + float(display_name.length()) * 0.047 + (0.2 if has_portrait else 0.0), 0.72, 1.22)
+	var plate_width := clampf(0.46 + float(display_name.length()) * 0.047, 0.72, 1.22)
 	var plate := MeshInstance3D.new()
 	plate.name = "IdentityPlate"
 	var plate_mesh := QuadMesh.new()
 	plate_mesh.size = Vector2(plate_width, 0.19)
 	plate.mesh = plate_mesh
-	plate.position = Vector3(0.0, 2.07, 0.025)
+	plate.position = Vector3(0.0, IDENTITY_NAME_HEIGHT, 0.025)
 	plate.material_override = _identity_plate_material(Color(0.025, 0.055, 0.09, 0.84), -2)
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plate.layers = render_layer
@@ -580,7 +582,7 @@ func _create_name_label() -> void:
 	var accent_mesh := QuadMesh.new()
 	accent_mesh.size = Vector2(0.035, 0.155)
 	accent.mesh = accent_mesh
-	accent.position = Vector3(-plate_width * 0.5 + 0.026, 2.07, 0.018)
+	accent.position = Vector3(-plate_width * 0.5 + 0.026, IDENTITY_NAME_HEIGHT, 0.018)
 	accent.material_override = _identity_plate_material(player_color.lightened(0.18), -1)
 	accent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	accent.layers = render_layer
@@ -592,7 +594,7 @@ func _create_name_label() -> void:
 	var label := Label3D.new()
 	label.name = "PlayerNameLabel"
 	label.text = display_name
-	label.position = Vector3(0.07 if has_portrait else 0.0, 2.07, 0.0)
+	label.position = Vector3(0.0, IDENTITY_NAME_HEIGHT, 0.0)
 	label.font_size = 26
 	label.outline_size = 5
 	label.pixel_size = 0.0034
@@ -615,9 +617,10 @@ func _create_portrait_badges() -> void:
 	var portrait := Sprite3D.new()
 	portrait.name = "FamilyPortrait"
 	portrait.texture = texture
-	var plate_width := clampf(0.46 + float(display_name.length()) * 0.047 + 0.2, 0.72, 1.22)
-	portrait.position = Vector3(-plate_width * 0.5 + 0.13, 2.07, -0.012)
-	portrait.pixel_size = 0.00175
+	# Keep the family portrait large and centered over the helmet. Treating it as
+	# a separate badge avoids squeezing it into the nameplate at sticker scale.
+	portrait.position = Vector3(0.0, PORTRAIT_BADGE_HEIGHT, -0.012)
+	portrait.pixel_size = PORTRAIT_PIXEL_SIZE
 	portrait.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	portrait.no_depth_test = false
 	portrait.layers = render_layer

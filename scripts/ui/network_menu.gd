@@ -106,6 +106,7 @@ var _settings: Node = null
 var _update_manager: Node = null
 var _page: Page = Page.MAIN
 var _lan_servers: Array = []
+var _selected_lan_server_key: String = ""
 var _busy: bool = false
 var _selected_lobby_peer_id: int = 0
 var _local_ready: bool = false
@@ -517,6 +518,7 @@ func _on_find_pressed() -> void:
 func _start_lan_search() -> void:
 	var preferred_address := _normalized_direct_connect_address(ip_edit.text)
 	_remember_direct_connect_address(preferred_address, false)
+	_selected_lan_server_key = ""
 	_lan_servers.clear()
 	_render_server_list()
 	search_summary_label.text = "Searching your subnet and checking the remembered host..."
@@ -787,10 +789,17 @@ func _on_back_to_main_pressed() -> void:
 
 func _on_server_item_selected(index: int) -> void:
 	if index < 0 or index >= server_list.item_count:
+		_selected_lan_server_key = ""
 		join_selected_button.disabled = true
 		return
 	var metadata: Variant = server_list.get_item_metadata(index)
-	join_selected_button.disabled = not metadata is Dictionary or bool((metadata as Dictionary).get("in_match", false))
+	if not metadata is Dictionary:
+		_selected_lan_server_key = ""
+		join_selected_button.disabled = true
+		return
+	var server := metadata as Dictionary
+	_selected_lan_server_key = _lan_server_key(server)
+	join_selected_button.disabled = not _is_lan_server_joinable(server)
 
 
 func _on_server_item_activated(index: int) -> void:
@@ -800,19 +809,56 @@ func _on_server_item_activated(index: int) -> void:
 
 
 func _on_join_selected_pressed() -> void:
-	var selected := server_list.get_selected_items()
-	if selected.is_empty():
+	var server := _selected_lan_server()
+	if server.is_empty():
 		_set_status("Choose a LAN game from the list first.", true)
 		return
-	var metadata: Variant = server_list.get_item_metadata(selected[0])
-	if not metadata is Dictionary:
-		_set_status("That LAN game is no longer available. Refresh the list.", true)
-		return
-	var server := metadata as Dictionary
 	if bool(server.get("in_match", false)):
 		_set_status("That game has started. Please wait for its next lobby.", true)
 		return
+	if not _is_lan_server_joinable(server):
+		_set_status("That game uses a different version. Update both PCs, then try again.", true)
+		return
 	_join_address(str(server.get("ip", "")))
+
+
+func _selected_lan_server() -> Dictionary:
+	var selected := server_list.get_selected_items()
+	if not selected.is_empty():
+		var metadata: Variant = server_list.get_item_metadata(selected[0])
+		if metadata is Dictionary:
+			var selected_server := metadata as Dictionary
+			_selected_lan_server_key = _lan_server_key(selected_server)
+			return selected_server
+	if _selected_lan_server_key.is_empty():
+		return {}
+	for entry_variant in _lan_servers:
+		if entry_variant is Dictionary:
+			var entry := entry_variant as Dictionary
+			if _lan_server_key(entry) == _selected_lan_server_key:
+				return entry
+	return {}
+
+
+func _lan_server_key(server: Dictionary) -> String:
+	var session_id := str(server.get("session_id", "")).strip_edges()
+	if not session_id.is_empty():
+		return session_id
+	return "%s:%d" % [
+		str(server.get("ip", "")).strip_edges(),
+		int(server.get("port", DEFAULT_GAME_PORT)),
+	]
+
+
+func _is_lan_server_joinable(server: Dictionary) -> bool:
+	if bool(server.get("in_match", false)):
+		return false
+	return int(server.get("protocol", -1)) == _local_network_protocol()
+
+
+func _local_network_protocol() -> int:
+	return int(_network.call(&"get_network_protocol")) \
+		if _network != null and _network.has_method(&"get_network_protocol") else 6
 
 
 func _send_match_settings(settings: Dictionary) -> bool:
@@ -970,6 +1016,7 @@ func _render_server_list() -> void:
 	server_list.clear()
 	join_selected_button.disabled = true
 	if _lan_servers.is_empty():
+		_selected_lan_server_key = ""
 		var empty_index := server_list.add_item("Searching for home LAN games...")
 		server_list.set_item_disabled(empty_index, true)
 		server_list.set_item_custom_fg_color(empty_index, COLOR_MUTED)
@@ -979,9 +1026,8 @@ func _render_server_list() -> void:
 			continue
 		var entry := entry_variant as Dictionary
 		var in_match := bool(entry.get("in_match", false))
-		var local_protocol := int(_network.call(&"get_network_protocol")) \
-			if _network != null and _network.has_method(&"get_network_protocol") else 6
-		var compatible := int(entry.get("protocol", -1)) == local_protocol
+		var compatible := int(entry.get("protocol", -1)) == _local_network_protocol()
+		var joinable := not in_match and compatible
 		var state_text := "UPDATE NEEDED" if not compatible else ("ROUND IN PROGRESS" if in_match else "LOBBY OPEN")
 		var bot_count := maxi(0, int(entry.get("bot_count", 0)))
 		var bot_text := " + %d bots" % bot_count if bot_count > 0 else ""
@@ -995,8 +1041,13 @@ func _render_server_list() -> void:
 		]
 		var index := server_list.add_item(row_text)
 		server_list.set_item_metadata(index, entry.duplicate(true))
-		server_list.set_item_disabled(index, in_match or not compatible)
-		server_list.set_item_custom_fg_color(index, COLOR_MUTED if in_match or not compatible else COLOR_TEXT)
+		server_list.set_item_disabled(index, not joinable)
+		server_list.set_item_custom_fg_color(index, COLOR_MUTED if not joinable else COLOR_TEXT)
+		if joinable and _lan_server_key(entry) == _selected_lan_server_key:
+			server_list.select(index)
+			join_selected_button.disabled = false
+	if server_list.get_selected_items().is_empty():
+		_selected_lan_server_key = ""
 
 
 func _render_lobby_from_manager() -> void:

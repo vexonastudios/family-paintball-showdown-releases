@@ -132,6 +132,7 @@ func get_current_eye_height() -> float:
 func _initialize_presentation(team_color: Color, style_seed: int, local_player: bool) -> void:
 	var portrait_texture := PaintballFamilyProfile.portrait_texture(portrait_png)
 	avatar.configure(team_color, style_seed, local_player, portrait_texture)
+	marker.set_viewmodel_team_color(team_color)
 	if not marker.presentation_fired.is_connected(avatar.play_fire):
 		marker.presentation_fired.connect(avatar.play_fire)
 

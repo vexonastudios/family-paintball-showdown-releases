@@ -153,6 +153,26 @@ func configure(
 	emit_ammo_state()
 
 
+func set_viewmodel_team_color(team_color: Color) -> void:
+	# First-person arms must agree with the authoritative team assignment. Keep
+	# the gloves neutral while tinting the sleeves and marker's accent hardware.
+	var sleeve_material := StandardMaterial3D.new()
+	sleeve_material.albedo_color = team_color.darkened(0.12)
+	sleeve_material.metallic = 0.02
+	sleeve_material.roughness = 0.76
+	right_forearm.material_override = sleeve_material
+	left_forearm.material_override = sleeve_material
+
+	var accent_material := StandardMaterial3D.new()
+	accent_material.albedo_color = team_color.lightened(0.06)
+	accent_material.metallic = 0.08
+	accent_material.roughness = 0.48
+	for node_name in [&"Hopper", &"TopRail", &"RearSight", &"FrontSight", &"BarrelTip", &"Trigger"]:
+		var accent_mesh := get_node_or_null(NodePath(node_name)) as MeshInstance3D
+		if accent_mesh != null:
+			accent_mesh.material_override = accent_material
+
+
 func try_fire(horizontal_speed: float, aiming: bool) -> bool:
 	if is_reloading or _projectile_pool == null or _view_camera == null or _shooter == null:
 		return false

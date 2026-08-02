@@ -140,12 +140,25 @@ func _run() -> void:
 	root.add_child(remote_player)
 	await process_frame
 	remote_player.set_physics_process(false)
+	var remote_sleeve_material := remote_player.marker.right_forearm.material_override as StandardMaterial3D
+	var remote_hopper_material := remote_player.marker.hopper.material_override as StandardMaterial3D
+	_check(
+		remote_sleeve_material != null and remote_sleeve_material.albedo_color.is_equal_approx(remote_player.player_color.darkened(0.12)),
+		"First-person sleeves use the replicated team color"
+	)
+	_check(
+		remote_hopper_material != null and remote_hopper_material.albedo_color.is_equal_approx(remote_player.player_color.lightened(0.06)),
+		"First-person marker accents reinforce the replicated team color"
+	)
 	var identity_plate := remote_player.avatar.get_node_or_null("IdentityPlate") as MeshInstance3D
 	var name_label := remote_player.avatar.get_node_or_null("PlayerNameLabel") as Label3D
 	var portraits := remote_player.avatar.find_children("FamilyPortrait", "Sprite3D", true, false)
 	_check(identity_plate != null and identity_plate.visibility_range_end <= 34.0, "Remote identity uses one bounded distance-fading plate")
 	_check(name_label != null and name_label.text == "Paint Pal 3" and name_label.pixel_size <= 0.0035, "Nameplate is compact and omits redundant team text")
-	_check(portraits.size() == 1 and remote_player.avatar.find_child("PortraitBadge", true, false) == null, "Family portrait appears once inside the identity plate")
+	var portrait := portraits[0] as Sprite3D if portraits.size() == 1 else null
+	_check(portrait != null and portrait.position.x == 0.0 and portrait.position.y >= 2.35, "Family portrait floats directly above the player's head")
+	_check(portrait != null and portrait.pixel_size * 96.0 >= 0.38, "Family portrait remains clearly readable at gameplay distance")
+	_check(remote_player.avatar.find_child("PortraitBadge", true, false) == null, "Family portrait appears exactly once without a duplicate badge")
 	var readability_ring := remote_player.avatar.get_node_or_null("ReadabilityRing") as MeshInstance3D
 	var protection_shell := remote_player.avatar.get_node_or_null("SpawnProtectionShell") as MeshInstance3D
 	_check(readability_ring != null and readability_ring.visible and readability_ring.visibility_range_end <= 24.0, "Remote players use a bounded team-color grounding cue")
