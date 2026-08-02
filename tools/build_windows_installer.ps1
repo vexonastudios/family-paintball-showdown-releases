@@ -39,15 +39,9 @@ if ([string]::IsNullOrWhiteSpace($InnoCompilerPath) -or -not (Test-Path -Literal
 }
 
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
-$setupIconPath = Join-Path $OutputRoot "FamilyPaintballShowdown.ico"
-Add-Type -AssemblyName System.Drawing
-$setupIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($ExecutablePath)
-if ($null -eq $setupIcon) { throw "Could not extract the game icon from: $ExecutablePath" }
-try {
-    $iconStream = [System.IO.File]::Create($setupIconPath)
-    try { $setupIcon.Save($iconStream) } finally { $iconStream.Dispose() }
-} finally {
-    $setupIcon.Dispose()
+$setupIconPath = Join-Path $projectPath "assets\textures\icon.ico"
+if (-not (Test-Path -LiteralPath $setupIconPath)) {
+    throw "Multi-resolution installer icon not found: $setupIconPath"
 }
 $installerScript = Join-Path $projectPath "installer\family_paintball_showdown.iss"
 $arguments = @(

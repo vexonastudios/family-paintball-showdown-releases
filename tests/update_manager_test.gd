@@ -148,6 +148,8 @@ func _check_release_pipeline() -> void:
 	_check(workflow.contains("run_phase1_tests.ps1") and workflow.contains("run_phase2_tests.ps1") and workflow.contains("run_phase3_tests.ps1"), "A release must pass all three canonical test phases")
 	_check(workflow.contains("exeChecksum") and workflow.contains("Checksum mismatch"), "CI validates updater assets before publishing")
 	_check(workflow.contains("build_windows_installer.ps1") and workflow.contains("FamilyPaintballShowdown-Setup"), "CI builds and validates a normal Windows installer")
+	var installer_build := FileAccess.get_file_as_string("res://tools/build_windows_installer.ps1")
+	_check(installer_build.contains("assets\\textures\\icon.ico"), "The Windows installer uses the full multi-resolution game icon")
 	_check(workflow.contains("family-paintball-showdown-releases") and workflow.contains("PUBLIC_RELEASES_TOKEN"), "CI publishes a public binaries-only update channel")
 	_check(workflow.contains("gh release create") and workflow.contains("--prerelease=false") and workflow.contains("--latest"), "CI publishes a normal latest release rather than a prerelease")
 

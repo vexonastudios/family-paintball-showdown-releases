@@ -1,10 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="52" fill="#12233d"/>
-  <circle cx="128" cy="128" r="78" fill="#f7c948"/>
-  <circle cx="82" cy="105" r="25" fill="#2fc3ff"/>
-  <circle cx="169" cy="92" r="31" fill="#ff5b6e"/>
-  <circle cx="163" cy="166" r="27" fill="#7bdc65"/>
-  <circle cx="92" cy="166" r="19" fill="#9b72ff"/>
-  <circle cx="128" cy="128" r="18" fill="#fff8dd"/>
-</svg>
+  <defs>
+    <linearGradient id="background" x1="34" y1="20" x2="221" y2="239" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102847"/>
+      <stop offset="1" stop-color="#050d19"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="91" y1="82" x2="168" y2="130" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#73e8ff"/>
+      <stop offset="0.48" stop-color="#24b9ef"/>
+      <stop offset="1" stop-color="#0874bd"/>
+    </linearGradient>
+    <linearGradient id="guard" x1="99" y1="143" x2="158" y2="198" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffe271"/>
+      <stop offset="1" stop-color="#ffae39"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000814" flood-opacity="0.68"/>
+    </filter>
+  </defs>
 
+  <rect width="256" height="256" rx="50" fill="url(#background)"/>
+  <rect x="6" y="6" width="244" height="244" rx="44" fill="none" stroke="#43cfff" stroke-width="6"/>
+
+  <!-- Large, simple paint shapes remain readable in a 16 px taskbar icon. -->
+  <g stroke="#071522" stroke-width="7">
+    <circle cx="62" cy="78" r="28" fill="#34c9f5"/>
+    <circle cx="39" cy="120" r="12" fill="#34c9f5"/>
+    <circle cx="196" cy="78" r="30" fill="#ff5e78"/>
+    <circle cx="222" cy="119" r="11" fill="#ff5e78"/>
+    <circle cx="61" cy="190" r="17" fill="#72df89"/>
+    <circle cx="198" cy="189" r="16" fill="#9f82ff"/>
+  </g>
+
+  <!-- A friendly paintball mask gives the game a distinct, recognizable mark. -->
+  <g filter="url(#shadow)">
+    <path d="M128 40C84 40 61 66 62 111L67 166C69 190 92 211 128 222C164 211 187 190 189 166L194 111C195 66 172 40 128 40Z" fill="#f3f8ff" stroke="#071522" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M75 87C92 69 108 63 128 63C148 63 164 69 181 87L176 125C144 139 112 139 80 125Z" fill="url(#visor)" stroke="#071522" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M91 91C106 80 119 77 139 78C123 84 111 94 103 112L86 116Z" fill="#d8f8ff" opacity="0.72"/>
+    <path d="M87 140C112 151 144 151 169 140L166 179C157 194 144 203 128 208C112 203 99 194 90 179Z" fill="url(#guard)" stroke="#071522" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M106 159L115 188M128 157V194M150 159L141 188" fill="none" stroke="#9a5d1c" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <circle cx="198" cy="44" r="8" fill="#ffd45e" stroke="#071522" stroke-width="5"/>
+</svg>

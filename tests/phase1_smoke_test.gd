@@ -17,6 +17,14 @@ func _run() -> void:
 	_check(int(ProjectSettings.get_setting("display/window/size/mode")) == DisplayServer.WINDOW_MODE_FULLSCREEN, "Every launch requests borderless fullscreen")
 	_check(str(ProjectSettings.get_setting("application/boot_splash/image")) == "res://assets/textures/boot_splash.png", "The game uses its own branded boot splash")
 	_check(FileAccess.file_exists("res://assets/textures/boot_splash.png"), "The branded boot splash is packaged with the game")
+	_check(str(ProjectSettings.get_setting("application/config/icon")) == "res://assets/textures/icon.svg", "The game window uses the branded vector icon")
+	_check(FileAccess.file_exists("res://assets/textures/icon.ico"), "The Windows build packages a multi-resolution taskbar icon")
+	var export_preset := ConfigFile.new()
+	var export_preset_loaded := export_preset.load("res://export_presets.cfg") == OK
+	_check(export_preset_loaded, "The Windows export preset is readable")
+	if export_preset_loaded:
+		_check(str(export_preset.get_value("preset.0.options", "application/icon", "")) == "res://assets/textures/icon.ico", "The Windows executable embeds the taskbar icon")
+		_check(str(export_preset.get_value("preset.0.options", "application/console_wrapper_icon", "")) == "res://assets/textures/icon.ico", "The Windows console wrapper embeds the same icon")
 	var required_actions: Array[StringName] = [
 		&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump",
 		&"sprint", &"fire", &"aim", &"reload", &"pause", &"scoreboard",
