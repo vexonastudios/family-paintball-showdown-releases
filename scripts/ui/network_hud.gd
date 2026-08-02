@@ -36,6 +36,7 @@ var _last_near_miss_msec: int = -1000
 var _results_tween: Tween = null
 var _tagged_notice_duration_seconds: float = 2.2
 var _active_powerups: Dictionary = {}
+var _winner_showcase_open: bool = false
 
 @onready var session_label: Label = $Root/TopBar/Margin/HBox/SessionLabel
 @onready var round_label: Label = $Root/TopBar/Margin/HBox/RoundLabel
@@ -78,6 +79,10 @@ var _active_powerups: Dictionary = {}
 @onready var spectator_hint_label: Label = $Root/OutOverlay/Margin/VBox/SpectatorHintLabel
 @onready var scoreboard: PanelContainer = $Root/Scoreboard
 @onready var scoreboard_text: Label = $Root/Scoreboard/Margin/ScoreboardText
+@onready var match_callout: PanelContainer = %MatchCallout
+@onready var match_callout_title: Label = %MatchCalloutTitle
+@onready var match_callout_primary: Label = %MatchCalloutPrimary
+@onready var match_callout_detail: Label = %MatchCalloutDetail
 @onready var local_menu: ColorRect = $Root/LocalMenu
 @onready var resume_button: Button = $Root/LocalMenu/Center/MenuPanel/Margin/VBox/ResumeButton
 @onready var settings_button: Button = $Root/LocalMenu/Center/MenuPanel/Margin/VBox/SettingsButton
@@ -105,6 +110,7 @@ var _active_powerups: Dictionary = {}
 @onready var out_stumble_audio: AudioStreamPlayer = $OutStumbleAudio
 @onready var out_stumble_timer: Timer = $OutStumbleTimer
 @onready var near_miss_timer: Timer = $NearMissTimer
+@onready var match_callout_timer: Timer = $MatchCalloutTimer
 
 
 func _ready() -> void:
@@ -122,6 +128,7 @@ func _ready() -> void:
 	spawn_protection_panel.visible = false
 	out_overlay.visible = false
 	scoreboard.visible = false
+	match_callout.visible = false
 	local_menu.visible = false
 	results_overlay.visible = false
 	objective_panel.visible = false
@@ -130,6 +137,7 @@ func _ready() -> void:
 	out_stumble_audio.stream = FriendlyAudio.out_stumble()
 	out_stumble_timer.timeout.connect(_play_out_stumble)
 	near_miss_timer.timeout.connect(_clear_near_miss)
+	match_callout_timer.timeout.connect(_hide_timed_match_callout)
 	resume_button.pressed.connect(_close_local_menu)
 	settings_button.pressed.connect(_open_settings)
 	leave_button.pressed.connect(leave_requested.emit)
@@ -292,7 +300,8 @@ func set_team_scores(red_score: int, blue_score: int) -> void:
 
 
 func set_color_control_state(mode: String, objectives: Array, overtime: bool) -> void:
-	objective_panel.visible = PaintballMatchConfig.normalize_mode(mode) == MODE_COLOR_CONTROL
+	objective_panel.visible = PaintballMatchConfig.normalize_mode(mode) == MODE_COLOR_CONTROL \
+		and not _results_open and not _winner_showcase_open
 	if not objective_panel.visible:
 		return
 	objective_title_label.text = "OVERTIME — ZONE CONTESTED" if overtime else "COLOR CONTROL"
@@ -356,9 +365,9 @@ func show_spectator_target(player_name: String, team_only: bool = true) -> void:
 
 func clear_out_state() -> void:
 	out_overlay.visible = false
-	ammo_panel.visible = true
+	ammo_panel.visible = not _winner_showcase_open
 	_spectator_name = ""
-	crosshair.visible = not _results_open
+	crosshair.visible = not _results_open and not _winner_showcase_open
 	_update_powerup_panel()
 	out_stumble_timer.stop()
 	tagged_impact_audio.stop()
@@ -395,6 +404,9 @@ func set_spawn_protection(active: bool, seconds_remaining: float = -1.0) -> void
 
 
 func show_match_results(results: Dictionary, host_controls: bool) -> void:
+	_winner_showcase_open = false
+	match_callout_timer.stop()
+	match_callout.visible = false
 	_results_open = true
 	_menu_open = false
 	local_menu.visible = false
@@ -437,7 +449,7 @@ func hide_match_results() -> void:
 	if _results_tween != null and _results_tween.is_valid():
 		_results_tween.kill()
 	results_overlay.visible = false
-	crosshair.visible = not out_overlay.visible
+	crosshair.visible = not out_overlay.visible and not _winner_showcase_open
 	_update_powerup_panel()
 	_set_results_buttons_enabled(true)
 	if DisplayServer.get_name() != "headless":
@@ -475,6 +487,69 @@ func show_ffa_near_win(player_name: String, tags_remaining: int) -> void:
 	announcer_audio.stop()
 	announcer_audio.stream = FriendlyAudio.ffa_near_win(remaining)
 	announcer_audio.play()
+
+
+func show_match_countdown(seconds_remaining: int) -> void:
+	if _winner_showcase_open:
+		return
+	var remaining := clampi(seconds_remaining, 1, 3)
+	match_callout_title.text = "MATCH STARTING"
+	match_callout_primary.text = str(remaining)
+	match_callout_primary.add_theme_color_override(&"font_color", Color("fff08a"))
+	match_callout_detail.text = "GET READY"
+	match_callout.visible = true
+	match_callout_timer.start(0.94)
+	announcer_audio.stop()
+	announcer_audio.stream = FriendlyAudio.match_countdown(remaining)
+	announcer_audio.play()
+
+
+func show_match_live() -> void:
+	if _winner_showcase_open:
+		return
+	match_callout_title.text = "ROUND LIVE"
+	match_callout_primary.text = "GO!"
+	match_callout_primary.add_theme_color_override(&"font_color", Color("6ee7aa"))
+	match_callout_detail.text = "PLAY THE OBJECTIVE"
+	match_callout.visible = true
+	match_callout_timer.start(1.15)
+	announcer_audio.stop()
+	announcer_audio.stream = FriendlyAudio.match_live()
+	announcer_audio.play()
+
+
+func show_winner_showcase(results: Dictionary, hold_seconds: float) -> void:
+	_winner_showcase_open = true
+	match_callout_timer.stop()
+	results_overlay.visible = false
+	crosshair.visible = false
+	ammo_panel.visible = false
+	boost_panel.visible = false
+	objective_panel.visible = false
+	match_callout_title.text = "WINNER CONFIRMED"
+	var winner := PaintballMatchHUDFormatter.winner(str(results.get("winner", "Great round!")))
+	match_callout_primary.text = winner
+	match_callout_primary.add_theme_color_override(&"font_color", _winner_color(winner))
+	match_callout_detail.text = "RESULTS IN %d SECONDS" % maxi(5, int(ceil(hold_seconds)))
+	match_callout.visible = true
+	announcer_audio.stop()
+	announcer_audio.stream = FriendlyAudio.winner_reveal()
+	announcer_audio.play()
+
+
+func hide_winner_showcase() -> void:
+	if not _winner_showcase_open:
+		return
+	_winner_showcase_open = false
+	match_callout.visible = false
+	crosshair.visible = not _results_open and not out_overlay.visible
+	ammo_panel.visible = not out_overlay.visible
+	_update_powerup_panel()
+
+
+func _hide_timed_match_callout() -> void:
+	if not _winner_showcase_open:
+		match_callout.visible = false
 
 
 func show_tagged_feedback(
@@ -638,7 +713,8 @@ func _update_powerup_panel() -> void:
 			continue
 		rows.append("%s   %.1fs" % [PaintballPickup.display_name(pickup_type), remaining])
 	boost_label.text = "\n".join(rows)
-	boost_panel.visible = not rows.is_empty() and not _results_open and not out_overlay.visible
+	boost_panel.visible = not rows.is_empty() and not _results_open \
+		and not _winner_showcase_open and not out_overlay.visible
 
 
 func _rebuild_scoreboard() -> void:
@@ -689,15 +765,18 @@ func _update_personal_result_summary() -> void:
 
 
 func _style_winner(winner_text: String) -> void:
+	winner_label.add_theme_color_override(&"font_color", _winner_color(winner_text))
+
+
+func _winner_color(winner_text: String) -> Color:
 	var normalized := winner_text.to_lower()
-	var winner_color := Color("ffd45e")
 	if normalized.contains("red"):
-		winner_color = Color("ff7180")
-	elif normalized.contains("blue"):
-		winner_color = Color("65c7ff")
-	elif normalized.contains("draw") or normalized.contains("great round"):
-		winner_color = Color("a6eac6")
-	winner_label.add_theme_color_override(&"font_color", winner_color)
+		return Color("ff7180")
+	if normalized.contains("blue"):
+		return Color("65c7ff")
+	if normalized.contains("draw") or normalized.contains("great round"):
+		return Color("a6eac6")
+	return Color("ffd45e")
 
 
 func _highlight_local_awards() -> void:

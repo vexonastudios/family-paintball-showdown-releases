@@ -91,9 +91,11 @@ var _download_request: HTTPRequest
 var _executable_download_url: String = ""
 var _checksum_download_url: String = ""
 var _download_phase: String = ""
+var _install_deferred_for_session: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	current_version = str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 	_check_request = HTTPRequest.new()
 	_check_request.name = "ReleaseCheckRequest"
@@ -106,10 +108,19 @@ func _ready() -> void:
 	_download_request.request_completed.connect(_on_download_completed)
 	add_child(_download_request)
 	if not is_supported_runtime():
-		_set_state(STATE_DISABLED, "Automatic updates run only in the packaged Windows game.")
+		_set_state(
+			STATE_DISABLED,
+			"Source/editor preview: update installation is inactive here. Your saved automatic-install preference applies to the installed Windows game."
+		)
 		return
+	get_tree().auto_accept_quit = false
 	_set_state(STATE_IDLE, "Automatic updates are ready.")
 	call_deferred(&"_begin_initial_check")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_supported_runtime():
+		request_application_exit()
 
 
 func _begin_initial_check() -> void:
@@ -123,7 +134,10 @@ func is_supported_runtime() -> bool:
 
 func check_for_updates(force: bool = false) -> void:
 	if not is_supported_runtime():
-		_set_state(STATE_DISABLED, "Automatic updates run only in the packaged Windows game.")
+		_set_state(
+			STATE_DISABLED,
+			"Source/editor preview: use an installed Windows build to check and install public releases."
+		)
 		return
 	if not force and state in [STATE_CHECKING, STATE_DOWNLOADING, STATE_READY, STATE_APPLYING]:
 		return
@@ -141,6 +155,32 @@ func get_download_progress() -> float:
 	if total <= 0:
 		return -1.0
 	return clampf(float(_download_request.get_downloaded_bytes()) / float(total), 0.0, 1.0)
+
+
+func get_auto_install_enabled() -> bool:
+	var settings := get_node_or_null("/root/SettingsManager")
+	return bool(settings.get("auto_install_updates")) if settings != null else true
+
+
+func set_auto_install_enabled(enabled: bool) -> void:
+	var settings := get_node_or_null("/root/SettingsManager")
+	if settings != null:
+		settings.set("auto_install_updates", enabled)
+		settings.call(&"save_settings")
+	if state == STATE_READY:
+		_set_state(STATE_READY, _ready_status_message())
+
+
+func defer_ready_update_for_session() -> void:
+	_install_deferred_for_session = true
+
+
+func request_application_exit() -> bool:
+	if state == STATE_READY and get_auto_install_enabled() and not _install_deferred_for_session:
+		if apply_ready_update():
+			return true
+	get_tree().quit()
+	return true
 
 
 func apply_ready_update() -> bool:
@@ -267,8 +307,15 @@ func _on_download_completed(
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(staged_executable_path))
 		_set_state(STATE_ERROR, "The update failed its safety check and was discarded.")
 		return
-	_set_state(STATE_READY, "Family Paintball Showdown %s is ready. Restart once to install it." % available_version)
+	_install_deferred_for_session = false
+	_set_state(STATE_READY, _ready_status_message())
 	update_ready.emit(available_version)
+
+
+func _ready_status_message() -> String:
+	if get_auto_install_enabled():
+		return "Family Paintball Showdown %s is downloaded and verified. It will install automatically when you close the game." % available_version
+	return "Family Paintball Showdown %s is downloaded and verified. Choose Restart & Update when you are ready." % available_version
 
 
 func _destination_is_writable(target_path: String) -> bool:

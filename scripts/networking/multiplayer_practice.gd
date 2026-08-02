@@ -7,6 +7,7 @@ const NETWORK_PLAYER_SCENE: PackedScene = preload("res://scenes/player/network_p
 const TAGGED_OUT_TRANSITION_SECONDS := 2.5
 const REDUCED_MOTION_TRANSITION_SECONDS := 0.16
 const PICKUP_COLLECTION_RADIUS := 1.55
+const WINNER_SHOWCASE_SECONDS := 6.0
 
 var player_nodes: Dictionary = {}
 var local_player: NetworkPaintballPlayer = null
@@ -32,6 +33,13 @@ var _ffa_announced_milestones: Dictionary = {}
 var _pickup_nodes: Array[PaintballPickup] = []
 var _pickup_states: Array[Dictionary] = []
 var _player_powerup_expiry: Dictionary = {}
+var _last_countdown_second: int = -1
+var _winner_showcase_active: bool = false
+var _winner_showcase_remaining: float = 0.0
+var _winner_showcase_elapsed: float = 0.0
+var _winner_showcase_target_peer_id: int = 0
+var _winner_showcase_round_number: int = -1
+var _winner_showcase_result: Dictionary = {}
 
 @onready var map_loader: PaintballMapLoader = $MapLoader
 @onready var authority_projectiles: PaintballProjectilePool = $AuthorityProjectiles
@@ -96,7 +104,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_update_spectator(delta)
+	if _winner_showcase_active:
+		_update_winner_showcase(delta)
+	else:
+		_update_spectator(delta)
 	if _returning_to_lobby or not multiplayer.is_server() or match_rules == null or not _match_is_ready():
 		return
 	_server_tick_pickups()
@@ -129,7 +140,7 @@ func _spawn_roster(roster: Dictionary) -> void:
 	# Packed player scenes also serve offline practice and therefore ship with a
 	# current camera. Reassert local ownership after every roster expansion so a
 	# newly added remote body can never leave the viewport on the spectator rig.
-	if is_instance_valid(local_player) and not _spectator_active:
+	if is_instance_valid(local_player) and not _spectator_active and not _winner_showcase_active:
 		local_player.camera.make_current()
 
 
@@ -739,6 +750,8 @@ func _receive_player_respawn(peer_id: int, spawn: Transform3D, protected: bool) 
 
 @rpc("authority", "call_remote", "reliable", 1)
 func _receive_round_reset() -> void:
+	_cancel_winner_showcase()
+	_winner_showcase_round_number = -1
 	_ffa_announced_milestones.clear()
 	authority_projectiles.recycle_all()
 	cosmetic_projectiles.recycle_all()
@@ -1203,20 +1216,174 @@ func _apply_match_snapshot(snapshot: Dictionary) -> void:
 			_objective_presenter.apply_snapshot(objectives_variant as Array)
 	if bool(result.get("phase_changed", false)):
 		_on_local_phase_changed(int(result["phase"]), int(result["round_number"]))
+	_update_countdown_presentation(snapshot)
+	var phase := int(result.get("phase", PaintballMatchRules.Phase.IDLE))
+	if phase == PaintballMatchRules.Phase.ROUND_OVER:
+		var round_result_variant: Variant = result.get("round_result", {})
+		if round_result_variant is Dictionary and not (round_result_variant as Dictionary).is_empty():
+			_begin_winner_showcase(round_result_variant as Dictionary, snapshot)
+	elif phase == PaintballMatchRules.Phase.MATCH_OVER:
+		var match_result_variant: Variant = result.get("match_result", {})
+		if match_result_variant is Dictionary and not (match_result_variant as Dictionary).is_empty():
+			if _winner_showcase_active:
+				_winner_showcase_result = (match_result_variant as Dictionary).duplicate(true)
+			else:
+				hud.show_match_results(match_result_variant as Dictionary, multiplayer.is_server())
 
 
 func _on_local_phase_changed(phase: int, round_number: int) -> void:
 	match phase:
 		PaintballMatchRules.Phase.COUNTDOWN:
+			_cancel_winner_showcase()
+			_winner_showcase_round_number = -1
+			_last_countdown_second = -1
 			hud.add_event("Round %d starts soon - find a colorful lane!" % round_number)
 			hud.show_match_notice("ROUND %d" % round_number, "Get ready — the match starts soon.", NetworkHUD.NOTICE_INFO)
 		PaintballMatchRules.Phase.PLAYING:
+			_cancel_winner_showcase()
+			_winner_showcase_round_number = -1
+			_last_countdown_second = 0
 			hud.add_event("Round %d started - tag safely and have fun!" % round_number)
-			hud.show_match_notice("GO!", "Tag opponents and play the objective.", NetworkHUD.NOTICE_SUCCESS)
+			hud.show_match_live()
 		PaintballMatchRules.Phase.ROUND_OVER:
 			hud.add_event("Round Over")
 		PaintballMatchRules.Phase.MATCH_OVER:
 			hud.add_event("Match Over")
+
+
+func _update_countdown_presentation(snapshot: Dictionary) -> void:
+	if int(snapshot.get("phase", PaintballMatchRules.Phase.IDLE)) != PaintballMatchRules.Phase.COUNTDOWN:
+		return
+	var remaining := clampi(int(ceil(float(snapshot.get("phase_seconds_remaining", 0.0)))), 0, 3)
+	if remaining <= 0 or remaining == _last_countdown_second:
+		return
+	_last_countdown_second = remaining
+	hud.show_match_countdown(remaining)
+
+
+func _begin_winner_showcase(results: Dictionary, snapshot: Dictionary) -> void:
+	var round_number := int(snapshot.get("round_number", 1))
+	if _winner_showcase_round_number == round_number:
+		return
+	_winner_showcase_round_number = round_number
+	_winner_showcase_active = true
+	_winner_showcase_remaining = WINNER_SHOWCASE_SECONDS
+	_winner_showcase_elapsed = 0.0
+	_winner_showcase_result = results.duplicate(true)
+	_winner_showcase_target_peer_id = _winner_target_peer_id(results, snapshot)
+	if _spectator_active:
+		_stop_spectating()
+	var target := player_nodes.get(_winner_showcase_target_peer_id) as NetworkPaintballPlayer
+	if is_instance_valid(target):
+		if is_instance_valid(local_player):
+			local_player.camera.current = false
+		if is_instance_valid(_spectator_camera):
+			_spectator_camera.fov = 66.0
+			_spectator_camera.current = true
+		target.avatar.set_cinematic_focus(true)
+		if target == local_player:
+			target.marker.visible = false
+		_snap_winner_camera_to_target(target)
+	hud.show_winner_showcase(_winner_showcase_result, WINNER_SHOWCASE_SECONDS)
+
+
+func _winner_target_peer_id(results: Dictionary, snapshot: Dictionary) -> int:
+	var winners_variant: Variant = results.get("winner_ids", [])
+	var winners: Array = winners_variant as Array if winners_variant is Array else []
+	var states_variant: Variant = snapshot.get("players", {})
+	var states: Dictionary = states_variant if states_variant is Dictionary else {}
+	if winners.size() == 1 and (winners[0] is int or winners[0] is float):
+		var direct_peer_id := int(winners[0])
+		if player_nodes.has(direct_peer_id):
+			return direct_peer_id
+	var winning_team := str(winners[0]) if winners.size() == 1 else ""
+	var best_peer_id := 0
+	var best_score := -1
+	var peer_ids: Array = states.keys()
+	peer_ids.sort()
+	for peer_id_variant in peer_ids:
+		var peer_id := int(peer_id_variant)
+		if not player_nodes.has(peer_id):
+			continue
+		var state := states[peer_id_variant] as Dictionary
+		if not winning_team.is_empty() and str(state.get("team_name", "")) != winning_team:
+			continue
+		var score := int(state.get("round_score", 0))
+		if score > best_score:
+			best_score = score
+			best_peer_id = peer_id
+	return best_peer_id
+
+
+func _snap_winner_camera_to_target(target: NetworkPaintballPlayer) -> void:
+	if not is_instance_valid(_spectator_camera) or not is_instance_valid(target):
+		return
+	var focus := target.global_position + Vector3.UP * maxf(1.05, target.get_current_eye_height() * 0.76)
+	var forward := -target.global_basis.z.normalized()
+	_spectator_camera.global_position = focus + forward * 3.8 + Vector3.UP * 0.45
+	_spectator_camera.look_at(focus, Vector3.UP)
+
+
+func _update_winner_showcase(delta: float) -> void:
+	_winner_showcase_remaining = maxf(0.0, _winner_showcase_remaining - delta)
+	_winner_showcase_elapsed += delta
+	var target := player_nodes.get(_winner_showcase_target_peer_id) as NetworkPaintballPlayer
+	if is_instance_valid(target) and is_instance_valid(_spectator_camera):
+		var focus := target.global_position + Vector3.UP * maxf(1.05, target.get_current_eye_height() * 0.76)
+		var forward := -target.global_basis.z.normalized()
+		var right := target.global_basis.x.normalized()
+		var orbit := sin(_winner_showcase_elapsed * 0.42) * 0.65
+		var desired_position := focus + forward * 3.8 + right * orbit + Vector3.UP * 0.45
+		var query := PhysicsRayQueryParameters3D.create(focus, desired_position)
+		query.collision_mask = 1
+		query.exclude = [target.get_rid()]
+		var collision := get_world_3d().direct_space_state.intersect_ray(query)
+		if not collision.is_empty():
+			desired_position = collision.get("position", desired_position) as Vector3
+			desired_position += (collision.get("normal", Vector3.UP) as Vector3) * 0.22
+		_spectator_camera.global_position = _spectator_camera.global_position.lerp(
+			desired_position,
+			clampf(delta * 3.8, 0.0, 1.0)
+		)
+		_spectator_camera.fov = lerpf(_spectator_camera.fov, 48.0, clampf(delta * 0.9, 0.0, 1.0))
+		_spectator_camera.look_at(focus, Vector3.UP)
+	if _winner_showcase_remaining <= 0.0:
+		_finish_winner_showcase()
+
+
+func _finish_winner_showcase() -> void:
+	if not _winner_showcase_active:
+		return
+	_restore_winner_camera_target()
+	_winner_showcase_active = false
+	_winner_showcase_remaining = 0.0
+	hud.hide_winner_showcase()
+	hud.show_match_results(_winner_showcase_result, multiplayer.is_server())
+
+
+func _cancel_winner_showcase() -> void:
+	if _winner_showcase_active:
+		_restore_winner_camera_target()
+	_winner_showcase_active = false
+	_winner_showcase_remaining = 0.0
+	_winner_showcase_elapsed = 0.0
+	_winner_showcase_target_peer_id = 0
+	_winner_showcase_result.clear()
+	if is_instance_valid(hud):
+		hud.hide_winner_showcase()
+
+
+func _restore_winner_camera_target() -> void:
+	var target := player_nodes.get(_winner_showcase_target_peer_id) as NetworkPaintballPlayer
+	if is_instance_valid(target):
+		target.avatar.set_cinematic_focus(false)
+		if target == local_player:
+			target.marker.visible = true
+	if is_instance_valid(_spectator_camera):
+		_spectator_camera.current = false
+		_spectator_camera.fov = 72.0
+	if is_instance_valid(local_player):
+		local_player.camera.current = true
 
 
 func _sync_network_stats_from_rules() -> void:

@@ -139,20 +139,24 @@ func apply(
 		else:
 			hud.clear_out_state()
 		hud.set_spawn_protection(invulnerability_left > 0.0, invulnerability_left)
+	var round_result: Dictionary = {}
+	var match_result: Dictionary = {}
 	if phase == PaintballMatchRules.Phase.ROUND_OVER:
 		var round_result_variant: Variant = snapshot.get("last_round_result", {})
-		if round_result_variant is Dictionary and not (round_result_variant as Dictionary).is_empty():
-			hud.show_match_results(round_result_variant as Dictionary, host)
+		if round_result_variant is Dictionary:
+			round_result = (round_result_variant as Dictionary).duplicate(true)
 	elif phase == PaintballMatchRules.Phase.MATCH_OVER:
 		var match_result_variant: Variant = snapshot.get("match_result", {})
-		if match_result_variant is Dictionary and not (match_result_variant as Dictionary).is_empty():
-			hud.show_match_results(match_result_variant as Dictionary, host)
+		if match_result_variant is Dictionary:
+			match_result = (match_result_variant as Dictionary).duplicate(true)
 	elif _last_phase in [PaintballMatchRules.Phase.ROUND_OVER, PaintballMatchRules.Phase.MATCH_OVER]:
 		hud.hide_match_results()
 	var result := {
 		"phase_changed": phase != _last_phase,
 		"phase": phase,
 		"round_number": round_number,
+		"round_result": round_result,
+		"match_result": match_result,
 	}
 	_last_phase = phase
 	return result

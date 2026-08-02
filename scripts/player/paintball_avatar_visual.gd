@@ -220,6 +220,18 @@ func set_spectator_focus(focused: bool) -> void:
 	_set_identity_visible(not _is_out)
 
 
+func set_cinematic_focus(focused: bool) -> void:
+	# The local body normally uses a hidden render layer so it cannot clip into
+	# first person. Reveal it only while the shared winner camera is active.
+	_identity_suppressed = focused
+	if _is_local_player:
+		_render_layer = 1 if focused else 2
+		_apply_render_layer(self)
+	if is_instance_valid(_model_root):
+		_model_root.visible = not _is_out
+	_set_identity_visible(not _is_out)
+
+
 func get_animation_names() -> PackedStringArray:
 	return _animation_player.get_animation_list() if _animation_player != null else PackedStringArray()
 

@@ -557,13 +557,20 @@ func _run_match_host() -> void:
 	var stats_after_limit := (_network.get("network_stats") as Dictionary).duplicate(true)
 	_check(int(((stats_after_limit.get(child_id, {}) as Dictionary).get("score", 0))) == 2, "Server records an exact score of two at the limit")
 	_check(int(round_events["count"]) == 1, "Round Over is emitted exactly once")
-	_check((match_scene.get("hud") as NetworkHUD).results_overlay.visible, "Host sees the Round Over results overlay")
-	_check((match_scene.get("hud") as NetworkHUD).results_title_label.text == "ROUND OVER", "Host result title uses Round Over wording")
+	_check(bool(match_scene.get("_winner_showcase_active")), "Host enters the synchronized winner showcase before results")
+	_check(not (match_scene.get("hud") as NetworkHUD).results_overlay.visible, "Round Over does not abruptly cover the winner camera")
+	_check(float(match_scene.get("_winner_showcase_remaining")) >= 5.0, "Winner camera holds for at least five seconds")
 	_inject_authoritative_tag(match_scene, child_body, host_body)
 	await _wait_seconds(0.15)
 	var stats_after_duplicate := _network.get("network_stats") as Dictionary
 	_check(int(((stats_after_duplicate.get(child_id, {}) as Dictionary).get("score", 0))) == 2, "A late duplicate impact cannot overshoot the score limit")
 	_check(int(round_events["count"]) == 1, "Late duplicate impact cannot emit another Round Over")
+	var host_results_revealed := await _wait_until(
+		func() -> bool: return (match_scene.get("hud") as NetworkHUD).results_overlay.visible,
+		7500
+	)
+	_check(host_results_revealed, "Host sees Round Over results after the six-second winner showcase")
+	_check((match_scene.get("hud") as NetworkHUD).results_title_label.text == "ROUND OVER", "Host result title uses Round Over wording")
 	_touch_coordination_marker("round-over-triggered", "server round over")
 	if not await _wait_for_coordination_marker("client-round-over-captured", 6000):
 		return
@@ -688,7 +695,7 @@ func _run_match_client() -> void:
 	_check(saw_respawn, "Client converges on the authoritative remote respawn")
 	_touch_coordination_marker("client-first-respawn-captured", "client saw respawn")
 
-	if not await _wait_for_coordination_marker("round-over-triggered", 7000):
+	if not await _wait_for_coordination_marker("round-over-triggered", 10000):
 		return
 	var saw_round_over := await _wait_until(
 		func() -> bool:

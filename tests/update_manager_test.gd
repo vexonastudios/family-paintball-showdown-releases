@@ -38,7 +38,7 @@ func _check_version_ordering() -> void:
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1"), "The current release never updates itself")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.0", "0.7.1"), "Older releases are rejected")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("not-a-version", "0.7.1"), "Malformed release versions are rejected")
-	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.2", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.3", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
 
 
 func _check_release_contract() -> void:
@@ -85,6 +85,12 @@ func _check_install_safety_contract() -> void:
 		return
 	_check(str(updater.get("current_version")) == str(ProjectSettings.get_setting("application/config/version")), "Updater and packaged application read the same version")
 	_check(not bool(updater.call(&"is_supported_runtime")), "Source and test runs never attempt to replace the editor executable")
+	var settings := root.get_node_or_null("SettingsManager")
+	_check(
+		settings != null and bool(updater.call(&"get_auto_install_enabled")) == bool(settings.get("auto_install_updates")),
+		"Automatic-install preference is persisted through the shared PC settings"
+	)
+	_check(updater.has_method(&"request_application_exit"), "Every packaged close path can safely finish a ready automatic update")
 	var helper_script := str(UPDATE_MANAGER_SCRIPT.get("HELPER_SCRIPT"))
 	_check(helper_script.contains("Get-FileHash") and helper_script.contains("SHA256"), "Windows helper verifies the staged EXE again before replacement")
 	_check(helper_script.contains("previous.exe") and helper_script.contains("Move-Item"), "Windows helper preserves and restores the previous executable")
@@ -100,12 +106,20 @@ func _check_menu_presentation() -> void:
 	await process_frame
 	var update_panel := menu.get_node("%UpdatePanel") as PanelContainer
 	_check(not update_panel.visible, "Routine and offline update states do not obstruct the LAN menu")
-	updater.set("available_version", "0.8.1")
-	updater.call(&"_set_state", "downloading", "Downloading Family Paintball Showdown 0.8.1...")
+	var settings_panel := menu.get_node("%SettingsPanel") as PaintballSettingsPanel
+	settings_panel.open()
+	var auto_install_check := settings_panel.get("_update_auto_install_check") as CheckButton
+	_check(
+		auto_install_check != null and auto_install_check.text.contains("INSTALL"),
+		"Updates settings expose an explicit saved automatic-install control"
+	)
+	settings_panel.close()
+	updater.set("available_version", "0.8.3")
+	updater.call(&"_set_state", "downloading", "Downloading Family Paintball Showdown 0.8.3...")
 	await process_frame
 	_check(update_panel.visible, "A background update uses a compact dedicated menu card")
 	_check((menu.get_node("%UpdateProgressBar") as ProgressBar).visible, "The update card communicates download progress")
-	updater.call(&"_set_state", "ready", "Family Paintball Showdown 0.8.1 is ready. Restart once to install it.")
+	updater.call(&"_set_state", "ready", "Family Paintball Showdown 0.8.3 is ready. Restart once to install it.")
 	await process_frame
 	_check((menu.get_node("%UpdateActionButton") as Button).text == "RESTART & UPDATE", "A verified update offers one clear restart action")
 	_check((menu.get_node("%QuitButton") as Button).text == "EXIT & UPDATE", "Normal exit can finish an already verified update")

@@ -14,6 +14,7 @@ const DEFAULT_CONTROLLER_AIM_ASSIST := 0.55
 const DEFAULT_MASTER_VOLUME := 0.85
 const DEFAULT_MUSIC_VOLUME := 0.28
 const DEFAULT_EFFECTS_VOLUME := 0.9
+const DEFAULT_AUTO_INSTALL_UPDATES := true
 const CONTROLS_SCHEMA_VERSION := 1
 
 const REBINDABLE_ACTIONS := [
@@ -50,6 +51,7 @@ var reduce_motion: bool = false
 var high_contrast_hud: bool = false
 var larger_hud_text: bool = false
 var crosshair_scale: float = 1.0
+var auto_install_updates: bool = DEFAULT_AUTO_INSTALL_UPDATES
 var controller_active: bool = false
 
 
@@ -99,6 +101,7 @@ func load_settings() -> void:
 	high_contrast_hud = bool(config.get_value("accessibility", "high_contrast_hud", high_contrast_hud))
 	larger_hud_text = bool(config.get_value("accessibility", "larger_hud_text", larger_hud_text))
 	crosshair_scale = clampf(float(config.get_value("accessibility", "crosshair_scale", crosshair_scale)), 0.75, 1.5)
+	auto_install_updates = bool(config.get_value("updates", "auto_install", auto_install_updates))
 	_load_bindings(config)
 
 
@@ -120,6 +123,7 @@ func save_settings() -> Error:
 	config.set_value("accessibility", "high_contrast_hud", high_contrast_hud)
 	config.set_value("accessibility", "larger_hud_text", larger_hud_text)
 	config.set_value("accessibility", "crosshair_scale", crosshair_scale)
+	config.set_value("updates", "auto_install", auto_install_updates)
 	for action in REBINDABLE_ACTIONS:
 		var events := InputMap.action_get_events(action)
 		if not events.is_empty():
@@ -242,6 +246,7 @@ func reset_to_defaults() -> void:
 	high_contrast_hud = false
 	larger_hud_text = false
 	crosshair_scale = 1.0
+	auto_install_updates = DEFAULT_AUTO_INSTALL_UPDATES
 	_restore_default_bindings()
 	apply_all()
 	bindings_changed.emit()

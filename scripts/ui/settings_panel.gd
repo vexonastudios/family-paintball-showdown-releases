@@ -46,6 +46,7 @@ var _large_text_check: CheckButton
 var _crosshair_slider: HSlider
 var _crosshair_value: Label
 var _update_version_label: Label
+var _update_auto_install_check: CheckButton
 var _update_status_label: Label
 var _update_progress: ProgressBar
 var _update_check_button: Button
@@ -439,6 +440,16 @@ func _build_updates_tab() -> void:
 	var channel := _make_label("VERIFIED PUBLIC RELEASES", 16, COLOR_GREEN)
 	channel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_add_setting_row(grid, "Update Channel", "Downloads are checksum-verified before installation.", channel)
+	_update_auto_install_check = CheckButton.new()
+	_update_auto_install_check.text = "INSTALL WHEN GAME CLOSES"
+	_style_check_button(_update_auto_install_check)
+	_add_setting_row(
+		grid,
+		"Automatic Installation",
+		"Verified updates download quietly, then install safely the next time you close or restart the game.",
+		_update_auto_install_check
+	)
+	_update_auto_install_check.toggled.connect(_on_auto_install_updates_toggled)
 
 	var status_panel := PanelContainer.new()
 	status_panel.add_theme_stylebox_override(&"panel", PaintballUIStyle.make_panel_style(Color("0b1b2ce8"), Color("42caff66"), 12))
@@ -743,6 +754,7 @@ func _sync_from_settings() -> void:
 	_contrast_check.button_pressed = bool(_settings.get("high_contrast_hud"))
 	_large_text_check.button_pressed = bool(_settings.get("larger_hud_text"))
 	_crosshair_slider.value = float(_settings.get("crosshair_scale"))
+	_update_auto_install_check.button_pressed = bool(_settings.get("auto_install_updates"))
 	_syncing = false
 	_refresh_value_labels()
 	_refresh_binding_buttons()
@@ -778,6 +790,12 @@ func _refresh_update_controls() -> void:
 		return
 	var current_version := str(ProjectSettings.get_setting("application/config/version", "unknown"))
 	_update_version_label.text = "VERSION %s" % current_version.to_upper()
+	if _update_auto_install_check != null:
+		_update_auto_install_check.text = (
+			"ON — INSTALL WHEN GAME CLOSES"
+			if _update_auto_install_check.button_pressed
+			else "OFF — ASK BEFORE INSTALLING"
+		)
 	if _update_manager == null:
 		_update_status_label.text = "The update service is unavailable in this build."
 		_update_status_label.add_theme_color_override(&"font_color", PaintballUIStyle.COLOR_ERROR)
@@ -790,7 +808,8 @@ func _refresh_update_controls() -> void:
 	_update_status_label.text = message
 	_update_status_label.add_theme_color_override(
 		&"font_color",
-		PaintballUIStyle.COLOR_ERROR if update_state == "error" else COLOR_MUTED if update_state == "offline" else COLOR_GREEN
+		PaintballUIStyle.COLOR_ERROR if update_state == "error" \
+		else COLOR_MUTED if update_state in ["offline", "disabled"] else COLOR_GREEN
 	)
 	var busy := update_state in ["checking", "downloading", "applying"]
 	_update_check_button.disabled = busy or update_state == "disabled"
@@ -826,6 +845,23 @@ func _on_check_update_pressed() -> void:
 func _on_install_update_pressed() -> void:
 	if _update_manager != null:
 		_update_manager.call(&"apply_ready_update")
+
+
+func _on_auto_install_updates_toggled(enabled: bool) -> void:
+	if _syncing:
+		return
+	if _update_manager != null:
+		_update_manager.call(&"set_auto_install_enabled", enabled)
+	elif _settings != null:
+		_settings.set("auto_install_updates", enabled)
+		_settings.call(&"save_settings")
+	_refresh_update_controls()
+	_status(
+		"Verified updates will install when the game closes."
+		if enabled
+		else "Downloaded updates will wait for your confirmation.",
+		false
+	)
 
 
 func _on_view_releases_pressed() -> void:

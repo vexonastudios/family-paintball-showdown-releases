@@ -1,6 +1,8 @@
 param(
     [string]$ApiKey = $env:ELEVENLABS_API_KEY,
-    [string]$VoiceId = "QTGiyJvep6bcx4WD1qAq"
+    [string]$VoiceId = "QTGiyJvep6bcx4WD1qAq",
+    [switch]$MatchFlowOnly,
+    [string[]]$ClipName = @()
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,8 +27,19 @@ if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
 $lines = @(
     @{ Name="ffa_three_to_win"; Text="The leader needs three more tags to win." },
     @{ Name="ffa_two_to_win"; Text="The leader needs two more tags to win." },
-    @{ Name="ffa_one_to_win"; Text="Match point! The leader needs one more tag to win." }
+    @{ Name="ffa_one_to_win"; Text="Match point! The leader needs one more tag to win." },
+    @{ Name="match_countdown_three"; Text="Three." },
+    @{ Name="match_countdown_two"; Text="Two." },
+    @{ Name="match_countdown_one"; Text="One." },
+    @{ Name="match_live"; Text="Go!" },
+    @{ Name="winner_reveal"; Text="And we have a winner!" }
 )
+if ($MatchFlowOnly) {
+    $lines = @($lines | Where-Object { $_.Name -like "match_*" -or $_.Name -eq "winner_reveal" })
+}
+if ($ClipName.Count -gt 0) {
+    $lines = @($lines | Where-Object { $_.Name -in $ClipName })
+}
 $headers = @{ "xi-api-key" = $ApiKey; "Accept" = "audio/mpeg" }
 $endpoint = "https://api.elevenlabs.io/v1/text-to-speech/$VoiceId`?output_format=mp3_44100_128"
 
@@ -57,7 +70,8 @@ try {
             throw "Audio processing failed for $($line.Name)."
         }
     }
-    Get-ChildItem -LiteralPath $destination -Filter "ffa_*_to_win.ogg" |
+    Get-ChildItem -LiteralPath $destination -Filter "*.ogg" |
+        Where-Object { $_.BaseName -in $lines.Name } |
         Sort-Object Name |
         Select-Object Name, Length |
         Format-Table -AutoSize

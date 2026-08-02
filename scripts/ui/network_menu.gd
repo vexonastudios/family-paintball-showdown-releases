@@ -598,9 +598,10 @@ func _normalized_direct_connect_address(raw_address: String) -> String:
 func _on_quit_pressed() -> void:
 	_persist_player_name()
 	_persist_direct_connect_address()
-	if not _update_dismissed and _update_manager != null \
-			and str(_update_manager.get("state")) == "ready":
-		if bool(_update_manager.call(&"apply_ready_update")):
+	if _update_manager != null:
+		if _update_dismissed:
+			_update_manager.call(&"defer_ready_update_for_session")
+		if bool(_update_manager.call(&"request_application_exit")):
 			return
 	get_tree().quit()
 
@@ -623,6 +624,8 @@ func _on_update_release_pressed() -> void:
 
 func _on_update_later_pressed() -> void:
 	_update_dismissed = true
+	if _update_manager != null:
+		_update_manager.call(&"defer_ready_update_for_session")
 	update_panel.visible = false
 	quit_button.text = "EXIT GAME"
 	quit_button.tooltip_text = "Close Paintball Party LAN without installing the ready update."

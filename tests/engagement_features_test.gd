@@ -317,6 +317,64 @@ func _run() -> void:
 		match_scene.call(&"_server_respawn_player", local_player.peer_id, false)
 		match_scene.call(&"_update_spectator", 0.2)
 		_check(not match_scene.is_spectating() and local_player.camera.current, "Respawn restores the child's own camera cleanly")
+		match_scene.set("_last_countdown_second", -1)
+		match_scene.call(&"_update_countdown_presentation", {
+			"phase": PaintballMatchRules.Phase.COUNTDOWN,
+			"phase_seconds_remaining": 3.0,
+		})
+		_check(
+			match_scene.hud.match_callout.visible
+				and match_scene.hud.match_callout_primary.text == "3"
+				and match_scene.hud.announcer_audio.playing,
+			"Authoritative countdown snapshots present and announce three seconds"
+		)
+		match_scene.call(&"_update_countdown_presentation", {
+			"phase": PaintballMatchRules.Phase.COUNTDOWN,
+			"phase_seconds_remaining": 2.0,
+		})
+		_check(match_scene.hud.match_callout_primary.text == "2", "Countdown advances exactly once at the next synchronized second")
+		match_scene.call(&"_update_countdown_presentation", {
+			"phase": PaintballMatchRules.Phase.COUNTDOWN,
+			"phase_seconds_remaining": 1.0,
+		})
+		_check(match_scene.hud.match_callout_primary.text == "1", "Countdown reaches one without relying on a client-local timer")
+		match_scene.call(&"_on_local_phase_changed", PaintballMatchRules.Phase.PLAYING, 1)
+		_check(match_scene.hud.match_callout_primary.text == "GO!", "The live phase has its own spoken Go cue")
+
+		var showcase_snapshot := match_scene.match_rules.get_snapshot()
+		var winning_team := local_player.team_name
+		var showcase_result := {
+			"title": "Round Over",
+			"winner": "%s Team wins the round!" % winning_team,
+			"winner_ids": [winning_team],
+			"final_scores": {"Red Team": 10, "Blue Team": 8},
+			"awards": {},
+		}
+		match_scene.set("_winner_showcase_round_number", -1)
+		match_scene.call(&"_begin_winner_showcase", showcase_result, showcase_snapshot)
+		var showcase_target_id := int(match_scene.get("_winner_showcase_target_peer_id"))
+		var showcase_target := match_scene.player_nodes.get(showcase_target_id) as NetworkPaintballPlayer
+		_check(bool(match_scene.get("_winner_showcase_active")), "A completed round enters a dedicated winner presentation")
+		_check(float(match_scene.get("_winner_showcase_remaining")) >= 5.9, "Winner presentation reserves at least five seconds before results")
+		_check(
+			showcase_target != null and showcase_target.team_name == winning_team,
+			"Team victory camera deterministically selects a member of the winning team"
+		)
+		_check(
+			match_scene.get_node("TeammateSpectatorCamera").get("current")
+				and match_scene.hud.match_callout.visible
+				and match_scene.hud.match_callout_primary.text.contains("WINS"),
+			"All players receive a clear in-arena winner camera and victory card"
+		)
+		_check(match_scene.hud.announcer_audio.playing, "Winner camera begins with the selected ElevenLabs announcer")
+		match_scene.call(&"_update_winner_showcase", 5.0)
+		_check(bool(match_scene.get("_winner_showcase_active")), "Results do not interrupt the first five seconds of the winner camera")
+		match_scene.call(&"_update_winner_showcase", 1.1)
+		_check(
+			not bool(match_scene.get("_winner_showcase_active")) and match_scene.hud.results_overlay.visible,
+			"Scorecards appear only after the six-second winner showcase completes"
+		)
+		match_scene.hud.hide_match_results()
 		var settings := root.get_node_or_null("SettingsManager")
 		if settings != null:
 			var previous_reduce_motion := bool(settings.get("reduce_motion"))

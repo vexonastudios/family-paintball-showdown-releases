@@ -51,6 +51,13 @@ const FFA_NEAR_WIN_PATHS := {
 	2: AUDIO_ROOT + "ffa_two_to_win.ogg",
 	3: AUDIO_ROOT + "ffa_three_to_win.ogg",
 }
+const MATCH_COUNTDOWN_PATHS := {
+	1: AUDIO_ROOT + "match_countdown_one.ogg",
+	2: AUDIO_ROOT + "match_countdown_two.ogg",
+	3: AUDIO_ROOT + "match_countdown_three.ogg",
+}
+const MATCH_LIVE_PATH := AUDIO_ROOT + "match_live.ogg"
+const WINNER_REVEAL_PATH := AUDIO_ROOT + "winner_reveal.ogg"
 
 static var _paint_pop_streams: Array[AudioStream] = []
 static var _paint_splat_streams: Array[AudioStream] = []
@@ -174,6 +181,27 @@ static func ffa_near_win(tags_remaining: int) -> AudioStream:
 	)
 
 
+static func match_countdown(seconds_remaining: int) -> AudioStream:
+	var remaining := clampi(seconds_remaining, 1, 3)
+	return _single_or_fallback(
+		StringName("match_countdown_%d" % remaining),
+		str(MATCH_COUNTDOWN_PATHS[remaining]),
+		0.22,
+		520.0,
+		720.0,
+		0.13,
+		0.04
+	)
+
+
+static func match_live() -> AudioStream:
+	return _single_or_fallback(&"match_live", MATCH_LIVE_PATH, 0.24, 580.0, 930.0, 0.14, 0.03)
+
+
+static func winner_reveal() -> AudioStream:
+	return _single_or_fallback(&"winner_reveal", WINNER_REVEAL_PATH, 0.46, 410.0, 760.0, 0.13, 0.06)
+
+
 static func prewarm_final_assets() -> void:
 	# The production effects set remains under 320 KiB. Loading it once avoids a first-shot or
 	# first-impact import/cache hitch during live network packet processing.
@@ -195,6 +223,9 @@ static func prewarm_final_assets() -> void:
 	out_stumble()
 	for remaining in [3, 2, 1]:
 		ffa_near_win(remaining)
+		match_countdown(remaining)
+	match_live()
+	winner_reveal()
 	_next_indices.clear()
 
 
@@ -212,6 +243,8 @@ static func final_asset_paths() -> Array[String]:
 	])
 	for remaining in [3, 2, 1]:
 		paths.append(str(FFA_NEAR_WIN_PATHS[remaining]))
+		paths.append(str(MATCH_COUNTDOWN_PATHS[remaining]))
+	paths.append_array([MATCH_LIVE_PATH, WINNER_REVEAL_PATH])
 	return paths
 
 

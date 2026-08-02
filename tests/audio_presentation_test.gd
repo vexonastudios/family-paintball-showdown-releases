@@ -13,7 +13,7 @@ func _initialize() -> void:
 func _run() -> void:
 	print("[Audio] Starting final presentation-audio checks")
 	var paths := FriendlyAudio.final_asset_paths()
-	_check(paths.size() == 30, "Curated shipping set contains 30 movement, gameplay, and announcer sounds")
+	_check(paths.size() == 35, "Curated shipping set contains 35 movement, gameplay, and announcer sounds")
 	_check(FriendlyAudio.final_assets_available(), "Every purpose-built production audio resource is imported")
 	FriendlyAudio.prewarm_final_assets()
 	var total_source_bytes := 0
@@ -22,7 +22,7 @@ func _run() -> void:
 		var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
 		_check(stream != null and stream.get_length() > 0.0, "Audio resource decodes: %s" % path.get_file())
 		total_source_bytes += FileAccess.get_file_as_bytes(path).size()
-	_check(total_source_bytes < 320 * 1024, "Production source audio remains below 320 KiB")
+	_check(total_source_bytes < 400 * 1024, "Production source audio remains below 400 KiB")
 	var gameplay_music := ResourceLoader.load(GAMEPLAY_MUSIC_PATH, "AudioStream") as AudioStream
 	_check(gameplay_music != null and gameplay_music.get_length() >= 330.0, "Approved gameplay music provides a long-form match bed")
 	_check(FileAccess.get_file_as_bytes(GAMEPLAY_MUSIC_PATH).size() < 6 * 1024 * 1024, "Long music remains a compact streamed Ogg asset")
@@ -60,6 +60,15 @@ func _run() -> void:
 			"FFA %d-tag milestone uses its dedicated selected-voice announcer clip" % remaining
 		)
 		_check(announcer.get_length() >= 1.0 and announcer.get_length() <= 4.0, "FFA %d-tag callout is concise and intelligible" % remaining)
+		var countdown := FriendlyAudio.match_countdown(remaining)
+		_check(
+			countdown.resource_path.ends_with("match_countdown_%s.ogg" % ["one" if remaining == 1 else ("two" if remaining == 2 else "three")]),
+			"Match countdown %d uses its dedicated selected-voice announcer clip" % remaining
+		)
+		_check(countdown.get_length() >= 0.35 and countdown.get_length() <= 2.0, "Countdown %d stays crisp enough for synchronized timing" % remaining)
+	_check(FriendlyAudio.match_live().resource_path.ends_with("match_live.ogg"), "Round start has a dedicated Go announcer clip")
+	_check(FriendlyAudio.winner_reveal().resource_path.ends_with("winner_reveal.ogg"), "Winner reveal has a dedicated announcer clip")
+	_check(FriendlyAudio.winner_reveal().get_length() >= 1.0 and FriendlyAudio.winner_reveal().get_length() <= 4.0, "Winner announcement is clear without delaying the camera reveal")
 
 	var pool := SplatPoolScript.new() as PaintSplatPool
 	pool.pool_size = 12
