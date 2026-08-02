@@ -20,6 +20,9 @@ func _run() -> void:
 
 	var profile := menu.get_node("%ProfilePanel") as PanelContainer
 	var pages := menu.get_node("%Pages") as Control
+	var main_card := menu.get_node("%MainCard") as PanelContainer
+	var main_footer := menu.get_node("SafeMargin/Layout/Pages/MainPage/MainCard/Margin/VBox/Footer") as HBoxContainer
+	var status_panel := menu.get_node("%StatusPanel") as PanelContainer
 	var settings_panel := menu.get_node("SettingsPanel") as Control
 	var name_edit := menu.get_node("%PlayerNameEdit") as LineEdit
 	var name_label := menu.get_node("SafeMargin/Layout/ProfilePanel/Margin/VBox/NameRow/NameLabel") as Label
@@ -27,7 +30,11 @@ func _run() -> void:
 	_check(profile.z_index > pages.z_index, "Player profile renders in front of LAN page shadows")
 	_check(settings_panel.z_index > profile.z_index, "Settings overlay renders above the player profile and every menu page")
 	_check(profile.get_global_rect().end.y <= pages.get_global_rect().position.y, "Player profile and LAN pages do not overlap at 720p")
-	_check(name_edit.custom_minimum_size.x >= 320.0 and name_edit.custom_minimum_size.y >= 44.0, "Player name has a prominent editable field")
+	_check(absf(profile.size.x - main_card.size.x) <= 1.0, "Player profile and main actions share one clean left edge and width")
+	_check(main_footer.get_global_rect().end.y <= main_card.get_global_rect().end.y, "Main navigation stays inside its card at 720p")
+	_check(main_card.get_global_rect().end.y <= status_panel.get_global_rect().position.y, "Status messages never cover the main navigation")
+	_check(absf(status_panel.size.x - main_card.size.x) <= 1.0, "Status messages align with the main action column")
+	_check(name_edit.size.x >= 280.0 and name_edit.size.y >= 40.0, "Player name remains a prominent editable field")
 	_check(name_label.text.contains("YOUR PLAYER"), "Player profile clearly identifies whose name is being edited")
 
 	menu.call(&"_show_page", 2)

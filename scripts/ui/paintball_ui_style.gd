@@ -27,13 +27,15 @@ static func apply_network_menu(root: Control) -> void:
 	var update_panel := root.get_node("%UpdatePanel") as PanelContainer
 	var profile_style := make_panel_style(Color("081728f7"), Color("ffd45ed9"), 14)
 	profile_style.border_width_left = 3
-	profile_style.shadow_size = 14
+	profile_style.shadow_size = 7
 	profile_panel.add_theme_stylebox_override(&"panel", profile_style)
-	status_panel.add_theme_stylebox_override(&"panel", make_panel_style(COLOR_PANEL_DARK, Color("7998b84d"), 10))
+	var status_style := make_panel_style(COLOR_PANEL_DARK, Color("7998b84d"), 10)
+	status_style.shadow_size = 4
+	status_panel.add_theme_stylebox_override(&"panel", status_style)
 	update_panel.add_theme_stylebox_override(&"panel", make_panel_style(Color("091522f5"), Color("66e0a399"), 14))
-	(root.get_node("%MainCard") as PanelContainer).add_theme_stylebox_override(
-		&"panel", make_panel_style(Color("081321ed"), Color("58799b80"), 18)
-	)
+	var main_card_style := make_panel_style(Color("081321ed"), Color("58799b80"), 18)
+	main_card_style.shadow_size = 6
+	(root.get_node("%MainCard") as PanelContainer).add_theme_stylebox_override(&"panel", main_card_style)
 	for node_name in [&"HostCard", &"FindCard", &"LobbyCard"]:
 		var panel := root.get_node("%%%s" % node_name) as PanelContainer
 		panel.add_theme_stylebox_override(&"panel", make_panel_style(Color("091522f2"), Color("5c7fa270"), 16))
