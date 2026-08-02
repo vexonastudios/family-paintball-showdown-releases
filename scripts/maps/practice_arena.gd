@@ -108,6 +108,6 @@ func _build_nature_backdrop() -> void:
 
 
 func _build_signs() -> void:
-	create_label("WelcomeSign", Vector3(0.0, 2.8, 27.65), "PAINTBALL PARTY  /  GRAND PRACTICE FIELD", Color("fff1a8"))
+	create_label("WelcomeSign", Vector3(0.0, 2.8, 27.65), "FAMILY PAINTBALL SHOWDOWN  /  PRACTICE FIELD", Color("fff1a8"))
 	create_label("RedSpawnSign", Vector3(-29.5, 2.0, 27.6), "RED START", Color("ff9eaa"))
 	create_label("BlueSpawnSign", Vector3(29.5, 2.0, -27.6), "BLUE START", Color("9ee7ff"))

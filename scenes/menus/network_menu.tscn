@@ -77,14 +77,14 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.8431, 0.3608, 1)
 theme_override_colors/font_outline_color = Color(0.0078, 0.0196, 0.0471, 0.95)
 theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 43
-text = "PAINTBALL PARTY"
+theme_override_font_sizes/font_size = 34
+text = "FAMILY PAINTBALL SHOWDOWN"
 
 [node name="Subtitle" type="Label" parent="SafeMargin/Layout/Header/Brand"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7412, 0.8353, 0.9176, 1)
 theme_override_font_sizes/font_size = 14
-text = "LAN EDITION   /   COLORFUL COMPETITION AT HOME"
+text = "COLORFUL COMPETITION FOR EVERYONE"
 
 [node name="NetworkBadge" type="Label" parent="SafeMargin/Layout/Header"]
 layout_mode = 2
