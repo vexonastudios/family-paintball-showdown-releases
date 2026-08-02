@@ -129,7 +129,17 @@ func _begin_initial_check() -> void:
 
 
 func is_supported_runtime() -> bool:
-	return OS.has_feature("windows") and OS.has_feature("standalone") and not Engine.is_editor_hint()
+	return _supports_runtime_features(
+		OS.has_feature("windows"),
+		OS.has_feature("template"),
+		Engine.is_editor_hint()
+	)
+
+
+static func _supports_runtime_features(windows: bool, export_template: bool, editor_hint: bool) -> bool:
+	# Godot calls exported non-editor binaries "template" builds. "Standalone"
+	# describes the concept in the docs, but it is not an OS feature tag.
+	return windows and export_template and not editor_hint
 
 
 func check_for_updates(force: bool = false) -> void:
