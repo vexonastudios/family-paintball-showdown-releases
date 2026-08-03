@@ -15,6 +15,7 @@ const MAX_NAME_LENGTH := 18
 const MODE_TEAM := PaintballMatchConfig.MODE_TEAM_DISPLAY
 const MODE_FFA := PaintballMatchConfig.MODE_FFA_DISPLAY
 const MODE_COLOR_CONTROL := PaintballMatchConfig.MODE_COLOR_CONTROL_DISPLAY
+const MODE_LAST_TEAM_STANDING := PaintballMatchConfig.MODE_LAST_TEAM_STANDING_DISPLAY
 const TEAM_AUTO := PaintballLobbyRoster.TEAM_AUTO
 const TEAM_RED := PaintballLobbyRoster.TEAM_RED
 const TEAM_BLUE := PaintballLobbyRoster.TEAM_BLUE
@@ -861,7 +862,7 @@ func _is_lan_server_joinable(server: Dictionary) -> bool:
 
 func _local_network_protocol() -> int:
 	return int(_network.call(&"get_network_protocol")) \
-		if _network != null and _network.has_method(&"get_network_protocol") else 6
+		if _network != null and _network.has_method(&"get_network_protocol") else 7
 
 
 func _send_match_settings(settings: Dictionary) -> bool:

@@ -12,6 +12,7 @@ signal return_to_lobby_requested
 const MODE_TEAM := "team"
 const MODE_FFA := "ffa"
 const MODE_COLOR_CONTROL := "color_control"
+const MODE_LAST_TEAM_STANDING := "last_team_standing"
 const NOTICE_INFO := 0
 const NOTICE_SUCCESS := 1
 const NOTICE_WARNING := 2
@@ -341,14 +342,20 @@ func set_round(current_round: int, total_rounds: int) -> void:
 	round_label.text = "ROUND %d/%d" % [safe_current, safe_total]
 
 
-func show_out_state(respawn_seconds: float, waits_for_round: bool = false) -> void:
+func show_out_state(
+	respawn_seconds: float,
+	waits_for_round: bool = false,
+	eliminated_for_match: bool = false
+	) -> void:
 	out_overlay.visible = true
 	_tagged_notice_duration_seconds = clampf(respawn_seconds, 2.2, 5.0)
 	crouch_status_label.visible = false
 	ammo_panel.visible = false
 	crosshair.visible = false
 	boost_panel.visible = false
-	if waits_for_round:
+	if eliminated_for_match:
+		respawn_label.text = "One life used — watching your team"
+	elif waits_for_round:
 		respawn_label.text = "Waiting for the next round"
 	elif respawn_seconds > 0.0:
 		respawn_label.text = "Respawning in %d" % maxi(1, int(ceil(respawn_seconds)))
@@ -504,13 +511,13 @@ func show_match_countdown(seconds_remaining: int) -> void:
 	announcer_audio.play()
 
 
-func show_match_live() -> void:
+func show_match_live(detail: String = "PLAY THE OBJECTIVE") -> void:
 	if _winner_showcase_open:
 		return
 	match_callout_title.text = "ROUND LIVE"
 	match_callout_primary.text = "GO!"
 	match_callout_primary.add_theme_color_override(&"font_color", Color("6ee7aa"))
-	match_callout_detail.text = "PLAY THE OBJECTIVE"
+	match_callout_detail.text = detail
 	match_callout.visible = true
 	match_callout_timer.start(1.15)
 	announcer_audio.stop()
@@ -698,6 +705,10 @@ func _update_score_label() -> void:
 		return
 	var red_score := PaintballMatchHUDFormatter.dictionary_score(_team_scores, "Red")
 	var blue_score := PaintballMatchHUDFormatter.dictionary_score(_team_scores, "Blue")
+	if _game_mode == MODE_LAST_TEAM_STANDING:
+		local_score_label.text = "ALIVE  RED %d  •  %d BLUE" % [red_score, blue_score]
+		local_score_label.add_theme_color_override(&"font_color", Color("f5d85b"))
+		return
 	local_score_label.text = "RED %02d - %02d BLUE" % [red_score, blue_score]
 	local_score_label.add_theme_color_override(&"font_color", Color("dceeff"))
 

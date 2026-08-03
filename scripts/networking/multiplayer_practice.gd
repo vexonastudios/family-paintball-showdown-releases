@@ -1030,9 +1030,22 @@ func _apply_player_out_local(peer_id: int, respawn_seconds: float) -> void:
 		player.set_competitive_state(true, false, true)
 	if local_player != null and local_player.peer_id == peer_id:
 		hud.clear_powerups()
-		hud.show_out_state(respawn_seconds)
+		hud.show_out_state(respawn_seconds, false, _is_last_team_standing_mode())
 		hud.set_spawn_protection(false)
 		_start_local_out_transition()
+
+
+func _is_last_team_standing_mode() -> bool:
+	var network := _network_manager()
+	if network == null:
+		return false
+	var server_variant: Variant = network.get("server_info")
+	var server: Dictionary = server_variant if server_variant is Dictionary else {}
+	var settings_variant: Variant = server.get("match_settings", {})
+	var settings: Dictionary = settings_variant if settings_variant is Dictionary else {}
+	return PaintballMatchConfig.normalize_mode(
+		settings.get("mode", server.get("game_mode", PaintballMatchConfig.MODE_TEAM))
+	) == PaintballMatchConfig.MODE_LAST_TEAM_STANDING
 
 
 func _create_spectator_camera() -> void:
@@ -1244,7 +1257,11 @@ func _on_local_phase_changed(phase: int, round_number: int) -> void:
 			_winner_showcase_round_number = -1
 			_last_countdown_second = 0
 			hud.add_event("Round %d started - tag safely and have fun!" % round_number)
-			hud.show_match_live()
+			hud.show_match_live(
+				"ONE LIFE  •  LAST TEAM ACTIVE WINS"
+				if _is_last_team_standing_mode()
+				else "PLAY THE OBJECTIVE"
+			)
 		PaintballMatchRules.Phase.ROUND_OVER:
 			hud.add_event("Round Over")
 		PaintballMatchRules.Phase.MATCH_OVER:

@@ -5,9 +5,11 @@ extends RefCounted
 const MODE_TEAM := "team"
 const MODE_FFA := "ffa"
 const MODE_COLOR_CONTROL := "color_control"
+const MODE_LAST_TEAM_STANDING := "last_team_standing"
 const MODE_TEAM_DISPLAY := "Team Paintball"
 const MODE_FFA_DISPLAY := "Free-for-All"
 const MODE_COLOR_CONTROL_DISPLAY := "Color Control"
+const MODE_LAST_TEAM_STANDING_DISPLAY := "Last Team Standing"
 const MAP_PRACTICE_ARENA := "practice_arena"
 const MAP_PRACTICE_ARENA_DISPLAY := "Practice Arena"
 const MAP_WOODLAND_CROSSING := "woodland_crossing"
@@ -18,6 +20,8 @@ const MAP_SPLASHWORKS_WAREHOUSE := "splashworks_warehouse"
 const MAP_SPLASHWORKS_WAREHOUSE_DISPLAY := "Splashworks Warehouse"
 const MAP_PINEWATCH_HEIGHTS := "pinewatch_heights"
 const MAP_PINEWATCH_HEIGHTS_DISPLAY := "Pinewatch Heights"
+const MAP_PRISMFALL_CITADEL := "prismfall_citadel"
+const MAP_PRISMFALL_CITADEL_DISPLAY := "Prismfall Citadel"
 const DEFAULT_MAP := MAP_SPLASHWORKS_WAREHOUSE
 const BOT_DIFFICULTY_EASY := "easy"
 const BOT_DIFFICULTY_NORMAL := "normal"
@@ -49,15 +53,16 @@ static func default_lobby_settings() -> Dictionary:
 
 static func sanitize_lobby_settings(value: Dictionary) -> Dictionary:
 	var mode := normalize_mode(value.get("mode", value.get("game_mode", MODE_TEAM)))
-	var default_score := 15 if mode == MODE_FFA else (100 if mode == MODE_COLOR_CONTROL else 30)
+	var default_score := 15 if mode == MODE_FFA else (100 if mode == MODE_COLOR_CONTROL else (1 if mode == MODE_LAST_TEAM_STANDING else 30))
+	var last_team_standing := mode == MODE_LAST_TEAM_STANDING
 	return {
 		"mode": mode,
 		"time_limit_seconds": clampi(int(value.get("time_limit_seconds", 480)), 60, 1800),
-		"score_limit": clampi(int(value.get("score_limit", default_score)), 1, 100),
+		"score_limit": 1 if last_team_standing else clampi(int(value.get("score_limit", default_score)), 1, 100),
 		"respawn_delay": clampf(float(value.get("respawn_delay", 5.0)), 1.0, 10.0),
 		"infinite_paintballs": bool(value.get("infinite_paintballs", false)),
-		"friendly_fire": bool(value.get("friendly_fire", false)) if is_team_mode(mode) else false,
-		"round_count": clampi(int(value.get("round_count", 1)), 1, 7),
+		"friendly_fire": false if last_team_standing else (bool(value.get("friendly_fire", false)) if is_team_mode(mode) else false),
+		"round_count": 1 if last_team_standing else clampi(int(value.get("round_count", 1)), 1, 7),
 		"spawn_invulnerability": bool(value.get("spawn_invulnerability", true)),
 		"spawn_invulnerability_seconds": clampf(float(value.get("spawn_invulnerability_seconds", 2.0)), 0.5, 5.0),
 		"countdown_seconds": clampf(float(value.get("countdown_seconds", 3.0)), 0.0, 10.0),
@@ -80,6 +85,8 @@ static func normalize_mode(value: Variant) -> String:
 		return MODE_FFA
 	if normalized == MODE_COLOR_CONTROL or normalized.contains("color control") or normalized == "control":
 		return MODE_COLOR_CONTROL
+	if normalized == MODE_LAST_TEAM_STANDING or normalized in ["elimination", "last team standing", "last_team", "one life"]:
+		return MODE_LAST_TEAM_STANDING
 	return MODE_TEAM
 
 
@@ -89,11 +96,13 @@ static func mode_display_name(value: Variant) -> String:
 			return MODE_FFA_DISPLAY
 		MODE_COLOR_CONTROL:
 			return MODE_COLOR_CONTROL_DISPLAY
+		MODE_LAST_TEAM_STANDING:
+			return MODE_LAST_TEAM_STANDING_DISPLAY
 	return MODE_TEAM_DISPLAY
 
 
 static func mode_ids() -> Array[String]:
-	return [MODE_TEAM, MODE_COLOR_CONTROL, MODE_FFA]
+	return [MODE_TEAM, MODE_COLOR_CONTROL, MODE_LAST_TEAM_STANDING, MODE_FFA]
 
 
 static func is_team_mode(value: Variant) -> bool:
@@ -115,12 +124,14 @@ static func map_display_name(value: Variant) -> String:
 			return MAP_SPLASHWORKS_WAREHOUSE_DISPLAY
 		MAP_PINEWATCH_HEIGHTS:
 			return MAP_PINEWATCH_HEIGHTS_DISPLAY
+		MAP_PRISMFALL_CITADEL:
+			return MAP_PRISMFALL_CITADEL_DISPLAY
 		_:
 			return MAP_PRACTICE_ARENA_DISPLAY
 
 
 static func map_ids() -> Array[String]:
-	return [MAP_PRACTICE_ARENA, MAP_WOODLAND_CROSSING, MAP_COLORWORKS_DEPOT, MAP_SPLASHWORKS_WAREHOUSE, MAP_PINEWATCH_HEIGHTS]
+	return [MAP_PRACTICE_ARENA, MAP_WOODLAND_CROSSING, MAP_COLORWORKS_DEPOT, MAP_SPLASHWORKS_WAREHOUSE, MAP_PINEWATCH_HEIGHTS, MAP_PRISMFALL_CITADEL]
 
 
 static func map_scene_path(value: Variant) -> String:
@@ -133,6 +144,8 @@ static func map_scene_path(value: Variant) -> String:
 			return "res://scenes/maps/warehouse_arena.tscn"
 		MAP_PINEWATCH_HEIGHTS:
 			return "res://scenes/maps/pinewatch_arena.tscn"
+		MAP_PRISMFALL_CITADEL:
+			return "res://scenes/maps/prismfall_citadel_arena.tscn"
 		_:
 			return "res://scenes/maps/practice_arena.tscn"
 

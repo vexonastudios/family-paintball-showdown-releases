@@ -628,7 +628,7 @@ func _create_portrait_badges() -> void:
 	_configure_identity_range(portrait)
 	portrait.visible = not _is_local_player
 	avatar.add_child(portrait)
-	avatar.register_identity_node(portrait)
+	avatar.register_identity_node(portrait, true)
 
 
 func _identity_plate_material(color: Color, priority: int) -> StandardMaterial3D:

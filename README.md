@@ -1,23 +1,24 @@
 # Paintball Party LAN
 
 Paintball Party LAN is a cheerful, family-friendly first-person paintball game
-for Godot 4.x and Windows 10/11. The current runnable build includes the Phase 1
-offline practice yard, Phase 2 home-LAN connection flow, Phase 3 competitive
-Team Paintball and Free-for-All, and Phase 6 Color Control for up to 12 total
+for Godot 4.x, Windows 10/11, and Chromebooks with Android app support. The current runnable build includes the Phase 1
+offline practice yard, Phase 2 home-LAN connection flow, and competitive Team
+Paintball, Last Team Standing, Free-for-All, and Color Control for up to 12 total
 players, including the adult's listen-server PC.
 
 It needs no internet connection to play, account, subscription, relay,
 analytics, Steam, Epic, or third-party multiplayer service. Packaged Windows
-builds use internet access only to check GitHub for optional verified updates;
+builds use internet access only to check GitHub for optional verified updates,
+while public Chromebook builds use Google Play updates;
 an unavailable update service never blocks LAN or offline play. It contains
 colorful paint feedback instead of blood or injuries and uses wording such as
 **Tagged** and **Out**.
 
 > Current scope: LAN hosting, automatic discovery, manual-IP joining, the lobby,
 > synchronized players, server-controlled paintballs, Team Paintball,
-> Free-for-All, countdowns, timers, score limits, Out/respawn state, spawn
+> Last Team Standing, Free-for-All, countdowns, timers, score limits, Out/respawn state, spawn
 > protection, rounds, results, rematches, local profiles, and disconnect recovery
-> are implemented. Five selectable low-poly arenas, including a multilevel indoor
+> are implemented. Six selectable low-poly arenas, including a multilevel indoor
 > warehouse, crouching, local family portraits, safe real-height scaling, and saved
 > graphics profiles are now implemented. Phase 4A adds three cohesive animated
 > low-poly paintball rangers, team uniforms, compact identity plates, spatial
@@ -28,7 +29,7 @@ colorful paint feedback instead of blood or injuries and uses wording such as
 > set, CC0 fallbacks, and bounded spatial impact audio. Intro playback, hardware acceptance, and
 > packaging remain. Phase 5 adds real lobby Ready states, four quick family
 > presets, balanced team shuffle, clear build compatibility, server-owned Easy /
-> Normal / Challenging bots, and shared tactical waypoint navigation on all five
+> Normal / Challenging bots, and shared tactical waypoint navigation on all six
 > arenas. Bots fill normal host-inclusive player slots and reuse the existing
 > authoritative movement, ammo, projectile, tag, and match-rule pipeline. Phase 6
 > adds three-zone Color Control, contested overtime, world/HUD objective feedback,
@@ -47,8 +48,8 @@ colorful paint feedback instead of blood or injuries and uses wording such as
 ## Requirements
 
 - Godot 4.4 or newer (validated with Godot 4.6.3).
-- Windows 10 or Windows 11.
-- Mouse and keyboard, or a standard Windows-compatible controller.
+- Windows 10/11, or a Chromebook that supports Android apps.
+- Mouse and keyboard, or a standard compatible controller.
 - The game opens directly in borderless fullscreen on the current display.
 - The same game build on every LAN PC.
 - A home Wi-Fi router or Ethernet switch for multiplayer.
@@ -83,7 +84,7 @@ first screen.
    a discovery hint, and restored the next time the game opens.
 7. Before joining, each player may choose a locally stored portrait and enter
    their real height. In the lobby, the adult chooses Team Paintball,
-   Color Control, or Free-for-All, adjusts the
+   Last Team Standing, Color Control, or Free-for-All, adjusts the
    map, time, score, respawn, paint, round, friendly-fire, and spawn-protection
    settings, chooses normalized or Family Heights, and optionally moves players
    between Red and Blue.
@@ -101,6 +102,12 @@ seconds to claim it. Each uncontested owned zone awards one team point per
 second. Opposing players contest and pause capture and scoring; a contested zone at zero time triggers
 overtime until the contest is resolved. Tags still mark players Out and record
 personal statistics, but only objective control changes the team score.
+
+In **Last Team Standing**, every Red and Blue player has one life. A tagged
+player stays Out and watches active teammates through the spectator camera.
+There are no respawns, no friendly fire, and no score target: the match ends as
+soon as one team has no active players. If the safety timer expires first, the
+team with more active players wins; equal survivor counts produce a draw.
 
 Each map also contains three contested pickup stations. **Quick-Fill** instantly
 fills the hopper and adds 12 reserve paintballs. **Speed Splash** adds 25 percent
@@ -175,7 +182,7 @@ arena budgets, art sources, and map-authoring rules.
   broadcast, and same-PC loopback fallbacks.
 - Host/listen server: peer `1`, also a playable participant.
 - Capacity: 12 total players, meaning the host plus up to 11 clients.
-- Network/build protocol: `6`; discovery labels incompatible builds **Update
+- Network/build protocol: `7`; discovery labels incompatible builds **Update
   Needed** and registration explains both build versions.
 - Topology: clients communicate with the host; server relay is disabled.
 - Object decoding is disabled for multiplayer RPC data.
@@ -311,7 +318,7 @@ contract, elevated warehouse objectives, bounded world/HUD presentation, bot
 attack/defend destinations, a real host-plus-three-bot Color Control match, and
 clean transport shutdown.
 
-The wrapper runs a dedicated pickup test across all five maps. It validates
+The wrapper runs a dedicated pickup test across all six maps. It validates
 playable placement and floor/deck support, collision-free low-cost presentation,
 host-owned collection and recharge, Quick-Fill ammo, Rapid Marker full-auto and
 restoration, Speed Splash timing, compact HUD state, effect expiry, and bot
@@ -429,6 +436,21 @@ For a manual editor export instead:
 6. Copy the `.exe` and its `.pck` together unless **Embed PCK** was enabled.
 7. Copy the same build to every PC and allow that executable through the Private
    firewall prompt on first launch.
+
+## Chromebook export
+
+Chromebooks with Google Play support can run the separate Android build. It uses
+its own package ID, Android-only update presentation, ETC2/ASTC textures, and
+`builds/chromebook/` output, while the Windows preset and updater remain
+unchanged. Build the private test APK with:
+
+```powershell
+.\tools\package_chromebook_build.ps1
+```
+
+See `docs/CHROMEBOOK.md` for ADB installation, LAN testing, and the Google Play
+release path. The test APK is debug-signed; a public Play Store edition requires
+a separately protected release key and Android App Bundle.
 
 ## Replacing or extending art
 

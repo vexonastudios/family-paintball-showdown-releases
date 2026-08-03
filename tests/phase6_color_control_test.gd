@@ -162,6 +162,12 @@ func _test_map_contracts() -> void:
 				if (zone.get("position", Vector3.ZERO) as Vector3).y > 3.0:
 					elevated += 1
 			_check(elevated == 2, "Pinewatch Color Control uses both tree forts and Fern Hollow")
+		if map_id == PaintballMatchConfig.MAP_PRISMFALL_CITADEL:
+			var elevation_bands: Dictionary = {}
+			for zone in zones:
+				var height := (zone.get("position", Vector3.ZERO) as Vector3).y
+				elevation_bands["ground" if height < 1.0 else ("rampart" if height < 6.0 else "crown")] = true
+			_check(elevation_bands.size() == 3, "Prismfall Color Control contests all three playable levels")
 	loader.queue_free()
 	await process_frame
 

@@ -97,6 +97,8 @@ func apply(
 		mode_name = PaintballMatchConfig.MODE_FFA
 	elif numeric_mode == PaintballMatchRules.GameMode.COLOR_CONTROL:
 		mode_name = PaintballMatchConfig.MODE_COLOR_CONTROL
+	elif numeric_mode == PaintballMatchRules.GameMode.LAST_TEAM_STANDING:
+		mode_name = PaintballMatchConfig.MODE_LAST_TEAM_STANDING
 	var team_scores_variant: Variant = snapshot.get("team_scores", {})
 	var team_scores: Dictionary = team_scores_variant if team_scores_variant is Dictionary else {}
 	var states_variant: Variant = snapshot.get("players", {})
@@ -135,7 +137,11 @@ func apply(
 		var respawn_left := maxf(0.0, float(local_state.get("respawn_at", 0.0)) - float(snapshot.get("server_time", 0.0)))
 		var invulnerability_left := maxf(0.0, float(local_state.get("invulnerable_until", 0.0)) - float(snapshot.get("server_time", 0.0)))
 		if local_out:
-			hud.show_out_state(respawn_left, phase != PaintballMatchRules.Phase.PLAYING)
+			hud.show_out_state(
+				respawn_left,
+				phase != PaintballMatchRules.Phase.PLAYING,
+				numeric_mode == PaintballMatchRules.GameMode.LAST_TEAM_STANDING
+			)
 		else:
 			hud.clear_out_state()
 		hud.set_spawn_protection(invulnerability_left > 0.0, invulnerability_left)

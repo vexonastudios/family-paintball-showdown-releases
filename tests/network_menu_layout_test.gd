@@ -53,7 +53,7 @@ func _check_lan_selection_survives_discovery_refresh(menu: Control) -> void:
 		"session_id": "stable-test-session",
 		"ip": "192.168.1.20",
 		"port": 27840,
-		"protocol": 6,
+		"protocol": 7,
 		"server_name": "Family Game",
 		"host_name": "Alex",
 		"player_count": 1,

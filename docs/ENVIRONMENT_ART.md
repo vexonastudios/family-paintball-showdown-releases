@@ -54,7 +54,21 @@ fallen logs, rocks, and three clearly marked forest routes.
 - Collision content: 45 static bodies, with trunks and rails grouped efficiently
 - Objective layout: both tree forts plus the ground-level Fern Hollow
 
-Hosts can select any of the five maps in the lobby. The chosen map identifier is
+### Prismfall Citadel
+
+A 112-by-92-metre outdoor paint fortress and the largest arena in the game. Its
+lower arcade supports broad flanks beneath an H-shaped second-level rampart ring;
+four wide ramps reach that ring, and two opposing ramps converge on the third-level
+Prism Crown. Grouped supports and safety rails make every visible structure solid
+without inflating the physics-body count.
+
+- Layout role: large ten-to-twelve-player matches with sustained three-level movement
+- Render content: about 5,300 triangles and 157 mesh instances
+- Collision content: 46 static bodies, with supports and rails grouped efficiently
+- Objective layout: Lower Arcade, the third-level Prism Crown, and Sun Rampart
+- Traversal: four ground-to-rampart routes and two independent crown approaches
+
+Hosts can select any of the six maps in the lobby. The chosen map identifier is
 sanitized by the match configuration, replicated to clients, and instantiated by
 the shared map loader before player spawning.
 

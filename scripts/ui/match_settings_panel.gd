@@ -8,6 +8,7 @@ signal mode_changed(display_name: String)
 const DEFAULT_TEAM_SCORE_LIMIT := 30
 const DEFAULT_FFA_SCORE_LIMIT := 15
 const DEFAULT_CONTROL_SCORE_LIMIT := 100
+const DEFAULT_LAST_TEAM_STANDING_SCORE_LIMIT := 1
 
 @onready var host_controls: VBoxContainer = %HostSettingsControls
 @onready var client_summary: Label = %ClientSettingsSummary
@@ -18,6 +19,9 @@ const DEFAULT_CONTROL_SCORE_LIMIT := 100
 @onready var score_limit_spin: SpinBox = %ScoreLimitSpin
 @onready var respawn_delay_spin: SpinBox = %RespawnDelaySpin
 @onready var round_count_spin: SpinBox = %RoundCountSpin
+@onready var score_label: Label = %ScoreLabel
+@onready var respawn_label: Label = %RespawnLabel
+@onready var rounds_label: Label = %RoundsLabel
 @onready var infinite_paintballs_check: CheckButton = %InfinitePaintballsCheck
 @onready var friendly_fire_check: CheckButton = %FriendlyFireCheck
 @onready var spawn_invulnerability_check: CheckButton = %SpawnInvulnerabilityCheck
@@ -109,7 +113,10 @@ func apply_server_settings(server_data: Dictionary, host: bool, map_name: String
 	respawn_delay_spin.value = clampf(respawn_delay, 1.0, 15.0)
 	round_count_spin.value = float(clampi(rounds, 1, 9))
 	infinite_paintballs_check.button_pressed = infinite_paintballs
-	friendly_fire_check.button_pressed = friendly_fire if PaintballMatchConfig.is_team_mode(raw_mode) else false
+	friendly_fire_check.button_pressed = friendly_fire \
+		if PaintballMatchConfig.is_team_mode(raw_mode) \
+		and PaintballMatchConfig.normalize_mode(raw_mode) != PaintballMatchConfig.MODE_LAST_TEAM_STANDING \
+		else false
 	spawn_invulnerability_check.button_pressed = spawn_invulnerability
 	family_heights_check.button_pressed = family_heights
 	bot_count_spin.value = float(bot_count)
@@ -139,7 +146,7 @@ func apply_server_settings(server_data: Dictionary, host: bool, map_name: String
 
 func build_settings() -> Dictionary:
 	var mode_id := _current_mode_id()
-	return {
+	return PaintballMatchConfig.sanitize_lobby_settings({
 		"mode": mode_id,
 		"time_limit_seconds": int(round(time_limit_spin.value * 60.0)),
 		"score_limit": int(round(score_limit_spin.value)),
@@ -155,7 +162,7 @@ func build_settings() -> Dictionary:
 		"bot_difficulty": PaintballMatchConfig.normalize_bot_difficulty(
 			bot_difficulty_option.get_item_metadata(bot_difficulty_option.selected)
 		),
-	}
+	})
 
 
 func set_host_enabled(enabled: bool) -> void:
@@ -173,7 +180,8 @@ func set_host_enabled(enabled: bool) -> void:
 	infinite_paintballs_check.disabled = not enabled
 	spawn_invulnerability_check.disabled = not enabled
 	family_heights_check.disabled = not enabled
-	friendly_fire_check.disabled = not enabled or current_mode == PaintballMatchConfig.MODE_FFA_DISPLAY
+	friendly_fire_check.disabled = not enabled or not PaintballMatchConfig.is_team_mode(_current_mode_id()) \
+		or _current_mode_id() == PaintballMatchConfig.MODE_LAST_TEAM_STANDING
 
 
 func stop_pending_update() -> void:
@@ -187,7 +195,10 @@ func _on_mode_selected(index: int) -> void:
 	current_mode = PaintballMatchConfig.mode_display_name(mode_id)
 	_updating = true
 	score_limit_spin.value = float(_default_score_for_mode(mode_id))
-	if not PaintballMatchConfig.is_team_mode(mode_id):
+	if mode_id == PaintballMatchConfig.MODE_LAST_TEAM_STANDING:
+		round_count_spin.value = 1.0
+		friendly_fire_check.button_pressed = false
+	elif not PaintballMatchConfig.is_team_mode(mode_id):
 		friendly_fire_check.button_pressed = false
 	_updating = false
 	_update_mode_dependent_controls()
@@ -252,12 +263,24 @@ func _emit_settings() -> void:
 
 
 func _update_mode_dependent_controls() -> void:
-	var team_mode := PaintballMatchConfig.is_team_mode(_current_mode_id())
-	friendly_fire_check.disabled = not _host_enabled or not team_mode
+	var mode_id := _current_mode_id()
+	var team_mode := PaintballMatchConfig.is_team_mode(mode_id)
+	var last_team_standing := mode_id == PaintballMatchConfig.MODE_LAST_TEAM_STANDING
+	score_label.visible = not last_team_standing
+	score_limit_spin.visible = not last_team_standing
+	respawn_label.visible = not last_team_standing
+	respawn_delay_spin.visible = not last_team_standing
+	rounds_label.visible = not last_team_standing
+	round_count_spin.visible = not last_team_standing
+	friendly_fire_check.disabled = not _host_enabled or not team_mode or last_team_standing
 	friendly_fire_check.tooltip_text = (
-		"Friendly fire only applies to team modes."
-		if not team_mode
-		else "Allow teammates to tag one another. Off is recommended for families."
+		"Friendly fire is off in Last Team Standing."
+		if last_team_standing
+		else (
+			"Friendly fire only applies to team modes."
+			if not team_mode
+			else "Allow teammates to tag one another. Off is recommended for families."
+		)
 	)
 
 
@@ -280,6 +303,18 @@ func _format_summary(
 		bot_count,
 		PaintballMatchConfig.bot_difficulty_display_name(bot_difficulty),
 	]
+	if _current_mode_id() == PaintballMatchConfig.MODE_LAST_TEAM_STANDING:
+		return (
+			"Last Team Standing\n\nTime limit: %d min\nONE LIFE  /  NO RESPAWNS\nLast team with an active player wins\n%s\nFriendly fire: Off\nSpawn protection: %s\nFamily heights: %s\nBots: %s\nMap: %s"
+			% [
+				int(round(time_seconds / 60.0)),
+				paintballs_text,
+				("On (%.1f sec)" % spawn_invulnerability_seconds) if spawn_invulnerability else "Off",
+				"On" if family_heights else "Normalized",
+				bots_text,
+				map_name,
+			]
+		)
 	return (
 		"%s\n\nTime: %d min    Score limit: %d\nRespawn: %.1f sec    Rounds: %d\n%s\nFriendly fire: %s\nSpawn protection: %s\nFamily heights: %s\nBots: %s\nMap: %s"
 		% [
@@ -318,4 +353,6 @@ func _default_score_for_mode(mode: Variant) -> int:
 			return DEFAULT_FFA_SCORE_LIMIT
 		PaintballMatchConfig.MODE_COLOR_CONTROL:
 			return DEFAULT_CONTROL_SCORE_LIMIT
+		PaintballMatchConfig.MODE_LAST_TEAM_STANDING:
+			return DEFAULT_LAST_TEAM_STANDING_SCORE_LIMIT
 	return DEFAULT_TEAM_SCORE_LIMIT

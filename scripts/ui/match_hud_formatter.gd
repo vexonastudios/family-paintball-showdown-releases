@@ -25,6 +25,8 @@ static func scoreboard(
 		title = "TEAM PAINTBALL SCOREBOARD"
 	elif mode == PaintballMatchConfig.MODE_COLOR_CONTROL:
 		title = "COLOR CONTROL SCOREBOARD"
+	elif mode == PaintballMatchConfig.MODE_LAST_TEAM_STANDING:
+		title = "LAST TEAM STANDING SCOREBOARD"
 	var lines: Array[String] = [
 		title,
 		"",

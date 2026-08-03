@@ -48,6 +48,8 @@ func _run() -> void:
 			_check(_warehouse_modules_are_solid(arena), "%s visible perimeter supports have authoritative collision" % map_id)
 		if map_id == PaintballMatchConfig.MAP_PINEWATCH_HEIGHTS:
 			_check(_pinewatch_canopy_contract(arena), "%s provides solid trees and two accessible canopy forts" % map_id)
+		if map_id == PaintballMatchConfig.MAP_PRISMFALL_CITADEL:
+			_check(_prismfall_three_level_contract(arena), "%s provides a large connected three-tier fortress" % map_id)
 		_check(_has_surface_variation(arena), "%s uses subtle repeated surface grain instead of flat primitive color" % map_id)
 		_check(_has_bounded_route_markings(arena), "%s gives both teams a compact three-route navigation vocabulary" % map_id)
 		_check_spawn_contract(arena, map_id)
@@ -222,6 +224,29 @@ func _pinewatch_canopy_contract(arena: PaintballArena) -> bool:
 		if (zone.get("position", Vector3.ZERO) as Vector3).y > 3.0:
 			elevated_zones += 1
 	return elevated_zones == 2
+
+
+func _prismfall_three_level_contract(arena: PaintballArena) -> bool:
+	if arena.arena_half_width < 56.0 or arena.arena_half_depth < 46.0:
+		return false
+	var west_deck := arena.get_node_or_null("Geometry/WestRampartDeck") as StaticBody3D
+	var east_deck := arena.get_node_or_null("Geometry/EastRampartDeck") as StaticBody3D
+	var crown_deck := arena.get_node_or_null("Geometry/PrismCrownDeck") as StaticBody3D
+	if west_deck == null or east_deck == null or crown_deck == null:
+		return false
+	if west_deck.position.y < 3.4 or east_deck.position.y < 3.4 or crown_deck.position.y < 6.8:
+		return false
+	if arena.find_children("*GroundRamp", "StaticBody3D", true, false).size() != 4:
+		return false
+	if arena.find_children("*CrownRamp", "StaticBody3D", true, false).size() != 2:
+		return false
+	var elevation_bands: Dictionary = {}
+	for zone in arena.get_color_control_zones():
+		var height := (zone.get("position", Vector3.ZERO) as Vector3).y
+		elevation_bands["ground" if height < 1.0 else ("rampart" if height < 6.0 else "crown")] = true
+	return elevation_bands.size() == 3 \
+		and arena.get_node_or_null("Geometry/CitadelRailCollision") != null \
+		and arena.get_node_or_null("Geometry/CitadelSupportCollision") != null
 
 
 func _has_surface_variation(arena: PaintballArena) -> bool:

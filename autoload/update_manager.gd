@@ -107,6 +107,12 @@ func _ready() -> void:
 	_download_request.timeout = 0.0
 	_download_request.request_completed.connect(_on_download_completed)
 	add_child(_download_request)
+	if is_store_managed_runtime():
+		_set_state(
+			STATE_DISABLED,
+			"Chromebook updates are managed by Google Play. Test APKs are replaced manually until the store edition is published."
+		)
+		return
 	if not is_supported_runtime():
 		_set_state(
 			STATE_DISABLED,
@@ -134,6 +140,18 @@ func is_supported_runtime() -> bool:
 		OS.has_feature("template"),
 		Engine.is_editor_hint()
 	)
+
+
+func is_store_managed_runtime() -> bool:
+	return _uses_store_updates_features(
+		OS.has_feature("android"),
+		OS.has_feature("template"),
+		Engine.is_editor_hint()
+	)
+
+
+static func _uses_store_updates_features(android: bool, export_template: bool, editor_hint: bool) -> bool:
+	return android and export_template and not editor_hint
 
 
 static func _supports_runtime_features(windows: bool, export_template: bool, editor_hint: bool) -> bool:

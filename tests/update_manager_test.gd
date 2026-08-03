@@ -18,6 +18,7 @@ func _run() -> void:
 	_check_version_ordering()
 	_check_release_contract()
 	_check_install_safety_contract()
+	_check_chromebook_export_contract()
 	await _check_menu_presentation()
 	_check_release_pipeline()
 	if _failures.is_empty():
@@ -38,7 +39,7 @@ func _check_version_ordering() -> void:
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1"), "The current release never updates itself")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.0", "0.7.1"), "Older releases are rejected")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("not-a-version", "0.7.1"), "Malformed release versions are rejected")
-	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.6", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.7", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
 
 
 func _check_release_contract() -> void:
@@ -93,6 +94,14 @@ func _check_install_safety_contract() -> void:
 		not bool(UPDATE_MANAGER_SCRIPT.call(&"_supports_runtime_features", true, false, false)),
 		"A Windows editor/source run keeps executable replacement disabled"
 	)
+	_check(
+		bool(UPDATE_MANAGER_SCRIPT.call(&"_uses_store_updates_features", true, true, false)),
+		"An exported Chromebook build delegates updates to Google Play"
+	)
+	_check(
+		not bool(UPDATE_MANAGER_SCRIPT.call(&"_uses_store_updates_features", true, false, true)),
+		"Android editor/source runs do not pretend to be store-managed builds"
+	)
 	var settings := root.get_node_or_null("SettingsManager")
 	_check(
 		settings != null and bool(updater.call(&"get_auto_install_enabled")) == bool(settings.get("auto_install_updates")),
@@ -103,6 +112,18 @@ func _check_install_safety_contract() -> void:
 	_check(helper_script.contains("Get-FileHash") and helper_script.contains("SHA256"), "Windows helper verifies the staged EXE again before replacement")
 	_check(helper_script.contains("previous.exe") and helper_script.contains("Move-Item"), "Windows helper preserves and restores the previous executable")
 	_check(helper_script.contains("Start-Process") and helper_script.contains("HasExited"), "Windows helper validates the restarted game before accepting the update")
+
+
+func _check_chromebook_export_contract() -> void:
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	_check(presets.contains('name="Windows Desktop"') and presets.contains('export_path="builds/PaintballPartyLAN.exe"'), "Chromebook support preserves the established Windows export")
+	_check(presets.contains('name="Chromebook / Android"') and presets.contains('export_path="builds/chromebook/FamilyPaintballShowdown-Chromebook.apk"'), "Chromebook output is isolated from Windows packaging")
+	_check(presets.contains('package/unique_name="com.vexonastudios.familypaintballshowdown"'), "Chromebook builds use a stable Android application identity")
+	_check(presets.contains("architectures/arm64-v8a=true") and presets.contains("architectures/x86_64=true"), "Chromebook builds cover ARM and Intel 64-bit devices")
+	_check(presets.contains("permissions/internet=true") and presets.contains("permissions/change_wifi_multicast_state=true"), "Chromebook builds include Internet and LAN discovery permissions")
+	_check(bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc", false)), "Android-compatible textures are imported without changing the Windows export texture format")
+	var package_script := FileAccess.get_file_as_string("res://tools/package_chromebook_build.ps1")
+	_check(package_script.contains('Chromebook / Android') and package_script.contains("builds\\chromebook"), "Chromebook packaging remains a separate opt-in command")
 
 
 func _check_menu_presentation() -> void:

@@ -43,7 +43,7 @@ active; ordinary pickup confirmation reuses the restrained notification card.
 
 ## Automated coverage
 
-`tests/pickup_gameplay_test.gd` validates all five maps, floor/deck support,
+`tests/pickup_gameplay_test.gd` validates all six maps, floor/deck support,
 standing-player clearance, bounded presentation, authoritative collection,
 ammo and marker values, held-fire behavior, HUD state, expiry, recharge, and bot
 routing. The canonical `tests/run_phase1_tests.ps1` wrapper runs it automatically.

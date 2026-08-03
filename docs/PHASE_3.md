@@ -3,7 +3,8 @@
 ## Outcome
 
 Phase 3 turns LAN Practice into a complete, runnable competitive match loop. The
-listen-server host can run **Team Paintball** or **Free-for-All**, configure the
+listen-server host can run **Team Paintball**, **Last Team Standing**, or
+**Free-for-All**, configure the
 match in the connected lobby, and keep the same group connected through rounds,
 a rematch, or a return to the lobby. Countdown, round time, team and personal
 scores, Out state, respawning, spawn protection, results, and positive awards
@@ -56,6 +57,19 @@ intended home equipment.
 - Friendly fire is not applicable and is forced off by the authority.
 - The default is eight minutes, 15 points, one round, and a three-second respawn.
 
+### Last Team Standing
+
+- Red and Blue players each receive one life for one decisive round.
+- A tagged player stays Out, receives no respawn deadline, and watches active
+  teammates through the existing chase spectator camera.
+- The compact HUD reports active Red and Blue player counts instead of tag points.
+- Friendly fire, score limit, respawn delay, and additional rounds are removed
+  from this mode's lobby contract.
+- The round ends immediately when either team has no active players. The ordinary
+  winner showcase and match results then clearly present the surviving team.
+- The time limit remains as a safety stop; survivor count decides a timeout, with
+  equal active-player counts producing a draw.
+
 ## Host match settings
 
 Only peer `1`, the listen-server host, can change the match configuration. The
@@ -67,7 +81,7 @@ The shipped lobby exposes:
 
 | Setting | Authoritative range/default |
 | --- | --- |
-| Mode | Team Paintball (default) or Free-for-All |
+| Mode | Team Paintball (default), Last Team Standing, Color Control, or Free-for-All |
 | Time limit | 1-30 minutes; default 8 |
 | Score limit | 1-100; default 30 Team / 15 FFA |
 | Respawn delay | 1-10 seconds; default 3 |
@@ -458,9 +472,10 @@ The README contains local-IP, firewall, export, and failed-connection guidance.
 
 ## Known limitations after Phase 4B
 
-- Five arenas are selectable: Practice Arena, Woodland Crossing, Colorworks
+- Six arenas are selectable: Practice Arena, Woodland Crossing, Colorworks
   Depot, the multilevel Splashworks Warehouse, and the tree-fort-focused
-  Pinewatch Heights. Automatic map rotation remains later work.
+  Pinewatch Heights, plus the three-tier Prismfall Citadel. Automatic map
+  rotation remains later work.
 - Animated CC0 player rigs, local animation state, paintball safety gear,
   first-person marker motion, and spatial footsteps are implemented. Phase 4C
   replaces the synthesized tones with a documented, curated CC0 gameplay/UI set

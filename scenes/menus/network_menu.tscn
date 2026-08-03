@@ -944,6 +944,7 @@ allow_greater = false
 allow_lesser = false
 
 [node name="ScoreLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "SCORE"
@@ -961,6 +962,7 @@ allow_greater = false
 allow_lesser = false
 
 [node name="RespawnLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "RESPAWN"
@@ -979,6 +981,7 @@ allow_greater = false
 allow_lesser = false
 
 [node name="RoundsLabel" type="Label" parent="SafeMargin/Layout/Pages/LobbyPage/LobbyCard/Margin/VBox/LobbyContent/MatchSettingsPanel/Margin/VBox/HostSettingsControls/SettingsGrid"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "ROUNDS"

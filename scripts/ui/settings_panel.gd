@@ -425,10 +425,15 @@ func _build_controller_tab() -> void:
 
 
 func _build_updates_tab() -> void:
+	var android_runtime := OS.has_feature("android")
 	var tab := _make_tab("UPDATES")
 	tab.add_child(_make_note_card(
-		"AUTOMATIC UPDATES",
-		"Installed Windows builds check the verified public release channel. LAN and offline play never require internet access."
+		"CHROMEBOOK UPDATES" if android_runtime else "AUTOMATIC UPDATES",
+		(
+			"Public Chromebook builds update through Google Play. LAN and offline play never require internet access."
+			if android_runtime
+			else "Installed Windows builds check the verified public release channel. LAN and offline play never require internet access."
+		)
 	))
 	tab.add_child(_make_section_heading("INSTALLATION", "VERSION & RELEASE CHANNEL"))
 
@@ -437,16 +442,21 @@ func _build_updates_tab() -> void:
 	_update_version_label = _make_label("VERSION --", 18, COLOR_YELLOW)
 	_update_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_add_setting_row(grid, "Installed Version", "The version currently running on this PC.", _update_version_label)
-	var channel := _make_label("VERIFIED PUBLIC RELEASES", 16, COLOR_GREEN)
+	var channel := _make_label("GOOGLE PLAY" if android_runtime else "VERIFIED PUBLIC RELEASES", 16, COLOR_GREEN)
 	channel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_add_setting_row(grid, "Update Channel", "Downloads are checksum-verified before installation.", channel)
 	_update_auto_install_check = CheckButton.new()
-	_update_auto_install_check.text = "INSTALL WHEN GAME CLOSES"
+	_update_auto_install_check.text = "MANAGED BY GOOGLE PLAY" if android_runtime else "INSTALL WHEN GAME CLOSES"
+	_update_auto_install_check.disabled = android_runtime
 	_style_check_button(_update_auto_install_check)
 	_add_setting_row(
 		grid,
 		"Automatic Installation",
-		"Verified updates download quietly, then install safely the next time you close or restart the game.",
+		(
+			"Google Play installs signed Chromebook updates using the device's normal update settings."
+			if android_runtime
+			else "Verified updates download quietly, then install safely the next time you close or restart the game."
+		),
 		_update_auto_install_check
 	)
 	_update_auto_install_check.toggled.connect(_on_auto_install_updates_toggled)
@@ -475,6 +485,7 @@ func _build_updates_tab() -> void:
 	tab.add_child(buttons)
 	_update_check_button = Button.new()
 	_update_check_button.text = "CHECK NOW"
+	_update_check_button.visible = not android_runtime
 	_update_check_button.custom_minimum_size = Vector2(190, 46)
 	PaintballUIStyle.style_button(_update_check_button, COLOR_BLUE, true, false)
 	_update_check_button.pressed.connect(_on_check_update_pressed)
@@ -496,7 +507,11 @@ func _build_updates_tab() -> void:
 	buttons.add_child(_update_release_button)
 
 	var transition_note := _make_label(
-		"Portable builds can update too, but installing is recommended so shortcuts, uninstall, and a writable update location are configured automatically.",
+		(
+			"This test APK is replaced manually. Once published, install from Google Play for automatic Chromebook updates."
+			if android_runtime
+			else "Portable builds can update too, but installing is recommended so shortcuts, uninstall, and a writable update location are configured automatically."
+		),
 		13,
 		COLOR_MUTED
 	)
@@ -791,11 +806,15 @@ func _refresh_update_controls() -> void:
 	var current_version := str(ProjectSettings.get_setting("application/config/version", "unknown"))
 	_update_version_label.text = "VERSION %s" % current_version.to_upper()
 	if _update_auto_install_check != null:
-		_update_auto_install_check.text = (
-			"ON — INSTALL WHEN GAME CLOSES"
-			if _update_auto_install_check.button_pressed
-			else "OFF — ASK BEFORE INSTALLING"
-		)
+		if OS.has_feature("android"):
+			_update_auto_install_check.text = "MANAGED BY GOOGLE PLAY"
+			_update_auto_install_check.disabled = true
+		else:
+			_update_auto_install_check.text = (
+				"ON — INSTALL WHEN GAME CLOSES"
+				if _update_auto_install_check.button_pressed
+				else "OFF — ASK BEFORE INSTALLING"
+			)
 	if _update_manager == null:
 		_update_status_label.text = "The update service is unavailable in this build."
 		_update_status_label.add_theme_color_override(&"font_color", PaintballUIStyle.COLOR_ERROR)

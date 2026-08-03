@@ -102,6 +102,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "Phase 6 Color Control test failed with exit code $LASTEXITCODE."
 }
 
+Write-Host "Validating one-life Last Team Standing rules, spectating, and lobby presentation..."
+& $GodotPath --headless --path $projectPath --script res://tests/last_team_standing_test.gd -- --profile=last-team-standing
+if ($LASTEXITCODE -ne 0) {
+    throw "Last Team Standing test failed with exit code $LASTEXITCODE."
+}
+
 Write-Host "Booting the configured main scene..."
 & $GodotPath --headless --path $projectPath --quit-after 120
 if ($LASTEXITCODE -ne 0) {

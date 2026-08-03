@@ -161,6 +161,7 @@ func _run() -> void:
 	_check(portrait != null and portrait.visible, "A replicated family portrait is visible during normal play")
 	remote_player.avatar.set_spectator_focus(true)
 	_check(portrait != null and portrait.visible, "A family portrait remains visible while spectating that player")
+	_check(name_label != null and not name_label.visible, "Spectating keeps the portrait but retires the chase-camera nameplate")
 	remote_player.avatar.set_spectator_focus(false)
 	_check(remote_player.avatar.find_child("PortraitBadge", true, false) == null, "Family portrait appears exactly once without a duplicate badge")
 	var readability_ring := remote_player.avatar.get_node_or_null("ReadabilityRing") as MeshInstance3D

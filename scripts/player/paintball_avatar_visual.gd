@@ -58,6 +58,8 @@ var _team_color: Color = Color("29b6f6")
 var _portrait_texture: Texture2D
 var _marker_socket: Node3D
 var _floating_identity_nodes: Array[Node3D] = []
+var _spectator_identity_nodes: Array[Node3D] = []
+var _spectator_focus: bool = false
 var _cinematic_focus: bool = false
 var _movement_audio: AudioStreamPlayer3D
 var _action_audio: AudioStreamPlayer3D
@@ -209,15 +211,18 @@ func set_spawn_protected(protected: bool) -> void:
 	_refresh_readability_state()
 
 
-func register_identity_node(node: Node3D) -> void:
+func register_identity_node(node: Node3D, visible_when_spectating: bool = false) -> void:
 	if not _floating_identity_nodes.has(node):
 		_floating_identity_nodes.append(node)
+	if visible_when_spectating and not _spectator_identity_nodes.has(node):
+		_spectator_identity_nodes.append(node)
 	node.visible = not _is_out and (not _is_local_player or _cinematic_focus)
 
 
-func set_spectator_focus(_focused: bool) -> void:
-	# A spectator is explicitly looking at this avatar, so its identity—including
-	# the family portrait—must remain visible above the player.
+func set_spectator_focus(focused: bool) -> void:
+	# Keep the recognizable portrait above the watched avatar, but hide the
+	# closer nameplate pieces so they cannot sit in the chase camera.
+	_spectator_focus = focused
 	_set_identity_visible(not _is_out)
 
 
@@ -631,7 +636,8 @@ func _apply_render_layer(node: Node) -> void:
 func _set_identity_visible(visible_now: bool) -> void:
 	for identity_node in _floating_identity_nodes:
 		if is_instance_valid(identity_node):
-			identity_node.visible = visible_now and (not _is_local_player or _cinematic_focus)
+			var spectator_allows := not _spectator_focus or _spectator_identity_nodes.has(identity_node)
+			identity_node.visible = visible_now and spectator_allows and (not _is_local_player or _cinematic_focus)
 
 
 func _update_footsteps(delta: float) -> void:
