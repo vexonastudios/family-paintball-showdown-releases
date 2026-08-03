@@ -41,12 +41,15 @@ const IMPORTED_EQUIPMENT: Array[String] = [
 const TEAM_MATERIAL_NAMES: Array[String] = [
 	"Character_Main", "Pants", "Enemy_Red", "Hazmat_Main",
 ]
+const FOOT_BONES: Array[StringName] = [&"Foot.L", &"Foot.R"]
+const MAX_GROUNDING_CORRECTION := 0.16
 
 var _model_root: Node3D
 var _skeleton: Skeleton3D
 var _animation_player: AnimationPlayer
 var _animation_tree: AnimationTree
 var _locomotion: AnimationNodeStateMachinePlayback
+var _locomotion_playback_scale: float = 1.0
 var _current_locomotion: StringName = &""
 var _style_index: int = -1
 var _render_layer: int = 1
@@ -68,6 +71,7 @@ var _motion_grounded: bool = true
 var _motion_crouching: bool = false
 var _motion_sprinting: bool = false
 var _motion_vertical_speed: float = 0.0
+var _motion_direction: Vector2 = Vector2.ZERO
 var _motion_initialized: bool = false
 var _step_elapsed: float = 0.0
 var _step_random := RandomNumberGenerator.new()
@@ -78,6 +82,10 @@ var _protection_shell_material: StandardMaterial3D
 var _spawn_protected: bool = false
 var _readability_elapsed: float = 0.0
 var _reduce_motion: bool = false
+var _model_ground_y: float = 0.0
+var _ground_reference_foot_y: float = 0.0
+var _grounding_ready: bool = false
+var _foot_bone_indices := PackedInt32Array()
 
 
 func _ready() -> void:
@@ -100,6 +108,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_model_grounding_and_lean(delta)
 	_update_footsteps(delta)
 	_update_readability_visuals(delta)
 	if _death_hide_remaining > 0.0:
@@ -134,7 +143,8 @@ func update_presentation(
 		crouching: bool,
 		sprinting: bool,
 		aiming: bool,
-		reloading: bool
+		reloading: bool,
+		movement_direction: Vector2 = Vector2.ZERO
 	) -> void:
 	if _is_out or _animation_tree == null or _locomotion == null:
 		return
@@ -147,6 +157,7 @@ func update_presentation(
 	_motion_speed = horizontal_speed
 	_motion_grounded = grounded
 	_motion_vertical_speed = vertical_speed
+	_motion_direction = movement_direction.limit_length(1.0)
 	_motion_crouching = crouching
 	_motion_sprinting = sprinting
 	var requested_state: StringName
@@ -163,6 +174,8 @@ func update_presentation(
 	if requested_state != _current_locomotion:
 		_current_locomotion = requested_state
 		_locomotion.travel(requested_state)
+	_locomotion_playback_scale = _playback_scale_for(requested_state, horizontal_speed)
+	_animation_tree.set("parameters/locomotion_rate/scale", _locomotion_playback_scale)
 	_animation_tree.set("parameters/aim_blend/blend_amount", 1.0 if aiming and grounded else 0.0)
 	if reloading and not _last_reloading:
 		_animation_tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
@@ -268,6 +281,14 @@ func get_locomotion_state() -> StringName:
 	return _current_locomotion
 
 
+func get_locomotion_playback_scale() -> float:
+	return _locomotion_playback_scale
+
+
+func get_ground_contact_height() -> float:
+	return _lowest_foot_height()
+
+
 func get_visual_bounds() -> AABB:
 	if not is_instance_valid(_model_root):
 		return AABB()
@@ -315,6 +336,7 @@ func _rebuild_model(style_index: int) -> void:
 	_model_root = CHARACTER_VARIANTS[style_index].instantiate() as Node3D
 	_model_root.name = "AnimatedCharacter"
 	_model_root.scale = MODEL_CORRECTION_SCALES[style_index]
+	_model_root.position = Vector3.ZERO
 	# Source characters face +Z. Gameplay forward is -Z.
 	_model_root.rotation.y = PI
 	add_child(_model_root)
@@ -324,6 +346,12 @@ func _rebuild_model(style_index: int) -> void:
 	if _skeleton == null or _animation_player == null:
 		push_error("Paintball character is missing its imported skeleton or animations.")
 		return
+	_grounding_ready = false
+	_foot_bone_indices.clear()
+	for foot_name in FOOT_BONES:
+		var bone_index := _skeleton.find_bone(foot_name)
+		if bone_index >= 0:
+			_foot_bone_indices.append(bone_index)
 	for clip_name in LOOPING_CLIPS:
 		if _animation_player.has_animation(clip_name):
 			_animation_player.get_animation(clip_name).loop_mode = Animation.LOOP_LINEAR
@@ -358,14 +386,17 @@ func _build_animation_tree() -> void:
 			transition.reset = true
 			state_machine.add_transition(from_state, to_state, transition)
 	blend_tree.add_node(&"locomotion", state_machine, Vector2(0.0, 120.0))
+	var locomotion_rate := AnimationNodeTimeScale.new()
+	blend_tree.add_node(&"locomotion_rate", locomotion_rate, Vector2(220.0, 120.0))
+	blend_tree.connect_node(&"locomotion_rate", 0, &"locomotion")
 
 	var aim_animation := AnimationNodeAnimation.new()
 	aim_animation.animation = &"Idle_Shoot"
 	var aim_blend := AnimationNodeBlend2.new()
 	_configure_upper_body_filter(aim_blend)
 	blend_tree.add_node(&"aim_pose", aim_animation, Vector2(0.0, 300.0))
-	blend_tree.add_node(&"aim_blend", aim_blend, Vector2(240.0, 120.0))
-	blend_tree.connect_node(&"aim_blend", 0, &"locomotion")
+	blend_tree.add_node(&"aim_blend", aim_blend, Vector2(440.0, 120.0))
+	blend_tree.connect_node(&"aim_blend", 0, &"locomotion_rate")
 	blend_tree.connect_node(&"aim_blend", 1, &"aim_pose")
 
 	var fire_animation := AnimationNodeAnimation.new()
@@ -396,6 +427,78 @@ func _build_animation_tree() -> void:
 	_locomotion = _animation_tree.get("parameters/locomotion/playback") as AnimationNodeStateMachinePlayback
 	_current_locomotion = &"idle"
 	_locomotion.start(&"idle", true)
+	_locomotion_playback_scale = 1.0
+	call_deferred(&"_calibrate_model_grounding")
+
+
+func _playback_scale_for(state: StringName, horizontal_speed: float) -> float:
+	match state:
+		&"walk":
+			return clampf(horizontal_speed / 3.9, 0.68, 1.38)
+		&"sprint":
+			return clampf(horizontal_speed / 6.4, 0.86, 1.26)
+		&"crouch":
+			return clampf(horizontal_speed / 3.0, 0.72, 1.16)
+		_:
+			return 1.0
+
+
+func _calibrate_model_grounding() -> void:
+	if not is_instance_valid(_model_root) or not is_instance_valid(_skeleton):
+		return
+	_model_root.position.y = 0.0
+	var bounds := get_visual_bounds()
+	if bounds.size.is_zero_approx():
+		return
+	# Imported rigs are authored around slightly different origins. Anchor the
+	# rendered sole to the CharacterBody origin once, then preserve that contact
+	# while locomotion animations move the ankle bones.
+	_model_ground_y = -bounds.position.y
+	_model_root.position.y = _model_ground_y
+	_ground_reference_foot_y = _lowest_foot_height()
+	_grounding_ready = not is_inf(_ground_reference_foot_y)
+
+
+func _lowest_foot_height() -> float:
+	if not is_instance_valid(_skeleton) or _foot_bone_indices.is_empty():
+		return INF
+	var skeleton_to_avatar := global_transform.affine_inverse() * _skeleton.global_transform
+	var lowest := INF
+	for bone_index in _foot_bone_indices:
+		var foot_position := skeleton_to_avatar * _skeleton.get_bone_global_pose(bone_index).origin
+		lowest = minf(lowest, foot_position.y)
+	return lowest
+
+
+func _update_model_grounding_and_lean(delta: float) -> void:
+	if not is_instance_valid(_model_root):
+		return
+	if not _grounding_ready:
+		_calibrate_model_grounding()
+	var target_y := _model_ground_y
+	if _grounding_ready and _motion_grounded and not _is_out:
+		var current_foot_y := _lowest_foot_height()
+		if not is_inf(current_foot_y):
+			target_y = _model_root.position.y + _ground_reference_foot_y - current_foot_y
+			target_y = clampf(
+				target_y,
+				_model_ground_y - MAX_GROUNDING_CORRECTION,
+				_model_ground_y + MAX_GROUNDING_CORRECTION
+			)
+	_model_root.position.y = lerpf(
+		_model_root.position.y,
+		target_y,
+		clampf(delta * (22.0 if _motion_grounded else 10.0), 0.0, 1.0)
+	)
+	var motion_amount := clampf(_motion_speed / 7.4, 0.0, 1.0) if _motion_grounded else 0.0
+	var target_pitch := deg_to_rad(3.2) * _motion_direction.y * motion_amount
+	var target_roll := deg_to_rad(-4.0) * _motion_direction.x * motion_amount
+	if _reduce_motion:
+		target_pitch = 0.0
+		target_roll = 0.0
+	_model_root.rotation.x = lerp_angle(_model_root.rotation.x, target_pitch, clampf(delta * 10.0, 0.0, 1.0))
+	_model_root.rotation.y = PI
+	_model_root.rotation.z = lerp_angle(_model_root.rotation.z, target_roll, clampf(delta * 10.0, 0.0, 1.0))
 
 
 func _configure_upper_body_filter(animation_node: AnimationNode) -> void:

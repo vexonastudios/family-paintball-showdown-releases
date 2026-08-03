@@ -46,6 +46,8 @@ func _run() -> void:
 		_check(triangle_count > 0 and triangle_count <= 7500, "Style %d stays within the triangle budget" % [style_index + 1])
 		var model := avatar.get_node_or_null("AnimatedCharacter") as Node3D
 		_check(model != null and is_equal_approx(model.scale.x, model.scale.y) and is_equal_approx(model.scale.y, model.scale.z), "Style %d uses uniform scaling for cohesive gear proportions" % [style_index + 1])
+		var grounded_bounds := avatar.get_visual_bounds()
+		_check(absf(grounded_bounds.position.y) <= 0.035, "Style %d anchors its visible feet to the gameplay floor" % [style_index + 1])
 		_check(_has_team_surface(avatar, team_color), "Style %d applies the replicated team color to its uniform" % [style_index + 1])
 		_check(avatar.find_child("PaintballMarkerRig", true, false) != null, "Style %d holds the compact recreational marker" % [style_index + 1])
 		var imported_equipment_hidden := true
@@ -56,8 +58,14 @@ func _run() -> void:
 
 	avatar.update_presentation(2.0, true, 0.0, false, false, false, false)
 	_check(avatar.get_locomotion_state() == &"walk", "Walking speed selects the walk state")
+	_check(avatar.get_locomotion_playback_scale() < 1.0, "Walking animation cadence follows actual movement speed")
 	avatar.update_presentation(7.0, true, 0.0, false, true, false, false)
 	_check(avatar.get_locomotion_state() == &"sprint", "Fast sprint input selects the sprint state")
+	_check(avatar.get_locomotion_playback_scale() > 1.0, "Sprint animation cadence keeps up with the authoritative run speed")
+	avatar.update_presentation(7.0, true, 0.0, false, true, false, false, Vector2.RIGHT)
+	avatar.call(&"_process", 0.12)
+	var running_model := avatar.get_node_or_null("AnimatedCharacter") as Node3D
+	_check(running_model != null and absf(running_model.rotation.z) > 0.005, "Directional running adds a restrained grounded strafe lean")
 	avatar.call(&"_process", 0.35)
 	var movement_audio := avatar.get_node("MovementAudio") as AudioStreamPlayer3D
 	_check(movement_audio.stream != null, "Movement state produces a bounded spatial footstep cue")
@@ -140,6 +148,9 @@ func _run() -> void:
 	root.add_child(remote_player)
 	await process_frame
 	remote_player.set_physics_process(false)
+	remote_player.velocity = Vector3(2.0, -0.25, 0.0)
+	remote_player.call(&"_update_presentation", false, false, false, true)
+	_check(remote_player.avatar.get_locomotion_state() == &"walk", "Replicated grounded state keeps remote runners out of the airborne pose")
 	var remote_sleeve_material := remote_player.marker.right_forearm.material_override as StandardMaterial3D
 	var remote_hopper_material := remote_player.marker.hopper.material_override as StandardMaterial3D
 	_check(

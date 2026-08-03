@@ -137,27 +137,34 @@ func _initialize_presentation(team_color: Color, style_seed: int, local_player: 
 		marker.presentation_fired.connect(avatar.play_fire)
 
 
-func _update_presentation(sprinting: bool, aiming: bool, reloading: bool) -> void:
+func _update_presentation(
+		sprinting: bool,
+		aiming: bool,
+		reloading: bool,
+		grounded_override: Variant = null
+	) -> void:
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
-	avatar.update_presentation(
-		horizontal_speed,
-		is_on_floor(),
-		velocity.y,
-		is_crouching,
-		sprinting,
-		aiming,
-		reloading
-	)
+	var grounded := is_on_floor() if grounded_override == null else bool(grounded_override)
 	var relative_velocity := global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
 	var presentation_move := Vector2(relative_velocity.x, relative_velocity.z)
 	if presentation_move.length_squared() > 0.0001:
 		presentation_move = presentation_move.normalized()
+	avatar.update_presentation(
+		horizontal_speed,
+		grounded,
+		velocity.y,
+		is_crouching,
+		sprinting,
+		aiming,
+		reloading,
+		presentation_move
+	)
 	marker.set_view_state(
 		horizontal_speed,
 		aiming,
 		is_crouching,
 		presentation_move,
-		is_on_floor(),
+		grounded,
 		velocity.y
 	)
 	marker.set_reload_presentation(reloading, marker.reload_duration)

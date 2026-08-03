@@ -15,6 +15,7 @@ const MIN_FIRE_REQUEST_INTERVAL_MSEC := 80
 const VISUAL_FLAG_SPRINTING := 1
 const VISUAL_FLAG_AIMING := 2
 const VISUAL_FLAG_RELOADING := 4
+const VISUAL_FLAG_GROUNDED := 8
 const TAGGED_CAMERA_STUMBLE := Vector3(0.12, -0.58, 0.1)
 const SPEED_BURST_MULTIPLIER := 1.25
 const RAPID_INPUT_INTERVAL_MSEC := 92
@@ -63,7 +64,7 @@ var _snapshot_transform: Transform3D
 var _snapshot_velocity: Vector3 = Vector3.ZERO
 var _snapshot_pitch: float = 0.0
 var _snapshot_crouching: bool = false
-var _snapshot_visual_flags: int = 0
+var _snapshot_visual_flags: int = VISUAL_FLAG_GROUNDED
 var _has_snapshot: bool = false
 
 
@@ -103,7 +104,7 @@ func _input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not network_active:
 		velocity = Vector3.ZERO
-		_update_presentation(false, false, false)
+		_update_presentation(false, false, false, true)
 		return
 	_network_age += delta
 	if is_out:
@@ -165,7 +166,8 @@ func _physics_process(delta: float) -> void:
 		_update_presentation(
 			bool(_snapshot_visual_flags & VISUAL_FLAG_SPRINTING),
 			bool(_snapshot_visual_flags & VISUAL_FLAG_AIMING),
-			bool(_snapshot_visual_flags & VISUAL_FLAG_RELOADING)
+			bool(_snapshot_visual_flags & VISUAL_FLAG_RELOADING),
+			bool(_snapshot_visual_flags & VISUAL_FLAG_GROUNDED)
 		)
 
 
@@ -442,7 +444,7 @@ func _receive_snapshot(
 	_snapshot_velocity = authoritative_velocity
 	_snapshot_pitch = authoritative_pitch
 	_snapshot_crouching = authoritative_crouching
-	_snapshot_visual_flags = visual_flags & 7
+	_snapshot_visual_flags = visual_flags & 15
 	_has_snapshot = true
 	_last_snapshot_msec = Time.get_ticks_msec()
 
@@ -502,7 +504,20 @@ func _interpolate_remote(delta: float) -> void:
 	if not _has_snapshot:
 		return
 	_update_crouch(delta, _snapshot_crouching)
-	global_transform = global_transform.interpolate_with(_snapshot_transform, clampf(delta * 12.0, 0.0, 1.0))
+	var current_y := global_position.y
+	var interpolated := global_transform.interpolate_with(
+		_snapshot_transform,
+		clampf(delta * 12.0, 0.0, 1.0)
+	)
+	if bool(_snapshot_visual_flags & VISUAL_FLAG_GROUNDED):
+		# Horizontal interpolation hides ordinary LAN packet spacing, while a
+		# quicker grounded Y correction keeps shoes attached to ramps and steps.
+		interpolated.origin.y = lerpf(
+			current_y,
+			_snapshot_transform.origin.y,
+			clampf(delta * 28.0, 0.0, 1.0)
+		)
+	global_transform = interpolated
 	head.rotation.x = lerp_angle(head.rotation.x, _snapshot_pitch, clampf(delta * 12.0, 0.0, 1.0))
 	velocity = _snapshot_velocity
 
@@ -543,6 +558,8 @@ func _send_snapshot_to_admitted_peers() -> void:
 		visual_flags |= VISUAL_FLAG_AIMING
 	if marker.is_reloading:
 		visual_flags |= VISUAL_FLAG_RELOADING
+	if is_on_floor():
+		visual_flags |= VISUAL_FLAG_GROUNDED
 	for recipient_variant in recipients:
 		var recipient_id := int(recipient_variant)
 		_receive_snapshot.rpc_id(
