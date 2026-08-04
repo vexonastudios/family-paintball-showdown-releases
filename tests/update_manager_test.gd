@@ -39,7 +39,8 @@ func _check_version_ordering() -> void:
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.1", "0.7.1"), "The current release never updates itself")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("0.7.0", "0.7.1"), "Older releases are rejected")
 	_check(not UPDATE_MANAGER_SCRIPT.is_version_newer("not-a-version", "0.7.1"), "Malformed release versions are rejected")
-	_check(UPDATE_MANAGER_SCRIPT.is_version_newer("0.8.7", str(ProjectSettings.get_setting("application/config/version"))), "The next normal release will activate this updater-enabled build")
+	var current_version := str(ProjectSettings.get_setting("application/config/version"))
+	_check(UPDATE_MANAGER_SCRIPT.is_version_newer(_next_patch_version(current_version), current_version), "The next normal release will activate this updater-enabled build")
 
 
 func _check_release_contract() -> void:
@@ -175,6 +176,14 @@ func _check_release_pipeline() -> void:
 	_check(installer_build.contains("assets\\textures\\icon.ico"), "The Windows installer uses the full multi-resolution game icon")
 	_check(workflow.contains("family-paintball-showdown-releases") and workflow.contains("PUBLIC_RELEASES_TOKEN"), "CI publishes a public binaries-only update channel")
 	_check(workflow.contains("gh release create") and workflow.contains("--prerelease=false") and workflow.contains("--latest"), "CI publishes a normal latest release rather than a prerelease")
+
+
+func _next_patch_version(version: String) -> String:
+	var stable_version := version.split("-")[0]
+	var parts := stable_version.split(".")
+	while parts.size() < 3:
+		parts.append("0")
+	return "%d.%d.%d" % [int(parts[0]), int(parts[1]), int(parts[2]) + 1]
 
 
 func _check(condition: bool, message: String) -> void:
