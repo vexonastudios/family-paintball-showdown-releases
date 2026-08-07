@@ -10,20 +10,15 @@ func build_arena() -> void:
 	var fort := create_model_prop("PaulsFort", "res://assets/models/pauls_fort.glb", Vector3.ZERO, Vector3.ONE, Vector3.ZERO, 250.0)
 	
 	if fort != null:
-		# Calculate bounds relative to arena root
-		var bounds := _combined_model_bounds(fort, self)
-		if bounds.size.length_squared() > 0.0001:
-			var min_y := bounds.position.y
-			var center_x := bounds.get_center().x
-			var center_z := bounds.get_center().z
+		# The fort model was built with its floor at approximately X=12.3, Y=27.0, Z=6.25
+		# We'll apply a fixed offset to bring it down to Y=0 and center it.
+		# The long wooden poles extend far below Y=27, which was throwing off the AABB calculation!
+		fort.position = Vector3(-12.3, -27.0, -6.25)
 			
-			# Shift fort so its lowest Y sits exactly on ground Y=0, and center X/Z is at origin (0, 0)
-			fort.position = Vector3(-center_x, -min_y, -center_z)
-			
-			# Adjust arena boundaries based on actual model size
-			arena_half_width = maxf(30.0, bounds.size.x * 0.55)
-			arena_half_depth = maxf(30.0, bounds.size.z * 0.55)
-			team_spawn_depth = arena_half_depth * 0.8
+		# Adjust arena boundaries based on estimated model size
+		arena_half_width = 35.0
+		arena_half_depth = 35.0
+		team_spawn_depth = arena_half_depth - 5.0
 		
 		# Generate solid collision for all meshes in the model so players can walk on floors and structures
 		for child in fort.find_children("*", "MeshInstance3D", true, false):
