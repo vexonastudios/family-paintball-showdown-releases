@@ -22,6 +22,8 @@ const MAP_PINEWATCH_HEIGHTS := "pinewatch_heights"
 const MAP_PINEWATCH_HEIGHTS_DISPLAY := "Pinewatch Heights"
 const MAP_PRISMFALL_CITADEL := "prismfall_citadel"
 const MAP_PRISMFALL_CITADEL_DISPLAY := "Prismfall Citadel"
+const MAP_PAULS_FORT := "pauls_fort"
+const MAP_PAULS_FORT_DISPLAY := "Paul's Fort"
 const DEFAULT_MAP := MAP_SPLASHWORKS_WAREHOUSE
 const BOT_DIFFICULTY_EASY := "easy"
 const BOT_DIFFICULTY_NORMAL := "normal"
@@ -126,12 +128,14 @@ static func map_display_name(value: Variant) -> String:
 			return MAP_PINEWATCH_HEIGHTS_DISPLAY
 		MAP_PRISMFALL_CITADEL:
 			return MAP_PRISMFALL_CITADEL_DISPLAY
+		MAP_PAULS_FORT:
+			return MAP_PAULS_FORT_DISPLAY
 		_:
 			return MAP_PRACTICE_ARENA_DISPLAY
 
 
 static func map_ids() -> Array[String]:
-	return [MAP_PRACTICE_ARENA, MAP_WOODLAND_CROSSING, MAP_COLORWORKS_DEPOT, MAP_SPLASHWORKS_WAREHOUSE, MAP_PINEWATCH_HEIGHTS, MAP_PRISMFALL_CITADEL]
+	return [MAP_PRACTICE_ARENA, MAP_WOODLAND_CROSSING, MAP_COLORWORKS_DEPOT, MAP_SPLASHWORKS_WAREHOUSE, MAP_PINEWATCH_HEIGHTS, MAP_PRISMFALL_CITADEL, MAP_PAULS_FORT]
 
 
 static func map_scene_path(value: Variant) -> String:
@@ -146,6 +150,8 @@ static func map_scene_path(value: Variant) -> String:
 			return "res://scenes/maps/pinewatch_arena.tscn"
 		MAP_PRISMFALL_CITADEL:
 			return "res://scenes/maps/prismfall_citadel_arena.tscn"
+		MAP_PAULS_FORT:
+			return "res://scenes/maps/pauls_fort_arena.tscn"
 		_:
 			return "res://scenes/maps/practice_arena.tscn"
 
